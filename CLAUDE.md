@@ -101,7 +101,7 @@ src/
                     (heights, what stands in the way),
                     gait (walk / run), grid (who is near), paths (A* round obstacles)
   render/           model loader, static-matrix speed-up, many figures in one draw (crowd),
-                    the PS1 shader (off)
+                    the PS1 shader (off), the looks (looks.js: ten shader effects to choose from, V)
   world/            what is drawn: the map (arena.js; its rocks' and bones' shapes: props.js), Roblin (roblinView.js; playerView.js is the stand-in
                     of blocks, used only if his model does not load), the enemies, shots and swing
                     (fightView.js)
@@ -246,6 +246,18 @@ prototypes/<name>/  throwaway experiments, each with a README
   **the sandstorm is in stop-motion** - its sand (haze, wisps, grains), strength and gusts move only
   `CONFIG.storm.stop.fps` (12, the same as Roblin's) times a second and are held between; T switches it
   with his. The sheet still goes with the camera smoothly, and the wind's sound is not stepped.
+
+- 2026-12-02, V0.0.0.16 (the designer: "add 10 different shader effects that would fit our game on the V keyboard key so
+  that I can toggle through all of them until I find the one that I like most, and then maybe we'll mix some"):
+  **the LOOKS, a TRYOUT** (`src/render/looks.js`, `CONFIG.render.looks`): **V** goes to the next, **Shift+V** back, after
+  the last comes none; the game starts with none. 1 Grimdark, 2 Old PC game, 3 Dirty lens, 4 Ink and colour,
+  5 Pulp print, 6 Oil paint, 7 Scorched, 8 Battlefield monitor, 9 Tabletop, 10 Engraving. One pass and one shader
+  for all (the look is a number given to it), always drawn, after the bloom and the tone mapping: going to the next
+  never makes a shader. The number and name of the one that is on stand in the bottom left corner (gone with U),
+  so the designer can say which. Every number in them is the programmer's first guess; none is chosen. **When the
+  designer picks or mixes: build the chosen look, remove the rest and the V key.** Known: not remembered after a
+  reload; no controller button; the menus (HTML) are not in the look; the lines of 4 and 10 are found from the
+  picture's colours only (not from the shapes), so a sandstorm softens them.
 
 - 2026-12-02, V0.0.0.14 (the designer: "make all of the rocks a little bit more blocky with a little bit
   more sharper edges, because now they're too smooth"): **every rock is a block with flat sides and sharp

@@ -10,6 +10,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { createRetroPass } from './render/retro.js';
+import { createLooksPass } from './render/looks.js';
 import { installPs1, setPs1, setPs1Resolution } from './render/ps1.js';
 import { installStaticMatrices } from './render/staticMatrices.js';
 import { loadModels, model } from './render/models.js';
@@ -104,6 +105,12 @@ composer.addPass(new RenderPass(scene, camera));
 // the glow round what is brighter than white, before the colours are squeezed onto the screen
 if (R.bloom.on && !ps1) composer.addPass(new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), R.bloom.strength, R.bloom.radius, R.bloom.threshold));
 composer.addPass(new OutputPass());
+// the LOOKS (a tryout: ten shader effects to choose from, V): always drawn - with none on it hands the picture
+// on as it is - so going to the next never makes a shader
+const looks = createLooksPass(R.looks);
+composer.addPass(looks);
+// (its name in the corner while one is on, so the designer can say which: gone with the rest of the UI on U)
+function showLook() { const n = looks.look(), el = document.getElementById('lookName'); el.textContent = n ? n + ' ' + R.looks.names[n] : ''; }
 // the PS1 screen filter of the earlier games, on the final image (off: CONFIG.render.ps1)
 const retro = createRetroPass();
 retro.enabled = ps1;
@@ -212,6 +219,7 @@ function update(dt) {
   input.poll(); // (the controller)
   if (input.was('toggleUi')) document.body.classList.toggle('noUi');
   if (input.was('stopMotion') && playerView?.stopMotion) { playerView.stopMotion(!playerView.stopMotion()); sfx.play('ui'); }
+  if (input.was('look')) { looks.step(input.is('lookBack') ? -1 : 1); showLook(); sfx.play('ui'); }
   if (input.was('sprites') && spriteView) { showSprites(!spriteView.state.on); sfx.play('ui'); }
   if (flow.state === 'playing') {
     if (input.was('pause')) { flow.go('paused'); sfx.play('pause'); }
@@ -270,17 +278,18 @@ resize();
 let last = performance.now();
 // (the tests' film clock, only with #debug: while on, each frame moves the game on by what tick() asks
 // and nothing else - frames on exact game time, however slow the pictures are taken)
-const film = { on: false, dt: 0, drawn: null };
+const film = { on: false, dt: 0, t: 0, drawn: null };
 const hold = { enemies: false, storm: false }, STILL = { ...N, speed: 0 }; // (the tests: no more enemies come, and those there stand still)
 function frame(now) {
   requestAnimationFrame(frame);
   // seconds since the last frame, clamped: a background tab must not cause a huge jump
   let dt = Math.min(0.1, (now - last) / 1000);
   last = now;
-  if (film.on) { dt = film.dt; film.dt = 0; }
+  if (film.on) { dt = film.dt; film.dt = 0; film.t += dt; }
   update(dt);
   castShadows(scene);
   retro.uniforms.time.value = now / 1000;
+  looks.uniforms.time.value = film.on ? film.t : now / 1000; // (the tests' film clock: the looks' grain on exact game time)
   composer.render();
   if (film.drawn) { const d = film.drawn; film.drawn = null; d(); }
   if (DEBUG && window.__game && window.__game.drawn.length < 20) window.__game.drawn.push(flow.state); // (the tests: what the first frames showed)
@@ -360,6 +369,7 @@ if (DEBUG) {
     get sprites() { return spriteView ? { ...spriteView.state } : null; },
     get storm() { return { ...storm, drawnAt: stormView.time }; },
     get sounds() { return played.slice(); },
+    get look() { return looks.look(); },
     camera, renderer, THREE, composer, // (the flicker test reads the scene's faces with these: tools/lib/find-fights.mjs)
     scene,
     // how many shader programs the renderer has made (play must not add any: no hitch)
@@ -378,6 +388,7 @@ if (DEBUG) {
       put(x, z) { player.x = x; player.z = z; if (!CAM.still) { cam.x = x; cam.z = z; } },
       // the enemies: none come and none move (hold), all gone (clear), one put at (x, z) with hp
       hold(on) { hold.enemies = on; },
+      look(n) { looks.setLook(n); showLook(); }, // (the tryout: one of the shader looks, 0 none)
       sprites(on) { showSprites(on); }, // (the tryout: his pictures or his model)
       // the weather: a storm begins now (true) or dies down now (false); stormHold: the weather's clock stands
       storm(on) { callStorm(storm, on); },
@@ -388,4 +399,5 @@ if (DEBUG) {
   };
 }
 
+showLook();
 boot();
