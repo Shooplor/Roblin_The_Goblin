@@ -1,7 +1,7 @@
 // The camera (src/game/camera.js)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createCamera, cameraPose, screenAxes, followCamera, onPicture, frameMap } from '../src/game/camera.js';
+import { createCamera, cameraPose, screenAxes, followCamera, onPicture, frameMap, kickCamera, settleCamera } from '../src/game/camera.js';
 
 const C = { yaw: 45, pitch: 45, distance: 20, follow: 5 };
 const near = (a, b, e = 1e-9) => Math.abs(a - b) < e;
@@ -87,4 +87,21 @@ test('frameMap_asNearAsItCan_theMapTouchesAnEdge', () => {
 
 test('frameMap_aBiggerMap_standsFurtherOff', () => {
   assert.ok(frameMap(S, [44, 44], FOV, 16 / 9).d > frameMap(S, [32, 32], FOV, 16 / 9).d);
+});
+
+test('kickCamera_aJolt_movesThePictureAndComesBack', () => {
+  const K = { ...C, kick: 0.14, kickMost: 0.3, kickStop: 16 }, cam = createCamera(K, [3, 4]);
+  const before = cameraPose(cam, K);
+  kickCamera(cam, 1, 0, K.kick, K);
+  const p = cameraPose(cam, K);
+  assert.ok(near(p.target[0] - before.target[0], 0.14) && near(p.eye[0] - before.eye[0], 0.14), 'eye and target go together');
+  assert.ok(cam.x === 3 && cam.z === 4, 'the point it follows is not moved');
+  for (let i = 0; i < 60; i++) settleCamera(cam, K, 1 / 60);
+  assert.ok(Math.hypot(cam.kx, cam.kz) < 1e-4, 'back within a second');
+});
+
+test('kickCamera_manyJolts_neverPastTheMost', () => {
+  const K = { ...C, kick: 0.14, kickMost: 0.3, kickStop: 16 }, cam = createCamera(K);
+  for (let i = 0; i < 20; i++) kickCamera(cam, 0, 1, K.kick, K);
+  assert.ok(near(Math.hypot(cam.kx, cam.kz), 0.3));
 });

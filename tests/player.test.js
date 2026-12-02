@@ -1,7 +1,7 @@
 // The player (src/game/player.js)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createPlayer, movePlayer, arenaLimits, yawTo, yawAlong, onFloor } from '../src/game/player.js';
+import { createPlayer, movePlayer, pushPlayer, arenaLimits, yawTo, yawAlong, onFloor } from '../src/game/player.js';
 import { screenAxes } from '../src/game/camera.js';
 import { CONFIG } from '../src/config.js';
 
@@ -74,4 +74,19 @@ test('yawTo_pointOnThePlayer_null', () => {
 test('onFloor_camera45_upTheScreenIsDiagonalOnTheFloor', () => {
   const [x, z] = onFloor(0, 1, screenAxes({ yaw: 45 }));
   assert.ok(x < 0 && z < 0 && Math.abs(Math.abs(x) - Math.abs(z)) < 1e-9);
+});
+
+test('pushPlayer_aShove_slidesHimTheSameWayWhateverTheFrames', () => {
+  const far = (dt) => { const p = createPlayer(P, [0, 0]); pushPlayer(p, 0, -1, 1.2); run(p, 0, 0, null, 1, dt); return p; };
+  const a = far(1 / 60), b = far(1 / 20);
+  assert.ok(Math.abs(a.z + 1.2 / P.pushStop) < 0.002, `he slid v / pushStop (${a.z.toFixed(4)})`);
+  assert.ok(Math.abs(a.z - b.z) < 0.002, 'the same at 20 frames a second');
+  assert.equal(a.push[0], 0); assert.equal(a.push[1], 0);
+  assert.equal(a.speed, 0, 'a shove is not a step: his gait stands');
+});
+
+test('pushPlayer_atTheRim_staysOnTheFloor', () => {
+  const [lx] = arenaLimits(A, P.radius), p = createPlayer(P, [lx, 0]);
+  pushPlayer(p, 1, 0, 5); run(p, 0, 0, null, 1);
+  assert.ok(Math.abs(p.x - lx) < 1e-9);
 });

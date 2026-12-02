@@ -17,7 +17,13 @@ import { wantedSpeed, stepGait } from './gait.js';
 
 // start: [x, z] on the floor
 export function createPlayer(P, start = P.start) {
-  return { x: start[0], z: start[1], yaw: 0, legYaw: 0, back: false, moving: false, speed: 0, phase: 0, dir: [0, 1] };
+  return { x: start[0], z: start[1], yaw: 0, legYaw: 0, back: false, moving: false, speed: 0, phase: 0, dir: [0, 1], push: [0, 0] };
+}
+
+// A shove along the floor direction [dx, dz] (a unit vector), v m/s: his gun's kick (the designer,
+// V0.0.0.6: a shot pushes him back on the floor). It dies away in movePlayer (P.pushStop); shoves add up.
+export function pushPlayer(p, dx, dz, v) {
+  p.push[0] += dx * v; p.push[1] += dz * v;
 }
 
 // How far from the map's middle the player can go (half the map less its own size)
@@ -63,6 +69,14 @@ export function movePlayer(p, ix, iy, aim, dt, P, A, axes) {
     [dx, dz] = p.dir;
     p.x += dx * p.speed * dt;
     p.z += dz * p.speed * dt;
+    keepInArena(p, P, A);
+  }
+  // (a shove sliding him and dying away: the same way gone in the end whatever the frames' length)
+  if (p.push[0] !== 0 || p.push[1] !== 0) {
+    const k = damp(P.pushStop, dt);
+    p.x += (p.push[0] * k) / P.pushStop; p.z += (p.push[1] * k) / P.pushStop;
+    p.push[0] *= 1 - k; p.push[1] *= 1 - k;
+    if (Math.hypot(p.push[0], p.push[1]) < 1e-3) p.push[0] = p.push[1] = 0;
     keepInArena(p, P, A);
   }
   // (the upper body turned towards where it aims - or, with no aim, where it goes - eased)

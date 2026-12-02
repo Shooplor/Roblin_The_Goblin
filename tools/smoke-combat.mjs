@@ -63,8 +63,10 @@ await shot('enemies-coming');
 // ---- the gun with the mouse: held, it keeps firing; let go, it stops
 await G(() => { window.__game.debug.hold(true); window.__game.debug.clear(); });
 await page.mouse.move(900, 300, { steps: 3 }); await sleep(300);
+const p0 = await G(() => window.__game.player);
 await page.mouse.down();
 await sleep(1000);
+const p1 = await G(() => window.__game.player), c1 = await G(() => window.__game.cam);
 await shot('firing');
 const a = await tally();
 check(Math.abs(a.shots - W.rate) <= 2, `the left button held for a second: ${a.shots} shots (${W.rate} a second), one press`);
@@ -72,6 +74,15 @@ check((await G(() => window.__game.combat)).shots > 0, 'shots are in the air');
 await page.mouse.up(); await sleep(600);
 const b = await tally(); await sleep(400);
 check((await tally()).shots === b.shots, 'let go: it stops');
+// every shot is felt: he is shoved back from where he fires, and the picture jolts and comes back
+{
+  const back = (p0.x - p1.x) * Math.sin(p1.yaw) + (p0.z - p1.z) * Math.cos(p1.yaw), want = (a.shots * W.recoil) / CONFIG.player.pushStop;
+  check(back > want * 0.5 && back < want * 1.3, `a second of fire pushed him back ${back.toFixed(2)} m (about ${want.toFixed(2)})`);
+  check(Math.hypot(c1.kx, c1.kz) > 0.01 && Math.hypot(c1.kx, c1.kz) <= CONFIG.camera.kickMost + 1e-6, `the picture is jolted while he fires (${Math.hypot(c1.kx, c1.kz).toFixed(3)} m)`);
+  const p2 = await G(() => window.__game.player), c2 = await G(() => window.__game.cam);
+  check(Math.hypot(c2.kx, c2.kz) < 0.002, 'and back in its place a second after');
+  check(p2.push[0] === 0 && p2.push[1] === 0 && p2.speed === 0, 'he stands again');
+}
 check((await sounds()).includes('shot'), 'a shot has its sound');
 
 // ---- a shot kills what is in the way: an enemy put where he aims

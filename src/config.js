@@ -4,7 +4,7 @@
 export const CONFIG = {
   title: 'Roblin the Goblin', // working name, from the folder (the designer names the game)
   // the version: bumped with every build (0.0.0.N); shown on the start panel and in the pause menu
-  meta: { version: '0.0.0.6' },
+  meta: { version: '0.0.0.7' },
 
   // ---------------------------------------------------------------- the picture
   render: {
@@ -47,7 +47,10 @@ export const CONFIG = {
   // (distance 54 with the long lens, render.fov 16: about 15 m of floor from the picture's top to its
   // bottom, he about a ninth of its height. Bigger = further off. V0.0.0.3 had 44: the designer asked
   // for "a little bit more zoomed out".)
-  camera: { yaw: 45, pitch: 45, still: false, around: 1.5, headroom: 2.4, distance: 54, follow: 5 },
+  // kick: metres the picture is thrown back by each shot, away from where he fires (the designer,
+  // V0.0.0.6: yes to a camera kick; the sizes are the programmer's); kickMost: the furthest the kicks may
+  // add up to (m); kickStop: how quickly it comes back (bigger = quicker).
+  camera: { yaw: 45, pitch: 45, still: false, around: 1.5, headroom: 2.4, distance: 54, follow: 5, kick: 0.14, kickMost: 0.3, kickStop: 16 },
 
   // ---------------------------------------------------------------- the map (a STAND-IN, made in code)
   // One static map on a desolate red planet (the designer, 2026-12-02): rocks round its edges stop the
@@ -65,6 +68,9 @@ export const CONFIG = {
   // apart: src/game/player.js); legTurn: how quickly the legs turn.
   player: {
     speed: 5, radius: 0.45, turn: 14, start: [0, 0], coat: 0x5a8a4a,
+    // pushStop: how quickly a shove along the floor (his gun's kick: weapon.recoil) dies away (bigger = a
+    // shorter slide: he slides recoil / pushStop metres for each shot)
+    pushStop: 14,
     twist: 55, legTurn: 12,
     // walk and run (carried over from Kostarium: a light push of the stick walks, a full push runs;
     // src/game/gait.js). walk: m/s; walkUpTo / runFrom: up to which push (0..1) it walks, from which it
@@ -92,8 +98,10 @@ export const CONFIG = {
   // The gun, on a button HELD (R2 / the left mouse button). rate: shots a second; speed: m/s; range: how
   // far a shot flies (m); damage: per shot; radius: the shot's own size (m); muzzle: how far in front of
   // him it leaves the gun (m), height: how high (m); knock: how hard it pushes what it hits (m/s);
-  // color / length / width: the shot as drawn; flash: seconds the muzzle flash shows.
-  weapon: { rate: 7, speed: 38, range: 26, damage: 1, radius: 0.12, muzzle: 0.8, height: 0.9, knock: 1.5, color: 0x9dff5a, length: 1.3, width: 0.14, flash: 0.05 },
+  // color / length / width: the shot as drawn; flash: seconds the muzzle flash shows. recoil: how hard each
+  // shot shoves HIM back along the floor (m/s; the designer, V0.0.0.6: yes to a push back - 1.2 with
+  // player.pushStop 14 is about 9 cm a shot, 0.6 m/s while the gun is held: the programmer's numbers).
+  weapon: { rate: 7, speed: 38, range: 26, damage: 1, radius: 0.12, muzzle: 0.8, height: 0.9, knock: 1.5, color: 0x9dff5a, length: 1.3, width: 0.14, flash: 0.05, recoil: 1.2 },
   // The melee swing, on a button PRESS (R1 / the right mouse button / Space). range: how far it reaches
   // (m); arc: how wide, degrees; damage; time: how long the swing lasts (s); hitAt: when in it the blow
   // lands (s) - 0.6 and 0.25 since V0.0.0.5: the whole of Roblin's draw, cut and sheathe, the blow in the middle of

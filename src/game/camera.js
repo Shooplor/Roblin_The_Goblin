@@ -7,7 +7,21 @@
 import { DEG, damp } from '../core/math.js';
 
 export function createCamera(C, at = [0, 0]) {
-  return { x: at[0], z: at[1], d: C.distance };
+  return { x: at[0], z: at[1], d: C.distance, kx: 0, kz: 0 };
+}
+
+// A jolt: the picture thrown m metres along the floor direction [dx, dz] at once (a shot's kick - the
+// designer, V0.0.0.6), coming back in settleCamera. cam.kx, kz: how far off it is now; jolts add up, but
+// never further than C.kickMost. It moves only where the camera stands, not the point it follows.
+export function kickCamera(cam, dx, dz, m, C) {
+  let kx = (cam.kx ?? 0) + dx * m, kz = (cam.kz ?? 0) + dz * m;
+  const far = Math.hypot(kx, kz);
+  if (far > C.kickMost) { kx *= C.kickMost / far; kz *= C.kickMost / far; }
+  cam.kx = kx; cam.kz = kz;
+}
+export function settleCamera(cam, C, dt) {
+  const k = 1 - damp(C.kickStop, dt);
+  cam.kx = (cam.kx ?? 0) * k; cam.kz = (cam.kz ?? 0) * k;
 }
 
 // Where the eye is and what it looks at: { eye: [x, y, z], target: [x, y, z] }.
@@ -16,8 +30,8 @@ export function cameraPose(cam, C) {
   const yaw = C.yaw * DEG, pitch = C.pitch * DEG;
   const back = Math.cos(pitch) * cam.d, up = Math.sin(pitch) * cam.d;
   // (the eye stands behind the target: opposite the way the camera looks along the floor)
-  const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
-  return { eye: [cam.x - fx * back, up, cam.z - fz * back], target: [cam.x, 0, cam.z] };
+  const fx = -Math.sin(yaw), fz = -Math.cos(yaw), x = cam.x + (cam.kx ?? 0), z = cam.z + (cam.kz ?? 0); // (with a jolt, if one is on)
+  return { eye: [x - fx * back, up, z - fz * back], target: [x, 0, z] };
 }
 
 // The screen's directions on the floor, for moving and aiming along the picture: up the screen and

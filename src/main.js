@@ -16,8 +16,8 @@ import { loadModels, model } from './render/models.js';
 import { CONFIG } from './config.js';
 import { lettersReady } from './core/pixelfont.js';
 import { createFlow } from './game/flow.js';
-import { createCamera, cameraPose, screenAxes, followCamera, frameMap } from './game/camera.js';
-import { createPlayer, movePlayer, onFloor, yawAlong, yawTo } from './game/player.js';
+import { createCamera, cameraPose, screenAxes, followCamera, frameMap, kickCamera, settleCamera } from './game/camera.js';
+import { createPlayer, movePlayer, pushPlayer, onFloor, yawAlong, yawTo } from './game/player.js';
 import { createCombat, stepCombat } from './game/combat.js';
 import { createEnemies, stepEnemies } from './game/enemies.js';
 import { createRng } from './core/rng.js';
@@ -186,13 +186,19 @@ function update(dt) {
     // the two attacks: the gun while its button is held, the swing on its button's press
     for (const e of stepCombat(combat, player, enemies.list, input.is('fire'), input.was('melee'), dt, W, M, N)) {
       fight.on(e);
-      if (e.what === 'shot') { tally.shots++; sfx.play('shot'); }
+      if (e.what === 'shot') {
+        tally.shots++; sfx.play('shot');
+        // every shot is felt: he is shoved back along the floor, and the picture jolts the same way
+        const bx = -Math.sin(e.yaw), bz = -Math.cos(e.yaw);
+        pushPlayer(player, bx, bz, W.recoil); kickCamera(cam, bx, bz, CAM.kick, CAM);
+      }
       else if (e.what === 'swing') { tally.swings++; sfx.play('swing'); }
       else if (e.what === 'strike') { if (e.n) sfx.play('strike'); }
       else if (e.what === 'hit') { tally.hits++; if (e.by === 'shot') sfx.play('hit'); }
       else if (e.what === 'kill') { tally.hits++; tally.kills++; sfx.play('kill'); }
     }
     if (!CAM.still) followCamera(cam, [player.x, player.z], CAM, dt);
+    settleCamera(cam, CAM, dt);
   } else if (flow.state === 'paused' && input.was('pause')) flow.go('playing');
   else if (flow.state === 'ready' && input.was('padPlay')) { sfx.unlock(); sfx.play('ui'); play(); }
   const vdt = flow.state === 'playing' ? dt : 0;

@@ -240,6 +240,13 @@ prototypes/<name>/  throwaway experiments, each with a README
 
 ## Decisions
 
+- 2026-12-02, V0.0.0.7 (the designer: "Yes, add both"): **each shot shoves him back on the floor and
+  jolts the camera.** The shove is game state (`pushPlayer` in `src/game/player.js`, `CONFIG.weapon.recoil`
+  1.2 m/s dying at `CONFIG.player.pushStop` 14: about 9 cm a shot, 0.6 m/s while the gun is held); the
+  jolt moves only where the camera stands (`kickCamera` / `settleCamera` in `src/game/camera.js`,
+  `CONFIG.camera.kick` 0.14 m, never past `kickMost`). The numbers are the programmer's. Known: his feet
+  slide with the shove while he stands (no step back is animated).
+
 - 2026-12-02, V0.0.0.6 (the designer: "much more pushback ... We should be able to feel every shot"): the
   `shoot` clip throws his whole upper body back (the trunk upright, the gun shoulder round, the pistol into
   the elbow with its muzzle up, the free arm out, the ears flat), and the kick comes over the gait at once
