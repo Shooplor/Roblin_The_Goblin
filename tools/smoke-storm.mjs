@@ -111,6 +111,15 @@ await adv(1.3); await shot('at its height, a moment later');
 await gif('at its height', 4);
 await G(() => window.__game.debug.stormHold(false));
 
+// ---- stop-motion: the sand is moved only so many times a second, and T makes it (and him) smooth again
+{ const count = () => G(async () => { const seen = new Set(); for (let i = 0; i < 30; i++) { await window.__game.debug.tick(1 / 30); seen.add(window.__game.storm.drawnAt); } return seen.size; });
+  const stepped = await count();
+  check(Math.abs(stepped - S.stop.fps) <= 1, `stop-motion: the sand moved ${stepped} times in a second (${S.stop.fps} asked)`);
+  await page.keyboard.press('KeyT'); await adv(0.1); const smooth = await count();
+  check(smooth === 30, `T: smooth again (${smooth} of 30 frames moved it)`);
+  await page.keyboard.press('KeyT'); await adv(0.1);
+  check(Math.abs((await count()) - S.stop.fps) <= 1, 'T again: stop-motion again'); }
+
 // ---- it leaves, and the picture is as it was
 await G(() => window.__game.debug.storm(false));
 await gif('it leaves', S.fall + 1);

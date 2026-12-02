@@ -246,7 +246,7 @@ function update(dt) {
   shotFx?.update(combat, vdt, mouthNow(), camera);
   // the storm: its sand over the picture, the sun dimmed by it, the wind heard (not in the menus)
   const gust = gustOf(storm.t, S);
-  stormView?.update(storm, cam.x, cam.z, gust);
+  stormView?.update(storm, cam.x, cam.z, gust, S.stop.on && (playerView?.stopMotion?.() ?? true)); // (stop-motion with him: the same switch)
   sun.intensity = R.sun.intensity * (1 - S.dim * storm.k);
   sfx.wind(flow.state === 'playing' ? storm.k * gust * S.sound : 0);
   placeCamera();
@@ -358,7 +358,7 @@ if (DEBUG) {
     get muzzle() { const v = mouthNow(); return v ? [v.x, v.y, v.z] : null; }, // (the pistol's mouth as drawn)
     get stopMotion() { return playerView.stopMotion?.() ?? null; }, get poses() { return playerView.poses ?? null; },
     get sprites() { return spriteView ? { ...spriteView.state } : null; },
-    get storm() { return { ...storm }; },
+    get storm() { return { ...storm, drawnAt: stormView.time }; },
     get sounds() { return played.slice(); },
     camera, renderer, THREE, composer, // (the flicker test reads the scene's faces with these: tools/lib/find-fights.mjs)
     scene,

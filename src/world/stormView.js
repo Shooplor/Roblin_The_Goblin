@@ -119,20 +119,28 @@ export function buildStorm(S) {
   const grains = new THREE.Mesh(grainGeo, grainMat);
   grains.name = 'stormGrains'; grains.frustumCulled = false; grains.renderOrder = 21;
   group.add(haze, grains);
+  let held = -1; // (stop-motion: the step of the storm's clock now shown)
 
   return {
     group,
     // the picture's size in page pixels (the grains' widths are in pixels)
     setSize(w, h) { grainMat.uniforms.res.value.set(w, h); },
-    // s: the storm (src/game/storm.js); x, z: the point the camera looks at; gust: gustOf() now
-    update(s, x, z, gust = 1) {
-      shared.time.value = s.t; shared.k.value = s.k;
+    // s: the storm (src/game/storm.js); x, z: the point the camera looks at; gust: gustOf() now;
+    // stop: stop-motion - the sand is moved only S.stop.fps times a second and held between, like Roblin
+    // (its strength and gusts step with it; where the sheet lies still goes with the camera, smoothly)
+    update(s, x, z, gust = 1, stop = false) {
+      const step = stop ? Math.floor(s.t * S.stop.fps + 1e-6) : -1;
+      if (stop && step === held) { shared.center.value.set(x, z); haze.position.x = x; haze.position.z = z; return; }
+      held = step;
+      shared.time.value = stop ? step / S.stop.fps : s.t; shared.k.value = s.k;
       shared.wind.value.set(Math.sin(s.dir), Math.cos(s.dir));
       shared.center.value.set(x, z);
       if (s.phase === 'falling') shared.front.value.set(1, -1); else shared.front.value.set(0, 1);
       hazeMat.uniforms.gust.value = gust;
       haze.position.x = x; haze.position.z = z;
     },
+    // (the tests: the clock the sand is drawn at)
+    get time() { return shared.time.value; },
     dispose() { hazeGeo.dispose(); hazeMat.dispose(); grainGeo.dispose(); grainMat.dispose(); },
   };
 }
