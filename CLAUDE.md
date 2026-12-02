@@ -241,6 +241,21 @@ prototypes/<name>/  throwaway experiments, each with a README
 
 ## Decisions
 
+- 2026-12-02 (the designer: "just a tryout, if we can make rendered 2D images of our goblin character in all
+  12 directions, and you put them in the game as 2D sprites from those 3D renders ... this Diablo 1 looking
+  style ... keep the movement that we have now"; later that day: the game is played with the model, "not the
+  directional sprites"): **Roblin as 2D pictures is a TRYOUT behind a switch** - **T** (the controller's up
+  arrow) swaps the model for the pictures and back; the game starts with the model (`CONFIG.player.sprites.on`).
+  `node tools/bake-sprites.mjs` renders his model (the game's camera angle, lights and posing code) into
+  `assets/sprites/roblin_legs|body|cut.png` and writes `src/world/roblinSprites.data.js`;
+  `src/world/roblinSprites.js` shows them. Two pictures, each with its own 12 facings: the legs (the gait's
+  8 pictures a round) and the upper body over them (the gait, 3 of a shot's kick, 9 of the cut), so he still
+  aims one way and walks another. They stand on a card upright at his feet, so rocks cover him as before; his
+  shadow is still the model's (drawn into nothing). Nothing of the rules or his movement changed. Every
+  number is the programmer's. **Bake again after his model, clips, the lights or the camera's angle change.**
+  Known: 92 MB on the graphics card and 8.6 MB of the single-file build's 16 (14.2 MB with them); the
+  pictures do not darken in a sandstorm; an attack's upper body does not lean with the run under it.
+
 - 2026-12-02 (the designer, on V0.0.0.10: "Robin feels great to play, and the Sandstorm feels great as
   well"): **how Roblin plays and the sandstorms are approved as they are** - his size, the swing's timing,
   the shot's kick, shove and jolt, and the storms' strength, timing and look. No longer waiting; change

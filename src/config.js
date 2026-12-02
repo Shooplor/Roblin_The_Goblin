@@ -119,6 +119,22 @@ export const CONFIG = {
     // cut's clip (0..1) between which the machete is in his hand; cutAt: a moment of it with the machete
     // surely in his hand; metal: the most "metal" a material may be (there is no sky to mirror: more goes black).
     view: { blend: 12, shotIn: 90, cutIn: 40, cutOut: 14, grab: 0.158, put: 0.842, cutAt: 0.45, metal: 0.35 },
+    // A TRYOUT (the designer, 2026-12-02: "rendered 2D images of our goblin in all 12 directions ... as 2D
+    // sprites ... this Diablo 1 looking style"): Roblin drawn as flat pictures rendered from his model
+    // (tools/bake-sprites.mjs -> assets/sprites; shown by src/world/roblinSprites.js). The game's rules and
+    // his movement are untouched; T (or the controller's up arrow) switches between the pictures and the
+    // model. EVERY number is the programmer's. on: the pictures show from the start; dirs: how many ways
+    // he can face; px: picture dots per metre of the game (72 = about one dot per screen dot on a 1080
+    // line screen: bigger = finer, and four times the memory for twice the number); frames: pictures in
+    // one round of standing / of two steps / of a shot's kick / of the whole machete cut (the stop-motion:
+    // fewer = jerkier); smooth: false = hard dots, true = smoothed; light: how bright the pictures are
+    // rendered (under 1 so bright spots keep their shape; the game multiplies it back); cut: how see-through
+    // a dot may be and still show (0..1); stick: degrees past the half-way line before he flips to the
+    // next facing (so he does not flicker between two); slope: how steeply the part of a picture below his
+    // feet rises towards the camera (it must not sink into the ground); over: metres the upper body's
+    // picture stands nearer the camera than the legs'.
+    // The designer, later that day: the game is played with the MODEL, "not the directional sprites": on is false.
+    sprites: { on: false, dirs: 12, px: 72, frames: { idle: 8, gait: 8, shoot: 3, melee: 9 }, smooth: false, light: 0.5, cut: 0.5, stick: 4, slope: 0.3, over: 0.03 },
   },
   // the controller (a PS5 DualSense or any other). dead: how much of the stick's way does not count (a
   // stick never rests at exactly 0); aimDead: the same for the right stick, which aims.

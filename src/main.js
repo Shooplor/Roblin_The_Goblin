@@ -29,6 +29,8 @@ import { buildArena } from './world/arena.js';
 import { buildPlayer } from './world/playerView.js';
 import { buildRoblin } from './world/roblinView.js';
 import { buildFight } from './world/fightView.js';
+import { loadRoblinSprites, buildRoblinSprites } from './world/roblinSprites.js';
+import { ROBLIN_SPRITES } from './world/roblinSprites.data.js';
 import { createStorm, stepStorm, gustOf, callStorm } from './game/storm.js';
 import { buildStorm } from './world/stormView.js';
 
@@ -126,6 +128,14 @@ const tally = { shots: 0, swings: 0, hits: 0, kills: 0 }; // (the tests: what ha
 // facing there when the stick is let go)
 const aim = { by: null, yaw: null };
 let arena = null, playerView = null, fight = null, stormView = null; // built in boot()
+// A TRYOUT (CONFIG.player.sprites): Roblin as 2D pictures rendered from his model. Both are there from boot; the
+// one not wanted is not seen (the pictures shrunk to nothing; the model drawn into nothing - it still throws his shadow)
+let spriteView = null, rigMats = [];
+function showSprites(on) {
+  if (!spriteView) return;
+  spriteView.show(on);
+  for (const m of rigMats) { m.colorWrite = !on; m.depthWrite = !on; }
+}
 const played = []; // (the tests: the sounds played)
 sfx.onPlay = (name) => { if (DEBUG) played.push(name); };
 
@@ -187,6 +197,7 @@ function readAim() {
 function update(dt) {
   input.poll(); // (the controller)
   if (input.was('toggleUi')) document.body.classList.toggle('noUi');
+  if (input.was('sprites') && spriteView) { showSprites(!spriteView.state.on); sfx.play('ui'); }
   if (flow.state === 'playing') {
     if (input.was('pause')) { flow.go('paused'); sfx.play('pause'); }
     const [x, y] = input.stick(CONFIG.pad.dead);
@@ -215,6 +226,7 @@ function update(dt) {
   else if (flow.state === 'ready' && input.was('padPlay')) { sfx.unlock(); sfx.play('ui'); play(); }
   const vdt = flow.state === 'playing' ? dt : 0;
   playerView?.update(player, combat, vdt, ground.heightAt(player.x, player.z));
+  spriteView?.update(player, combat, vdt, ground.heightAt(player.x, player.z));
   fight?.update(enemies, combat, player, vdt);
   // the storm: its sand over the picture, the sun dimmed by it, the wind heard (not in the menus)
   const gust = gustOf(storm.t, S);
@@ -270,6 +282,16 @@ async function boot() {
   // (Roblin's model; the stand-in of blocks only if it did not load)
   playerView = model('roblin') ? buildRoblin(model('roblin'), P, W, M) : buildPlayer(P.coat, M, W);
   scene.add(playerView.group);
+  // (the tryout: his pictures, if they loaded and the graphics card takes sheets that big)
+  const pics = model('roblin') ? await loadRoblinSprites(ROBLIN_SPRITES, P.sprites) : null;
+  if (pics && Object.values(ROBLIN_SPRITES.sheets).every((s) => Math.max(s.w, s.h) <= renderer.capabilities.maxTextureSize)) {
+    for (const t of Object.values(pics)) renderer.initTexture(t); // (onto the graphics card now, not when first shown)
+    spriteView = buildRoblinSprites(ROBLIN_SPRITES, pics, P, W, M, CAM);
+    scene.add(spriteView.group);
+    playerView.group.traverse((o) => { if (o.isMesh) rigMats.push(o.material); });
+    spriteView.update(player, combat, 0, ground.heightAt(player.x, player.z));
+    showSprites(P.sprites.on);
+  }
   fight = buildFight(N, W, M, ground.heightAt); // (the enemies, the shots, the swing: all made now)
   scene.add(fight.group);
   stormView = buildStorm(S); // (the sandstorm's haze and grains: there from the start, see-through in the calm)
@@ -313,6 +335,7 @@ if (DEBUG) {
     get tally() { return { ...tally }; },
     get fx() { return fight.state; },
     get cam() { return { ...cam }; },
+    get sprites() { return spriteView ? { ...spriteView.state } : null; },
     get storm() { return { ...storm }; },
     get sounds() { return played.slice(); },
     camera, renderer, THREE, composer, // (the flicker test reads the scene's faces with these: tools/lib/find-fights.mjs)
@@ -333,6 +356,7 @@ if (DEBUG) {
       put(x, z) { player.x = x; player.z = z; if (!CAM.still) { cam.x = x; cam.z = z; } },
       // the enemies: none come and none move (hold), all gone (clear), one put at (x, z) with hp
       hold(on) { hold.enemies = on; },
+      sprites(on) { showSprites(on); }, // (the tryout: his pictures or his model)
       // the weather: a storm begins now (true) or dies down now (false); stormHold: the weather's clock stands
       storm(on) { callStorm(storm, on); },
       stormHold(on) { hold.storm = on; },

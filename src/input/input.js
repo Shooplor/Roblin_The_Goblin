@@ -21,6 +21,7 @@ export const BINDINGS = {
   pause: ['Escape', 'KeyP', 'Pad9'], // (Options)
   padPlay: ['Pad0', 'Pad9'], // X or Options on the start panel: play
   toggleUi: ['KeyU'], // the UI off and on (for pictures)
+  sprites: ['KeyT', 'Pad12'], // (a TRYOUT) Roblin as 2D pictures or as his model: T, or the controller's up arrow
 };
 
 export class Input {

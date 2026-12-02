@@ -48,7 +48,8 @@ const typeOf = (f) => (/\.png$/i.test(f) ? 'image/png' : /\.glb$/i.test(f) ? 'mo
 // in tests/screens/v75; the ground's cracks lossless. Made with ffmpeg, kept in dist/.webp while newer than the
 // PNG; without ffmpeg the PNG goes in as before)
 // (the HUD's and the menus' painted wear, hud_*.png and ui_*.png, lossless too: its masks cut the cards' outlines - 2026-11-28)
-const WEBP = { portrait: ['-quality', '88'], 'ground_cracks.png': ['-lossless', '1'], hud: ['-lossless', '1'] };
+// (Roblin's sprite sheets - the tryout, assets/sprites - lossless too: their see-through edges are cut exactly)
+const WEBP = { portrait: ['-quality', '88'], 'ground_cracks.png': ['-lossless', '1'], hud: ['-lossless', '1'], sprites: ['-lossless', '1'] };
 const cache = path.join(root, 'dist', '.webp');
 function webpOf(src, opts) {
   const out = path.join(cache, path.basename(src).replace(/\.png$/i, '.webp'));
@@ -60,12 +61,12 @@ function webpOf(src, opts) {
     return fs.readFileSync(out);
   } catch { console.warn('no WebP for', path.basename(src), '- the PNG goes in'); return null; }
 }
-for (const dir of ['textures', 'icons']) {
+for (const dir of ['textures', 'icons', 'sprites']) {
   const texDir = path.join(root, 'assets', dir);
   if (!fs.existsSync(texDir)) continue;
   for (const f of fs.readdirSync(texDir)) {
     if (!/\.(png|jpe?g)$/i.test(f)) continue;
-    const p = path.join(texDir, f), w = WEBP[f] || (/^portrait_.*\.png$/i.test(f) ? WEBP.portrait : /^(hud|ui)_.*\.png$/i.test(f) ? WEBP.hud : null);
+    const p = path.join(texDir, f), w = WEBP[f] || (dir === 'sprites' ? WEBP.sprites : null) || (/^portrait_.*\.png$/i.test(f) ? WEBP.portrait : /^(hud|ui)_.*\.png$/i.test(f) ? WEBP.hud : null);
     const pic = w && webpOf(p, w);
     art[`assets/${dir}/${f}`] = pic ? `data:image/webp;base64,${pic.toString('base64')}` : `data:${typeOf(f)};base64,${fs.readFileSync(p).toString('base64')}`;
   }
