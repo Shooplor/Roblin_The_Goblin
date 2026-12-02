@@ -21,7 +21,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const game = process.argv.includes('--game'), NAME = 'roblin';
 const outDir = game ? path.join(root, 'assets', 'models') : path.join(root, 'tests', 'screens', NAME, 'model');
 const S = 0.01; // centimetres -> metres
-const CELL = { skin: 0.66, jeans: 1.0, boots: 0.85, shirt: 0.85 }; // the size of a face on each sculpted piece (cm)
+const CELL = { skin: 0.66, jeans: 1.0, boots: 0.85, shirt: 0.7 }; // the size of a face on each sculpted piece (cm)
 const X = [1, 0, 0], Y = [0, 1, 0], Z = [0, 0, 1];
 const ax = (p) => [Math.abs(p[0]), p[1], p[2]]; // the body is built for his left and mirrored
 const mir = (p) => [-p[0], p[1], p[2]];
@@ -79,8 +79,8 @@ const handF = (q) => { let d = fingerCaps[0](q); for (let k = 1; k < fingerCaps.
 const armAll = (q) => smin(smin(smin(fUpper(q), fBicep(q), 2), smin(fFore(q), fForeB(q), 2), 2.2), handF(q), 2);
 // head
 const fCran = sEll([0, 106, 0.5], [14.5, 13, 14]), fJaw = sEll([0, 97.5, 3.5], [13.8, 10.5, 12.2]), fChin = sEll([0, 90, 9.5], [6.5, 4.5, 5]), fCheek = sSphere([9, 98.5, 10.5], 5.2);
-const fBrow = sCap([2.4, 109.4, 14.3], [10.6, 111.8, 11], 2.9, 1.9), fBridge = sCap([0, 108, 13.5], [0, 103, 19.5], 2.6, 3.6);
-const NOSE = [0, 101.6, 20.6], fBulb = sEll(NOSE, [5.4, 4.9, 5.8]), fWing = sSphere([3.9, 100.2, 18.6], 2.6);
+const fBrow = sCap([2.4, 109.4, 14.3], [10.6, 111.8, 11], 2.9, 1.9), fBridge = sCap([0, 108, 13.5], [0, 103.6, 19], 2.6, 3.0);
+const fNoseA = sCap([0, 103.6, 19], [0, 101.3, 24.6], 3.0, 2.1), fNoseB = sCap([0, 101.3, 24.6], [0, 99.0, 28.8], 2.1, 1.15), fBulb = (q) => Math.min(fNoseA(q), fNoseB(q)), fWing = sSphere([2.9, 100.7, 17.6], 2.2); // (fBulb: the nose's point, drooping a little)
 const EYE = [6.6, 106, 10.6], EYE_R = 3.6, fSocket = sSphere([6.6, 106.1, 11.3], 4.35);
 const LID_R = 3.98, lidUn = unit([-0.42, 1, 0.1]), lidLn = unit([0.1, -1, 0.12]), LID_U = 1.15, LID_L = 2.6; // the lids: caps of a ball round the eye, above / below a slanted line (the inner end lower: a scowl)
 const earUV = (q) => { const d = sub(q, EAR0); return [dot(d, e1), dot(d, e2), dot(d, e3)]; };
@@ -143,19 +143,14 @@ const bootLocal = (l) => {
 const bootF = (p) => BS * bootLocal(bLocal(ax(p)));
 
 // ================================================================== the vest
-const neckHole = sEll([0, 86, 1.5], [7, 11, 9.5], rotX(-0.35)), armHole = sCap([15, 82.5, 0], [15.3, 71.5, 0.3], 5.3, 5.6);
-const TEARS = [sEll([5.5, 65, 8], [2.7, 1.8, 5]), sEll([9.6, 62.5, 5], [1.5, 2.3, 5]), sEll([-8, 66, -8], [1.6, 2.2, 5])];
+const neckHole = sEll([0, 86, 1.5], [6.3, 11, 9.5], rotX(-0.35)), armHole = sCap([15.6, 82.5, 0], [15.8, 72, 0.3], 4.9, 5.2); // straps about 4 cm wide over the shoulders
 const shirtF = (p) => {
-  const q = ax(p), off = 0.9 + 1.7 * sstep(68, 57, p[1]); // looser towards the hem
-  const drape = 0.55 * Math.sin(Math.atan2(p[0], p[2]) * 9 + 2.5 * noise3(p[0] * 0.2, 3, p[2] * 0.2)) * sstep(66, 57, p[1]);
-  return smin(trunkOnly(q) - off, jeansF(p) - 2.1, 2) - drape - 0.6 * (fbm3(p, 0.3, 2, 9) - 0.5);
+  const q = ax(p), low = sstep(72, 64, p[1]), off = 0.9 + 0.9 * Math.exp(-(((p[1] - 61.5) / 3) ** 2)); // it blouses a little over the belt it is tucked into
+  const drape = 0.28 * Math.sin(Math.atan2(p[0], p[2]) * 7 + 2.5 * noise3(p[0] * 0.2, 3, p[2] * 0.2)) * low * sstep(57, 60, p[1]);
+  return trunkOnly(q) - off - drape - 0.3 * low * (fbm3(p, 0.3, 2, 9) - 0.5); // smooth over the chest and the shoulders, a few soft folds lower down
 };
 const shirtMask = (p) => { // > 0 where there is cloth
-  const a = Math.atan2(p[0], p[2]), clear = Math.max(Math.exp(-((a / 0.45) ** 2)), Math.exp(-(((a + 1.12) / 0.5) ** 2))); // 1 over the buckle and over the hip module
-  const hem = 60 - 5.5 * sstep(0.5, 0.78, noise3(a * 2.3 + 20, 0.5, 9)) * (1 - clear) + 1.4 * (fbm3(p, 0.5, 2, 7) - 0.5) + 0.5 * Math.sin(a * 9 + 1.3);
-  let m = Math.min(neckHole(p), armHole(ax(p)), p[1] - hem);
-  for (const t of TEARS) m = Math.min(m, t(p) + 1.1 * (fbm3(p, 0.8, 2, 3) - 0.5));
-  return m;
+  return Math.min(neckHole(p), armHole(ax(p)), p[1] - 55); // it ends inside the jeans
 };
 
 // everything solid, for the shade in the creases
@@ -196,7 +191,7 @@ function paintSkin(p, n) {
   c = mix3(c, [c[0] * 1.12, c[1] * 1.1, c[2] * 0.95], sstep(0.55, 0.8, noise3(p[0] * 1.3, p[1] * 1.3, p[2] * 1.3)) * 0.5); // fine speckle
   if (p[1] > 86) { // the head, in its own space
     const ph = hR(p), qh = ax(ph), nose = Math.min(fBulb(qh), fWing(qh), fBridge(qh) + 1.6);
-    c = mix3(c, mix3(rgb('nose'), [150, 84, 60], sstep(0.4, 0.7, fbm3(p, 0.5, 2, 2))), sstep(2.4, -0.4, nose));
+    c = mix3(c, rgb('skinDark'), sstep(2.4, -0.4, nose) * (0.2 + 0.3 * sstep(20, 28, ph[2]))); // the nose is his own green, a little deeper towards the point
     const [eu, ev] = earUV(qh), es = earShape(eu);
     if (qh[0] > 13 && eu > 2) c = mix3(c, rgb('earIn'), sstep(0.15, 0.5, dot(n, [Math.sign(p[0]) * e3[0], e3[1], e3[2]])) * sstep(1.0, 0.72, Math.abs(ev - es.c) / es.h) * sstep(2, 6, eu) * sstep(EARL, EARL - 4, eu) * 0.85);
     c = mix3(c, rgb('lip'), sstep(3.4, 2.2, fLips(ph)) * (ph[2] > 6 ? 0.6 : 0));
@@ -208,7 +203,7 @@ function paintSkin(p, n) {
 function paintShirt(p, n) {
   let c = mix3(rgb('shirt'), [186, 172, 138], sstep(0.4, 0.7, fbm3(p, 0.14, 3, 11)) * 0.7);
   c = mix3(c, rgb('stain'), sstep(0.58, 0.72, fbm3(p, 0.19, 3, 13)) * 0.6);
-  c = mix3(c, rgb('dirt'), sstep(62, 53, p[1]) * 0.3 + sstep(1.6, 0, shirtMask(p)) * 0.3); // grubby towards the hem and along every torn edge
+  c = mix3(c, rgb('dirt'), sstep(64, 56, p[1]) * 0.25); // grubbier towards the belt
   return lit(c, p, n, (x) => Math.min(solidF(x) + 0.4, shirtF(x) + 1.2), 0.45);
 }
 function paintJeans(p, n, base) {
@@ -236,7 +231,7 @@ const paintEye = (p, n) => { const s = Math.sign(p[0]), d = unit(sub(p, hW([s * 
 
 // ================================================================== meshing
 const t0 = Date.now(), tick = (m) => console.log(((Date.now() - t0) / 1000).toFixed(1) + ' s  ' + m);
-const skin = new Part(); sculptBand(skin, skinF, [-60, 26, -20], [60, 128, 33], CELL.skin, C('skin')); tick('skin sculpted: ' + skin.tris);
+const skin = new Part(); sculptBand(skin, skinF, [-60, 26, -20], [60, 128, 37], CELL.skin, C('skin')); tick('skin sculpted: ' + skin.tris);
 const jeans = new Part(); sculptBand(jeans, jeansF, [-28, 10, -16], [28, 64, 16], CELL.jeans, C('denim')); tick('jeans: ' + jeans.tris);
 const boots = new Part(); sculptBand(boots, bootF, [-29, -1.6, -17], [29, 28, 26], CELL.boots, C('boot')); tick('boots: ' + boots.tris);
 const shirt = new Part(); sculptBand(shirt, shirtF, [-21, 48, -17], [21, 90, 16], CELL.shirt, C('shirt')); tick('vest: ' + shirt.tris);

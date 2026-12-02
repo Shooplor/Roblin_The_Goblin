@@ -35,6 +35,10 @@ The designer sets it. Every decision of theirs is written here, with its date.
   miniature (the designer's screenshot), and a full rig: a head and a torso that turn like real ones,
   a neck, shoulders, elbows, wrists, hips, knees, ankles. The study: `node tools/build-roblin.mjs`
   (shape and rig shown 2026-12-02, waiting for the designer's word).
+- **2026-12-02 (the designer), on Roblin's first study: "Model is okay".** Changed from the sheet: the
+  bulb nose "is not working for me" - **a green pointy goblin nose**; the torn vest "looks very bad ...
+  smished all over" - **a plain vest tucked into the belt, whole round the shoulders** (no tears, no
+  ragged hem). The rest "looks fine".
 
 ## Open
 
