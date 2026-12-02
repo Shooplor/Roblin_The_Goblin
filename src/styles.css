@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Jersey+10&family=Black+Ops+One&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Jersey+10&family=Black+Ops+One&family=Goblin+One&display=swap');
 /* A PLACEHOLDER look (the designer designs the UI): ivory on charcoal. The picture fills the window;
    menus are HTML over it. */
 :root {
@@ -299,7 +299,7 @@ button { cursor: var(--cursor-hand, pointer); }
 /* ---------- this game's own, over the copy ---------- */
 :root { --ui-good: #a6e070; --ui-panel: rgba(11, 11, 12, 0.9); }
 /* the title: the working name in the menus' heavy face (a STAND-IN for the designer's lettering) */
-.splash2 .sp-title { width: auto; white-space: nowrap; line-height: 1; font-family: 'Black Ops One', var(--font-ui); font-weight: 400; font-size: calc(104 * var(--u)); letter-spacing: 0.04em; color: var(--cream); text-shadow: 0 calc(6 * var(--u)) 0 rgba(0, 0, 0, 0.6), 0 0 calc(24 * var(--u)) rgba(0, 0, 0, 0.6); }
+.splash2 .sp-title { width: auto; white-space: nowrap; line-height: 1; font-family: 'Goblin One', 'Black Ops One', var(--font-ui); font-weight: 400; font-size: calc(104 * var(--u)); letter-spacing: 0.04em; color: var(--cream); text-shadow: 0 calc(6 * var(--u)) 0 rgba(0, 0, 0, 0.6), 0 0 calc(24 * var(--u)) rgba(0, 0, 0, 0.6); }
 .splash2 .sp-title { top: calc(190 * var(--u)); }
 /* everything that can be worked presses in when used */
 .sp-btn:active, .sp-back:active, .card:active:not(:disabled), .sp-pop .pbtn:active, .sp-ctx-btn:active, .hub-back:active { transform: translateY(calc(2 * var(--u))); filter: brightness(1.3); }

@@ -78,7 +78,7 @@ feel are tuned with the designer, offer to write one.
   helpers live there.
 - **Higher polygon models**, like Kostarium's: soft, rounded, toy-like shapes built by script
   (`tools/lib/soft.mjs`), smooth shading, soft shadows, antialiasing, a little bloom.
-- Letters: a pixel font of our own (`src/core/pixelfont.js`) and Jersey 10 on the stand-in menus: both
+- Letters: **the splash's title is in Goblin One** (the designer, 2026-12-03; Google Fonts, `.splash2 .sp-title` in `src/styles.css`). A pixel font of our own (`src/core/pixelfont.js`) and Jersey 10 on the stand-in menus: both
   the last games'. This game's lettering is the designer's to choose.
 
 ## Tech stack
@@ -343,7 +343,7 @@ prototypes/<name>/  throwaway experiments, each with a README
   transition in blocks (`src/ui/blocksWipe.js`), the mouse's back button (`src/ui/backButton.js`). The flow is now
   **splash -> slot -> hub -> New Battle -> mode -> battle -> hub** (`src/game/flow.js`); a slot holds one profile
   (`src/game/progress.js`, the browser's storage: `roblin-slot-N`). **Stand-ins, the programmer's, NOT the
-  designer's:** every word on these screens; the title in Black Ops One; the five upgrades (+3% gun / cut damage,
+  designer's:** every word on these screens; the five upgrades (+3% gun / cut damage,
   which do count in the run) and the XP numbers (`CONFIG.progress`); Roblin on the map as the hub's picture, slid
   right. **TEMPORARY testing keys:** X in the hub gives 120 XP (nothing in the game gives XP yet: no death, no
   waves), L on the modes' screen locks / unlocks Endless (`CONFIG.splash`). **Left in Gaia's Stand** (that game's
