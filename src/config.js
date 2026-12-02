@@ -4,7 +4,7 @@
 export const CONFIG = {
   title: 'Roblin the Goblin', // working name, from the folder (the designer names the game)
   // the version: bumped with every build (0.0.0.N); shown on the start panel and in the pause menu
-  meta: { version: '0.0.0.5' },
+  meta: { version: '0.0.0.6' },
 
   // ---------------------------------------------------------------- the picture
   render: {
@@ -77,11 +77,12 @@ export const CONFIG = {
     // Roblin's model (src/world/roblinView.js). scale: he is built 1.25 m tall and drawn this much bigger,
     // as tall as the stand-in the camera was set for (1.8 m: the programmer's choice, not the designer's).
     scale: 1.44,
-    // view: how his clips are mixed. blend: how quickly one melts into another (bigger = quicker); cutIn /
+    // view: how his clips are mixed. blend: how quickly one melts into another (bigger = quicker); shotIn:
+    // the same for a shot's kick coming over the rest (so quick that a single shot kicks whole); cutIn /
     // cutOut: the same for the machete's cut coming over the rest and leaving; grab / put: the parts of the
     // cut's clip (0..1) between which the machete is in his hand; cutAt: a moment of it with the machete
     // surely in his hand; metal: the most "metal" a material may be (there is no sky to mirror: more goes black).
-    view: { blend: 12, cutIn: 40, cutOut: 14, grab: 0.158, put: 0.842, cutAt: 0.45, metal: 0.35 },
+    view: { blend: 12, shotIn: 90, cutIn: 40, cutOut: 14, grab: 0.158, put: 0.842, cutAt: 0.45, metal: 0.35 },
   },
   // the controller (a PS5 DualSense or any other). dead: how much of the stick's way does not count (a
   // stick never rests at exactly 0); aimDead: the same for the right stick, which aims.

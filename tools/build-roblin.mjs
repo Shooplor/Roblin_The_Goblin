@@ -475,9 +475,11 @@ const IDLE = 2.4;
 function idle(t, kick = 0, hurt = 0) {
   const b = Math.sin((TAU * t) / IDLE), turn = {}, move = { pelvis: [0.5, -6 + 0.45 * b - 2.5 * hurt, -1 - 4 * hurt] };
   turn.pelvis = qAxis(X, 0.08 - 0.1 * hurt);
-  const e = 0.07 * Math.sin((2 * TAU * t) / IDLE); turn.ear_l = qMul(qAxis(Y, e), qAxis(Z, -0.45 * hurt)); turn.ear_r = qMul(qAxis(Y, -e * 0.7), qAxis(Z, 0.45 * hurt));
-  upper(turn, move, { yaw: -0.3 + 0.3 * hurt, lean: 0.22 + 0.02 * b - 0.04 * kick - 0.34 * hurt, nod: 0.05 - 0.32 * hurt, rArm: -0.45 * hurt, rBend: 0.85 + 0.45 * hurt,
-    gun: [-2 * hurt, 0.25 * Math.cos((TAU * t) / IDLE) + 0.9 * kick - 5 * hurt, -3.4 * kick - 7 * hurt], kick: 0.17 * kick + 0.4 * hurt });
+  const e = 0.07 * Math.sin((2 * TAU * t) / IDLE); turn.ear_l = qMul(qAxis(Y, e), qAxis(Z, -0.45 * hurt - 0.32 * kick)); turn.ear_r = qMul(qAxis(Y, -e * 0.7), qAxis(Z, 0.45 * hurt + 0.32 * kick));
+  // a shot (the designer, V0.0.0.5: "much more pushback ... feel every shot"): the whole upper body is thrown back - the trunk
+  // from its lean to upright, the gun shoulder round and back, the pistol driven into the elbow with its muzzle up, the free arm out, the ears flat
+  upper(turn, move, { yaw: -0.3 + 0.3 * hurt + 0.3 * kick, lean: 0.22 + 0.02 * b - 0.27 * kick - 0.34 * hurt, nod: 0.05 - 0.14 * kick - 0.32 * hurt, rArm: -0.3 * kick - 0.45 * hurt, rBend: 0.85 + 0.25 * kick + 0.45 * hurt,
+    gun: [-2 * hurt, 0.25 * Math.cos((TAU * t) / IDLE) + 4.5 * kick - 5 * hurt, -11.5 * kick - 7 * hurt], kick: 0.6 * kick + 0.4 * hurt });
   return finish(turn, move, { l: footAt('l', 15, 7, 0, 0, 0.2), r: footAt('r', -15, -6, 0, 0, -0.3) });
 }
 // a gait in place (the game moves him). on: the part of a round a foot is down; the foot slides back stride x on while down
@@ -510,7 +512,8 @@ const WALK_B = STRIDE.walkBack / 1.6, RUN_B = STRIDE.runBack / 5;
 const walkBack = (t) => gait(t, WALK_B, { back: true, stride: STRIDE.walkBack, on: 0.6, front: 18, width: 10.5, lift: 4, early: 1, drop: 5, bob: 0.8, bobAt: 0.3, sway: 1.3, twist: 0.14, roll: 0.06, pitch: 0.03, lean: 0.13, leanBob: 0.01, nod: 0.02, ear: 0.06, arm: 0.28, bend: 0.8, bendSwing: 0.15, toeOff: 0.35, toeUp: 0.22, kick: 0, gunBob: 0.25 });
 const runBack = (t) => gait(t, RUN_B, { back: true, stride: STRIDE.runBack, on: 0.28, front: 19, width: 9, lift: 8, early: 1, drop: 7, bob: -1.8, bobAt: 0.14, sway: 0.8, twist: 0.2, roll: 0.08, pitch: 0.02, lean: 0.14, leanBob: -0.02, nod: 0.03, ear: 0.13, arm: 0.5, bend: 1.1, bendSwing: 0.25, toeOff: 0.5, toeUp: 0.2, kick: 0, gunBob: -0.5 });
 const SHOT = 1 / 7; // (CONFIG.weapon.rate: 7 shots a second)
-const shoot = (t) => { const u = (t / SHOT) % 1; return idle(0, u < 0.15 ? u / 0.15 : (1 - (u - 0.15) / 0.85) ** 2); };
+const SHOT_UP = 0.1167; // the part of a shot in which the kick comes up: one frame of the clip's 60 a second, so its top is a frame and not lost between two
+const shoot = (t) => { const u = (t / SHOT) % 1; return idle(0, u < SHOT_UP ? u / SHOT_UP : (1 - (u - SHOT_UP) / (1 - SHOT_UP)) ** 2); };
 // every joint worked in turn, to judge the rig: head, neck, waist and chest, shoulders, elbows, wrists, a squat (hips, knees, ankles), a leg lifted, the ears
 const RIG = 12;
 function rigTest(t) {

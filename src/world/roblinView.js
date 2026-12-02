@@ -92,7 +92,7 @@ export function buildRoblin(m, P, W, M) {
       if (swinging) cutT = Math.min(1, c.swing / M.time);
       cutting += ((swinging ? 1 : 0) - cutting) * ease(swinging ? V.cutIn : V.cutOut);
       const shot = !!c && c.wait > 0 && !swinging;
-      firing += ((shot ? 1 : 0) - firing) * ease(V.blend);
+      firing += ((shot ? 1 : 0) - firing) * ease(shot ? V.shotIn : V.blend); // (in at once: the kick's top is in the shot's first frames - eased in, a single shot had almost none)
       const kc = cutting, ks = firing * (1 - kc), kg = (1 - kc) * (1 - firing);
       for (const g of GAITS) {
         const t = g === 'idle' ? idleT : p.phase * DUR[g];
