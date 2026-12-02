@@ -1,6 +1,5 @@
-// Browser test: the music (the designer's two tracks, 2026-12-02): none on the splash, the hub's in the hub,
-// the battle's in the fight, quieter under the pause menu, the hub's again after the run, none back on the
-// splash - and that both tracks unpack and really come out (a meter on the music's way out: a whole build of
+// Browser test: the music (the designer's two tracks, 2026-12-02): the hub's on the splash and in the hub,
+// the battle's in the fight, quieter under the pause menu, the hub's again back on the splash - and that both tracks unpack and really come out (a meter on the music's way out: a whole build of
 // an earlier game once shipped silent). Usage: node tools/smoke-music.mjs [outDir] [--page f --root dir]
 import http from 'node:http';
 import fs from 'node:fs';
@@ -56,10 +55,10 @@ const music = () => G(() => window.__game.music);
 const loud = async (ms = 1500) => { let m = 0; for (let t = 0; t < ms; t += 100) { m = Math.max(m, (await music()).peak); await sleep(100); } return m; };
 
 await sleep(300);
-check((await music()).want == null, 'the splash: no music');
+check((await music()).want === 'hub' && (await music()).now == null, 'the splash: the hub track is wanted, and waits for the first click');
 await page.click('#btnSurvive'); await sleep(150);
 await page.click('#start .card[data-slot="0"]'); await sleep(300);
-check((await state()) === 'hub' && (await music()).want === 'hub', 'the hub: its music is asked for');
+check((await state()) === 'hub' && (await music()).want === 'hub', 'the hub: the same track');
 await page.waitForFunction((n) => window.__game.music.loaded.length === n, Object.keys(M.tracks).length, { timeout: 30000 });
 check(true, 'both tracks unpacked: ' + (await music()).loaded.join(', '));
 await sleep(M.fade * 1000 + 300);
@@ -78,10 +77,10 @@ await page.keyboard.press('Escape'); await sleep(300);
 check((await music()).level === 1, 'resumed: up again');
 await page.keyboard.press('Escape'); await sleep(300);
 await page.click('#btnQuit'); await sleep(600);
-check((await state()) === 'ready' && (await music()).want == null && (await music()).now == null, 'Quit to menu: the music goes');
+check((await state()) === 'ready' && (await music()).now === 'hub', 'Quit to menu: the hub track on the splash');
 await sleep(M.fade * 2000 + 600);
-{ const p = await loud(600); check(p < 0.002, `and is silent (peak ${p.toFixed(4)})`); }
-check(JSON.stringify(await G(() => window.__game.tunes)) === JSON.stringify(['hub', 'battle', null]), 'asked for in order: hub, battle, none');
+{ const p = await loud(); check(p > 0.005, `and is heard (peak ${p.toFixed(3)})`); }
+check(JSON.stringify(await G(() => window.__game.tunes)) === JSON.stringify(['hub', 'battle', 'hub']), 'asked for in order: hub, battle, hub');
 
 await browser.close();
 server.close();

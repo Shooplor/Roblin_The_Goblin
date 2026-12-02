@@ -271,14 +271,15 @@ export const CONFIG = {
   // masterVolume; gap: one sound of a kind at most every so many seconds.
   // music: the designer's tracks (assets/music/*.ogg, shrunk by tools/encode-music.mjs). tracks: each one's
   // file and gain (the hub's track is mastered 6 dB louder than the battle's: the gains make them as loud as
-  // each other); where: which track is heard in which state of the game (src/game/flow.js; none: silence);
+  // each other); where: which track is heard in which state of the game (src/game/flow.js; none: silence -
+  // the splash has the hub's: the designer, 2026-12-03; it begins with the first click, as a browser allows);
   // fade: seconds for one to go and the next to come; paused: how much of it is left under the pause menu;
   // duck: seconds to get there and back.
   audio: {
     masterVolume: 0.7, gap: 0.05,
     music: {
       tracks: { hub: { file: 'assets/music/hub.ogg', gain: 0.3 }, battle: { file: 'assets/music/battle.ogg', gain: 0.6 } },
-      where: { hub: 'hub', playing: 'battle', paused: 'battle' },
+      where: { ready: 'hub', hub: 'hub', playing: 'battle', paused: 'battle' },
       fade: 1.2, paused: 0.4, duck: 0.3,
     },
   },

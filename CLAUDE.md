@@ -273,11 +273,13 @@ prototypes/<name>/  throwaway experiments, each with a README
   `battle.ogg`: 9.4 MB -> 2.6 MB, 64 kbit/s; the hub's 4.3 s of silence at its end cut so its loop does not wait;
   the originals stay with the designer, not in the repo). **Which plays where** is `CONFIG.audio.music.where`,
   by the flow's state: the hub's track in the hub (also while a mode is picked), the battle's in the fight -
-  from its beginning each battle, at 0.4 of itself under the pause menu - and **none on the splash**. One fades
+  from its beginning each battle, at 0.4 of itself under the pause menu - and **the hub's on the splash too** (the
+  designer, 2026-12-03: "Yes, on the splash"; it begins with the first click there, as a browser allows, and goes
+  on unbroken into the hub). One fades
   out as the next fades in (1.2 s); each goes round and round (`Sfx.music` in `src/audio/sfx.js`; both are
   unpacked from the first click on, off the main thread). The hub's track is mastered 6 dB louder than the
   battle's (-15.6 against -21.8 LUFS): their gains (0.3, 0.6) make them as loud as each other. The settings'
-  music slider turns both. Every number and the silent splash are the programmer's. `tools/smoke-music.mjs`
+  music slider turns both. Every number is the programmer's. `tools/smoke-music.mjs`
   checks the order and, with a meter on the music's way out, that it is really heard (Claude cannot hear).
   Known: Opus in an .ogg needs Chrome, Edge, Firefox or Safari 18.4+ (an older Safari: no music, the game
   goes on); the two tracks unpacked take about 110 MB of memory; the battle's track ends quietly and begins
