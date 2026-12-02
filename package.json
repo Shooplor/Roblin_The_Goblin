@@ -1,0 +1,19 @@
+{
+  "name": "roblin-the-goblin",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "A twin stick shooter with a 45-degree camera, waves of enemies, upgrades and a hub, for the browser (Three.js, no build step). Started from the Gaia's Stand engine.",
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "tests": "node tools/run-tests.mjs",
+    "serve": "node tools/serve.mjs",
+    "build:artifact": "node tools/build-artifact.mjs",
+    "smoke": "node tools/smoke.mjs",
+    "renders": "node tools/render-model.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "0.27.7",
+    "three": "0.160.0"
+  }
+}

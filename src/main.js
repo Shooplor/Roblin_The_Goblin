@@ -1,0 +1,271 @@
+// Boot and main loop: the renderer, the test floor, the player (moved with one hand, aimed with the
+// other: a twin stick game), the 45-degree camera that follows it, and the game flow
+// (loading -> ready -> playing <-> paused).
+// This is the STARTER SCENE of the engine (docs/engine.md): the game itself is not designed yet
+// (docs/concept.md). Rules live in src/game/ (pure, tested); this file only glues them to the keyboard,
+// the mouse, the controller and the picture.
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { createRetroPass } from './render/retro.js';
+import { installPs1, setPs1, setPs1Resolution } from './render/ps1.js';
+import { installStaticMatrices } from './render/staticMatrices.js';
+import { loadModels } from './render/models.js';
+import { CONFIG } from './config.js';
+import { lettersReady } from './core/pixelfont.js';
+import { createFlow } from './game/flow.js';
+import { createCamera, cameraPose, screenAxes, followCamera } from './game/camera.js';
+import { createPlayer, movePlayer, onFloor, yawAlong, yawTo } from './game/player.js';
+import { Input } from './input/input.js';
+import { pixelCursors } from './ui/cursor.js';
+import { Sfx } from './audio/sfx.js';
+import { buildArena } from './world/arena.js';
+import { buildPlayer } from './world/playerView.js';
+
+installPs1(); // patch mesh shaders for the PS1 filter (off: CONFIG.render.ps1), before any material compiles
+installStaticMatrices(); // objects that don't move aren't recomputed every frame
+
+const DEBUG = location.hash === '#' + CONFIG.debug.allowHash;
+const R = CONFIG.render, CAM = CONFIG.camera, P = CONFIG.player, A = CONFIG.arena;
+
+// the game's own mouse cursor, everywhere on the page: an arrow, and a hand over what can be worked
+const CURSOR = pixelCursors(CONFIG.cursor);
+document.documentElement.style.setProperty('--cursor', CURSOR.arrow);
+document.documentElement.style.setProperty('--cursor-hand', CURSOR.hand);
+
+// ------------------------------------------------------------------ renderer
+const canvas = document.getElementById('view');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, R.maxPixelRatio));
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = R.exposure;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+const scene = new THREE.Scene();
+const ps1 = R.ps1.on;
+const fogColor = ps1 ? R.ps1.fogColor : R.fogColor;
+scene.background = new THREE.Color(fogColor);
+scene.fog = new THREE.FogExp2(fogColor, R.fogDensity * (ps1 ? R.ps1.fogScale : 1));
+const camera = new THREE.PerspectiveCamera(R.fov, 1, R.near, R.far);
+scene.add(camera);
+// (every light is made here, at boot: a light added later recompiles every shader - a hitch. A light
+// that is not wanted yet is made now and dimmed to 0)
+const hemi = new THREE.HemisphereLight(R.hemiSky, R.hemiGround, R.hemiIntensity);
+scene.add(hemi);
+const sun = new THREE.DirectionalLight(R.sun.color, R.sun.intensity);
+sun.position.set(...R.sun.from);
+scene.add(sun);
+const fill = new THREE.DirectionalLight(R.fill.color, R.fill.intensity); // (casts no shadows)
+fill.position.set(...R.fill.from);
+scene.add(fill);
+scene.add(sun.target, fill.target); // (they follow the camera: placeCamera())
+const SH = R.shadows;
+if (SH.on) {
+  // soft-edged shadows (SH.soft), on from boot (turning them on later recompiles every shader)
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = SH.soft ? THREE.PCFShadowMap : THREE.BasicShadowMap;
+  sun.shadow.radius = SH.soft ? SH.radius : 1;
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(SH.size, SH.size);
+  Object.assign(sun.shadow.camera, { left: -SH.area, right: SH.area, top: SH.area, bottom: -SH.area, near: 1, far: 80 });
+  sun.shadow.camera.updateProjectionMatrix();
+  sun.shadow.bias = SH.bias; sun.shadow.normalBias = SH.normalBias;
+}
+// every solid thing casts a shadow and takes them; the floor ('ground') only takes them. Run now and
+// then: things come and go
+function castShadows(root) {
+  if (!SH.on) return;
+  root.traverse((o) => {
+    if (!o.isMesh || o.userData.shadowSet) return;
+    o.userData.shadowSet = true;
+    const m = o.material, solid = m && !Array.isArray(m) && !m.transparent && (m.isMeshLambertMaterial || m.isMeshStandardMaterial || m.isMeshPhongMaterial);
+    if (o.name === 'ground') o.receiveShadow = true;
+    else if (solid) { o.castShadow = true; o.receiveShadow = true; }
+  });
+}
+
+// (the picture is drawn into the composer's buffer: its smooth edges - R.samples - are asked for there, not on the canvas)
+const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(window.innerWidth, window.innerHeight, { type: THREE.HalfFloatType, samples: ps1 ? 0 : R.samples }));
+composer.addPass(new RenderPass(scene, camera));
+// the glow round what is brighter than white, before the colours are squeezed onto the screen
+if (R.bloom.on && !ps1) composer.addPass(new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), R.bloom.strength, R.bloom.radius, R.bloom.threshold));
+composer.addPass(new OutputPass());
+// the PS1 screen filter of the earlier games, on the final image (off: CONFIG.render.ps1)
+const retro = createRetroPass();
+retro.enabled = ps1;
+composer.addPass(retro);
+setPs1(ps1);
+
+// ------------------------------------------------------------------ systems
+const sfx = new Sfx();
+const input = new Input(canvas);
+const flow = createFlow('loading');
+const axes = screenAxes(CAM);
+let player = createPlayer(P);
+let cam = createCamera(CAM, [player.x, player.z]);
+// the aim: the yaw the player should face (null: where it goes), and what gave it last - the mouse
+// (it faces the point under the cursor) or the right stick (it faces along the stick, and keeps
+// facing there when the stick is let go)
+const aim = { by: null, yaw: null };
+let arena = null, playerView = null; // built in boot()
+const played = []; // (the tests: the sounds played)
+sfx.onPlay = (name) => { if (DEBUG) played.push(name); };
+
+// ------------------------------------------------------------------ menus (PLACEHOLDERS: the designer designs them)
+const $ = (id) => document.getElementById(id);
+$('title').textContent = CONFIG.title;
+for (const el of document.querySelectorAll('.version')) el.textContent = 'V' + CONFIG.meta.version;
+for (const b of document.querySelectorAll('.mbtn')) b.addEventListener('pointerenter', () => sfx.play('hover'));
+const click = (id, fn) => $(id).addEventListener('click', () => { sfx.unlock(); sfx.play('ui'); fn(); });
+const play = () => { newRun(); flow.go('playing'); sfx.startMusic(); };
+click('btnPlay', play);
+click('btnResume', () => flow.go('playing'));
+click('btnQuit', () => flow.go('ready'));
+flow.onChange((to) => {
+  $('start').hidden = to !== 'ready';
+  $('pause').hidden = to !== 'paused';
+  $('hud').hidden = !(to === 'playing' || to === 'paused');
+});
+function newRun() { player = createPlayer(P); cam = createCamera(CAM, [player.x, player.z]); aim.by = null; aim.yaw = null; }
+
+// ------------------------------------------------------------------ the frame
+function placeCamera() {
+  const pose = cameraPose(cam, CAM);
+  camera.position.set(...pose.eye);
+  camera.lookAt(...pose.target);
+  camera.updateMatrixWorld();
+  // the sun and its shadows go with what the camera looks at (the shadows cover CONFIG.render.shadows.area
+  // round it), moved by whole texels of the shadow map so the shadows' edges do not crawl
+  const step = (2 * SH.area) / SH.size, x = Math.round(cam.x / step) * step, z = Math.round(cam.z / step) * step;
+  sun.position.set(R.sun.from[0] + x, R.sun.from[1], R.sun.from[2] + z);
+  sun.target.position.set(x, 0, z);
+  fill.position.set(R.fill.from[0] + x, R.fill.from[1], R.fill.from[2] + z);
+  fill.target.position.set(x, 0, z);
+}
+// the point on the floor under the cursor: [x, z], or null (the cursor off the picture, or over the sky)
+const ray = new THREE.Raycaster(), floorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), hit = new THREE.Vector3();
+function cursorOnFloor() {
+  if (!input.cursor.inside) return null;
+  ray.setFromCamera({ x: input.cursor.x, y: input.cursor.y }, camera);
+  return ray.ray.intersectPlane(floorPlane, hit) ? [hit.x, hit.z] : null;
+}
+// where the player should face this frame: the right stick wins while it is pushed, the mouse takes
+// over as soon as it moves
+function readAim() {
+  const s = input.aimStick(CONFIG.pad.aimDead);
+  if (s) { aim.by = 'pad'; aim.yaw = yawAlong(...onFloor(s[0], s[1], axes)); }
+  else if (input.cursor.moved) aim.by = 'mouse';
+  if (aim.by === 'mouse') { const at = cursorOnFloor(); if (at) aim.yaw = yawTo(player, at[0], at[1]) ?? aim.yaw; }
+  return aim.yaw;
+}
+function update(dt) {
+  input.poll(); // (the controller)
+  if (input.was('toggleUi')) document.body.classList.toggle('noUi');
+  if (flow.state === 'playing') {
+    if (input.was('pause')) { flow.go('paused'); sfx.play('pause'); }
+    const [x, y] = input.stick(CONFIG.pad.dead);
+    if (movePlayer(player, x, y, readAim(), dt, P, A, axes)) sfx.play('step'); // (a footstep as a foot lands)
+    followCamera(cam, [player.x, player.z], CAM, dt);
+  } else if (flow.state === 'paused' && input.was('pause')) flow.go('playing');
+  else if (flow.state === 'ready' && input.was('padPlay')) { sfx.unlock(); sfx.play('ui'); play(); }
+  playerView?.update(player, flow.state === 'paused' ? 0 : dt);
+  placeCamera();
+  input.endFrame();
+}
+
+function resize() {
+  const w = window.innerWidth, h = window.innerHeight;
+  renderer.setSize(w, h, false);
+  composer.setSize(w, h);
+  setPs1Resolution(w, h, renderer.getPixelRatio());
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+  placeCamera();
+}
+window.addEventListener('resize', resize);
+resize();
+
+let last = performance.now();
+// (the tests' film clock, only with #debug: while on, each frame moves the game on by what tick() asks
+// and nothing else - frames on exact game time, however slow the pictures are taken)
+const film = { on: false, dt: 0, drawn: null };
+function frame(now) {
+  requestAnimationFrame(frame);
+  // seconds since the last frame, clamped: a background tab must not cause a huge jump
+  let dt = Math.min(0.1, (now - last) / 1000);
+  last = now;
+  if (film.on) { dt = film.dt; film.dt = 0; }
+  update(dt);
+  castShadows(scene);
+  retro.uniforms.time.value = now / 1000;
+  composer.render();
+  if (film.drawn) { const d = film.drawn; film.drawn = null; d(); }
+  if (DEBUG && window.__game && window.__game.drawn.length < 20) window.__game.drawn.push(flow.state); // (the tests: what the first frames showed)
+}
+
+// ------------------------------------------------------------------ boot
+async function boot() {
+  // (a frame drawn between steps, so the loading bar moves)
+  const step = async (k) => { $('ldFill').style.width = Math.round(k * 100) + '%'; await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0))); };
+  await step(0.1);
+  await Promise.all([loadModels(), lettersReady()]);
+  await step(0.4);
+  arena = buildArena(A);
+  scene.add(arena.group);
+  playerView = buildPlayer(P.coat); // (the stand-in of blocks, until the game's character is built)
+  scene.add(playerView.group);
+  playerView.update(player, 0);
+  placeCamera();
+  await step(0.7);
+  // everything that first shows in play is compiled now, behind the loading screen (no hitch the
+  // first time it appears) - for where the world is really drawn: the composer's buffer, not the screen
+  castShadows(scene);
+  renderer.setRenderTarget(composer.readBuffer);
+  try { await (renderer.compileAsync ? renderer.compileAsync(scene, camera) : renderer.compile(scene, camera)); } catch { /* they compile on first draw instead */ }
+  composer.render(); // (and drawn once: some programs are only finished on first use)
+  renderer.setRenderTarget(null);
+  await step(0.9);
+  flow.go('ready');
+  // Only now the first frames, and a couple of them under the cover before it lifts: nothing half
+  // built must show for a frame as the cover goes (a bug on Enabled 072)
+  requestAnimationFrame(frame);
+  await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+  await step(1);
+  if (DEBUG) window.__game.lifted = [...window.__game.drawn];
+  $('loading').classList.add('done');
+  setTimeout(() => { $('loading').hidden = true; }, 400);
+  if (DEBUG) window.__game.ready = true;
+}
+
+// Debug hooks for the browser tests (tools/smoke*.mjs), only with #debug.
+if (DEBUG) {
+  const toPage = (v) => { const r = canvas.getBoundingClientRect(); return [r.left + ((v.x + 1) / 2) * r.width, r.top + ((1 - v.y) / 2) * r.height]; };
+  window.__game = {
+    ready: false,
+    drawn: [], lifted: null, // (the state each of the first frames was drawn in; those drawn when the loading cover went)
+    get state() { return flow.state; },
+    get player() { return { ...player }; },
+    get aim() { return { ...aim }; },
+    get cam() { return { ...cam }; },
+    get sounds() { return played.slice(); },
+    camera, renderer, THREE, composer, // (the flicker test reads the scene's faces with these: tools/lib/find-fights.mjs)
+    scene,
+    // how many shader programs the renderer has made (play must not add any: no hitch)
+    get programs() { return renderer.info.programs?.length ?? -1; },
+    // a point on the floor, in page pixels
+    groundOnPage(x, z) { return toPage(new THREE.Vector3(x, 0, z).project(camera)); },
+    pointOnPage(x, y, z) { return toPage(new THREE.Vector3(x, y, z).project(camera)); },
+    debug: {
+      // the camera looking at (x, z) from d m, at once (the flicker test's views)
+      view(x, z, d = cam.d) { cam.x = x; cam.z = z; cam.d = d; placeCamera(); },
+      // the film clock: on/off; tick(dt): the game moved on by dt s and drawn (a promise)
+      film(on) { film.on = on; },
+      tick(dt) { film.dt = dt; return new Promise((r) => { film.drawn = r; }); },
+      put(x, z) { player.x = x; player.z = z; cam.x = x; cam.z = z; },
+    },
+  };
+}
+
+boot();

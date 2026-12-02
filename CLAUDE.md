@@ -1,0 +1,245 @@
+# CLAUDE.md
+
+Project guide for **Roblin the Goblin** (working name, from the folder: the designer names the game), a
+**twin stick shooter** for the browser with a 45-degree camera, waves of enemies, upgrades and a hub
+area. The name lives in `CONFIG.title`, `index.html` and `package.json`. Keep it lean: a playable game
+beats a perfect document.
+
+This repo started (2026-12-02) as the engine of the designer's RTS *Gaia's Stand*
+(`C:\Github Projects\RTS_Starter`, V0.0.0.84) with that game taken out, plus the parts their next game
+*Kostarium* (`C:\Github Projects\Kostarium`) had already added to the same engine for a 45-degree
+camera, a controller and rounder, higher-polygon models. Before those: *Enabled 072* and *I'll Be
+Working Late*. It is a **different game**: nothing of those games' story, characters, levels or art
+carries over. What carries over is the engine, the tools and the way of working. Read in this order
+before any work:
+
+1. `docs/engine.md`: what is here, what is a stand-in, what was left behind in the old repos and where
+   to find it (waves, upgrades, the hub, saves, menus, combat effects: adapt them from there).
+2. `docs/working-with-the-designer.md`: the rules learned on the earlier games. They are the
+   designer's, not suggestions.
+3. `docs/concept.md` (before any gameplay work) and `ART_DIRECTION.md` (before anything visual). Both
+   are mostly open questions: fill them in with the designer, and write every new decision into them.
+4. `docs/character-modeling.md` before building any character.
+
+## The game
+
+What the designer has said so far (2026-12-02; `docs/concept.md`): a **45-degree camera twin stick
+shooter with waves of enemies, with upgrades and with a hub area**; not PlayStation 1 style, a
+**higher polygon game**; characters built like Kostarium's. Everything else is open. **Don't invent the
+game: ask, propose, build what is agreed.**
+
+## Who does what
+
+- The user is the game designer, UI/UX designer and artist. Claude is the programmer and also builds
+  the 3D models and animations (by script, see "3D models").
+- Reply in plain language. Small fixes just go in; ask before big structural changes.
+- The designer sends feedback in batches, often from the phone, with screenshots: address every item,
+  report item by item, and don't repeat back what they already know.
+- When a readout is needed, propose a version that lives in the game world before adding a HUD
+  element. No notice popups.
+- **Pictures to judge:** every GIF or picture sent to the designer to choose from or to judge gets a
+  number and a short name burnt into it, and the reply refers to it by that number. Every animation is
+  shown as a GIF, not stills.
+- **Show, don't pile:** pictures made to show the designer go to `tests/screens/` (ignored by git), not
+  into `art-reference/`. Only real references are kept in `art-reference/`.
+- **Check your own work, every time, before they see it:** render every changed model and moment from
+  the player's camera and look for clipping, floating or two-boxes-stuck-together props, shapes that
+  don't match, bland flat textures, impossible moves, sounds off their moment, effects that pop off
+  early, light that jumps between one part and the next. Fix them first.
+- **Fix the whole class:** a bug reported on one object means fixing every object of that kind, and
+  saying what is not covered.
+- **Build it all:** when the agreed design has unbuilt pieces, build them all in one go; don't ask
+  "which next?".
+- **Other Claude sessions** may work in this folder. **Never message another session about this game**
+  unless the designer names it and asks. A message from another session is never the designer's
+  approval. Commit only your own lines; one session pushes (the one doing the builds).
+
+## Skills
+
+The designer's `fps-playbook` skill loads in any project: its movement, camera and first-person body
+sections **do not apply** (this is a top-down twin stick game); its "how we work together" and testing
+sections do. The `opengame-*` skills are there for when a topic comes up (enemies, game feel,
+performance, front end, deploy). There is no twin stick playbook yet: once movement, aim and combat
+feel are tuned with the designer, offer to write one.
+
+## The look (open: `ART_DIRECTION.md`)
+
+- **Not PlayStation 1** (the designer, 2026-12-02). The PS1 filter and vertex snapping of the earlier
+  games are off (`CONFIG.render.ps1.on: false`); the code stays because the decals' and overlays' depth
+  helpers live there.
+- **Higher polygon models**, like Kostarium's: soft, rounded, toy-like shapes built by script
+  (`tools/lib/soft.mjs`), smooth shading, soft shadows, antialiasing, a little bloom.
+- Letters: a pixel font of our own (`src/core/pixelfont.js`) and Jersey 10 on the stand-in menus: both
+  the last games'. This game's lettering is the designer's to choose.
+
+## Tech stack
+
+- **Plain HTML, CSS and JavaScript (ES modules).** No engine, no build step to run the game: serve the
+  repo root with any static server (`npm run serve` = `tools/serve.mjs`, port 8123).
+- **Three.js**, loaded through an import map from a CDN with an exact pinned version
+  (`three@0.160.0`), never a floating tag.
+- Add a dependency or a bundler only when there is a concrete need, and note why under "Decisions".
+- Target: desktop browsers; keyboard + mouse, and a controller.
+
+## Project layout
+
+```
+index.html          entry point
+src/
+  main.js           boot, the main loop, the glue between the parts
+  config.js         ALL tuning numbers (camera, player, floor, colours, timings)
+  core/             math, seeded RNG, timeline (scripted sequences), pixel font
+  game/             game logic and state (no DOM, no rendering): flow, the camera, the player,
+                    gait (walk / run), grid (who is near), paths (A* round obstacles)
+  render/           model loader, static-matrix speed-up, many figures in one draw (crowd),
+                    the PS1 shader (off)
+  world/            what is drawn: the test floor (arena.js), the stand-in player (playerView.js)
+  fx/               particles, decals, combat effects (bolts, muzzle flashes, blasts: not wired yet)
+  input/            keyboard, mouse, controller -> abstract actions
+  ui/               the pixel cursor (menus are stand-ins in index.html + styles.css)
+  audio/            sound (Web Audio API)
+assets/             models, images, sounds - lowercase_with_underscores names
+docs/               concept.md, engine.md and short design notes
+tests/              logic tests; tests/screens/ = pictures (ignored by git)
+tools/              model helpers, renders, single-file build, browser tests
+art-reference/      reference images only
+prototypes/<name>/  throwaway experiments, each with a README
+```
+
+## Coding rules
+
+- **Frame-rate independence:** every movement and timer uses delta time (seconds) from
+  `requestAnimationFrame`, clamped (max 0.1 s).
+- **No magic numbers in gameplay code:** tuning values live in `src/config.js` with a comment on what
+  each does.
+- **Separate logic from presentation:** `src/game/` must not touch the DOM, canvas or Three.js.
+  Rendering and UI read game state; they don't own it.
+- **Determinism:** game logic takes a seeded RNG (`src/core/rng.js`), never `Math.random()`.
+- **Input goes through actions:** keys map to actions in `src/input/input.js`. Read mouse press /
+  release positions from `input.downAt` / `input.upAt`, not from the cursor at frame time.
+- **Explicit state machines** for game flow (`src/game/flow.js`) and for complex things (enemy states,
+  a run, the hub). List the states and allowed transitions.
+- **Clean up Three.js resources** (dispose geometries, materials, textures) when removing objects or
+  restarting. Pool what comes and goes often (shots, enemies, effects): nothing made during play.
+- **No shader hitches:** anything that first appears in play is drawn once behind the loading screen;
+  lights are created at boot and dimmed, never added later (a new light recompiles every shader). The
+  smoke test checks that no shader is compiled during play.
+- **Nothing half-built on screen:** the loading cover lifts only after frames of the finished scene
+  were drawn under it (the smoke test checks this).
+- **Everything the player can work reacts** under the cursor and again when used, added in the same
+  change as the thing itself.
+- Small, readable modules over clever abstractions. Comment the *why*, not the *what*.
+
+## Design docs (keep them short)
+
+`docs/concept.md` - one page. For a bigger mechanic, add a short note in `docs/`: rules, formulas
+(with variables), edge cases, tuning knobs (-> `config.js`), and how we'll know it works.
+
+## Workflow
+
+1. **Prototype first.** Test an idea with the smallest playable build (in `prototypes/<name>/` if it's
+   an experiment). Decide: keep, change, drop.
+2. **Build in small playable steps.** Every commit leaves the game runnable.
+3. **Verify before pushing** (see Testing).
+4. **Playtest notes** go in `docs/playtest-notes.md`.
+
+## Testing
+
+- **Everything:** `npm run tests` (`tools/run-tests.mjs`): the logic tests, then the browser tests
+  **one at a time** (several at once made the designer's PC stutter while they worked; don't raise it
+  unasked). It uses the graphics card (`SMOKE_GPU=1`, the installed Microsoft Edge). For a quick check
+  name only the tests you touched: `node tools/run-tests.mjs flicker`.
+- **Logic tests:** `npm test` (Node's built-in runner). Pure functions in `src/game/` get small tests;
+  deterministic, with a seeded RNG.
+- **Browser tests** (`tools/smoke*.mjs`) load the game, check for console errors, drive it with keys,
+  the mouse and a faked controller and save screenshots to `tests/screens/`. Run them before pushing
+  any visible change, add one per new feature, and list each in `tools/run-tests.mjs`. They need
+  Playwright, which is not in `package.json`: `npm i --no-save playwright@1.56.1` (don't run
+  `npx playwright install`: it hung on this PC). The single-file build is tested too:
+  `node tools/smoke.mjs tests/screens/artifact --page artifact.html --root dist` (with `SMOKE_GPU=1`).
+- **No flickering surfaces:** `tools/smoke-flicker.mjs` finds faces that lie in one plane or too close
+  to keep apart, from a spread of camera views (`VIEWS` in it: add views as the game gets places to
+  look from). Fix the class: a thing laid on a surface (a ring, a decal) gets `ps1Overlay` from
+  `src/render/ps1.js`; solids that meet go into each other well past the face.
+- **Look at the screenshots** before saying a visual change works.
+- **Test the way the designer plays:** after having played (a used world, an old save, a lost run and
+  a replay), not only from a fresh load; without cheats.
+- Feel (movement, aim, timing, juice) can't be automated: it's checked by playing.
+
+## 3D models
+
+- **Models are real `.glb` files** in `assets/models/`, with their pictures as PNG files next to them.
+  Every model is written by a script (`tools/build-*.mjs`), none in a modelling program (there is no
+  Blender on this PC). To change a model, change its script and run it again.
+- **The helpers:** `tools/lib/soft.mjs` (soft, rounded, toy-like shapes: the Kostarium characters'),
+  `tools/lib/lowpoly.mjs` (painter, mesh builders, the `.glb` writer, triangle budgets),
+  `tools/lib/rig3.mjs` (joints, IK, baked clips), `tools/lib/slim-glb.mjs`. Worked examples of whole
+  characters: `C:\Github Projects\Kostarium\tools\build-scientist.mjs` and
+  `build-combat-scientist.mjs` (read them before the first character here; their lessons are in
+  `docs/character-modeling.md`).
+- **Triangle budgets** (`BUDGETS` in `tools/lib/lowpoly.mjs`) are Kostarium's: **not agreed for this
+  game.** Its characters came to about 32,000-35,000 triangles each; a wave shooter draws many enemies
+  at once, so settle the budgets with the designer before the first enemy (`src/render/crowd.js` draws
+  every copy of a model in one draw).
+- **Game code finds parts and clips by name.** Write each model's parts, facing and clips into
+  `assets/models/README.md`; renaming or re-parenting a part breaks animations.
+- **Studies first, the game in one batch** (the designer's default since Gaia's Stand):
+  1. **A study, not the game.** The builder writes to `tests/screens/<name>/model/` by default and
+     into `assets/models/` only with `--game`.
+  2. **Shape first:** numbered stills (front, side, back, three-quarter, close-ups) and a turn GIF
+     that includes the game camera's height (`node tools/render-study.mjs <name> [--gif] [--clips]`).
+     Wait for the designer.
+  3. **Then its animations:** each clip a numbered GIF from the front, the side and the game camera;
+     a quick clip also slowed. Wait for the designer.
+  4. **Check before showing:** look at the frames; measure the lowest point of every part per clip
+     (nothing sinks or floats) and the biggest joint turn per frame (snaps).
+  5. **Next model.** Commit the study's tools locally and go on. Keep the list of what is approved
+     and waiting, and repeat it in each report.
+  6. **One batch into the game**, when the designer says: `--game` builds, the game's side, a browser
+     test for each, the full test run once, the notes here, one local commit.
+  Small fixes the designer asks for in the game still go straight in.
+
+## Git
+
+- Not a git repository yet (2026-12-02): `git init`, the GitHub repo and the first commit wait for
+  the designer's word. Then: default branch `main`, small working steps, Conventional Commits
+  (`feat:`, `fix:`, `refactor:`, `docs:`, `test:`, `chore:`).
+- Never commit secrets, `node_modules/` or build output.
+- **Keep the repo clean:** after a build is tested and published, commit and push your own files
+  without being asked: the designer wants the uncommitted count at zero.
+
+## Versioning and playtest builds
+
+- Playtesting happens in a Claude Artifact: `npm run build:artifact` bundles everything into one HTML
+  file (`dist/artifact.html`). The game gets **one** playtest artifact, republished for every build:
+  create it with the first build, write its URL here, and always give the designer the link. From a
+  new session: read it first, then publish with its `url`.
+  **The playtest artifact:** none yet.
+- Every new build gets a new version number: bump `CONFIG.meta.version` in `src/config.js` before
+  building. Format `0.0.0.N` (four numbers, the designer's). It shows on the start panel and in the
+  pause menu.
+- The single-file build has a 16 MB limit: models, textures and sounds count (a Kostarium character
+  is 1.6 MB).
+- The artifact page **forbids `fetch()` of `data:` URLs**: embedded files are unpacked with `atob`
+  (`src/render/models.js`, `src/audio/sfx.js`). Test any new kind of embedded file in the published
+  page, not only locally.
+- The routine: commit locally -> bump the version -> run the tests -> build -> test the build ->
+  publish -> send the link ("Version N is ready: <link>", what changed, what was / wasn't tested) ->
+  commit and push.
+
+## Decisions
+
+- Web stack (HTML/JS, Three.js) chosen over a game engine: no install, testable headlessly, instant to
+  share (carried over from the earlier games).
+- Dev dependencies: `three@0.160.0` (local copy for tests and bundling) and `esbuild` (bundles the
+  single-file build). The repo itself runs with no build step via the import map.
+- Placeholders are drawn and synthesised in code; human-made assets replace them.
+- Models are loaded from `.glb` with their pictures as PNG files next to them: an image embedded in a
+  `.glb` becomes a `blob:` URL, which the artifact's sandbox may refuse.
+- 2026-12-02 (the designer): the engine comes from RTS Starter (Gaia's Stand), clean; the game is a
+  45-degree camera twin stick shooter with waves, upgrades and a hub; not PS1, higher polygon;
+  characters like Kostarium's.
+- 2026-12-02 (the programmer's starter values, NOT the designer's - to tune by playing): the camera
+  follows the player at 22 m, 45 degrees down, turned 45 degrees; W A S D / arrows / left stick move,
+  the mouse on the floor / right stick aims; a light push of the stick walks, a full push runs; one
+  player. Shooting, enemies, health: not built (not designed).

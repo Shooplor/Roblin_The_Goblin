@@ -1,0 +1,127 @@
+// PLACEHOLDER sound effects synthesised with the Web Audio API. Every sound is a named event
+// (play('ui')), so recordings can replace them one by one later. Every action gets its own sound
+// (the designer's rule from the earlier games).
+//
+// Also here: looping music (CONFIG.audio.music). In the single-file build files come as data: URLs,
+// which the artifact's sandbox may NOT fetch(): they are unpacked with atob (bytesOf). A whole build of
+// an earlier game once shipped silent because of this.
+import { CONFIG } from '../config.js';
+
+export class Sfx {
+  constructor() {
+    this.ctx = null;
+    this.master = null;
+    this.volume = CONFIG.audio.masterVolume;
+    this.noiseBuf = null;
+  }
+
+  // Must be called from a user gesture (click / key): browsers only let a page make sound after one.
+  // (ctx: a context to play into instead - an OfflineAudioContext renders the game's sound to a file,
+  // the way an earlier game let the designer hear it in a video: Claude can't hear)
+  unlock(ctx = null) {
+    if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
+    try { this.ctx = ctx || new (window.AudioContext || window.webkitAudioContext)(); } catch { return; }
+    this.master = this.ctx.createGain();
+    this.master.gain.value = this.volume;
+    // (a guard on the way out: loud moments together went over full scale and crackled on an earlier
+    // game; it holds only what passes -3 dB and leaves the rest alone)
+    const guard = this.ctx.createDynamicsCompressor();
+    guard.threshold.value = -3; guard.knee.value = 0; guard.ratio.value = 20; guard.attack.value = 0.002; guard.release.value = 0.12;
+    this.master.connect(guard); guard.connect(this.ctx.destination);
+    // (the music on its own way out, past the sounds' volume: the settings set each)
+    this.musicBus = this.ctx.createGain();
+    this.musicBus.gain.value = this.musicVolume ?? 1;
+    this.musicBus.connect(guard);
+    const len = this.ctx.sampleRate;
+    this.noiseBuf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+    const d = this.noiseBuf.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+  }
+
+  setVolume(v) { this.volume = v; if (this.master) this.master.gain.value = v; }
+  setMusicVolume(v) { this.musicVolume = v; if (this.musicBus) this.musicBus.gain.value = v; }
+
+  env(node, t, a, peak, dec) {
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(peak, t + a);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + a + dec);
+    node.connect(g);
+    g.connect(this.master);
+    return g;
+  }
+  noise(t, dur, filterFreq, type = 'lowpass', peak = 0.5, q = 1) {
+    const src = this.ctx.createBufferSource(), f = this.ctx.createBiquadFilter();
+    src.buffer = this.noiseBuf;
+    f.type = type; f.frequency.value = filterFreq; f.Q.value = q;
+    src.connect(f);
+    this.env(f, t, 0.004, peak, dur);
+    src.start(t, Math.random() * 0.5);
+    src.stop(t + dur + 0.05);
+  }
+  tone(t, freq, toFreq, dur, type = 'sine', peak = 0.4) {
+    const o = this.ctx.createOscillator();
+    o.type = type;
+    o.frequency.setValueAtTime(freq, t);
+    o.frequency.exponentialRampToValueAtTime(Math.max(20, toFreq), t + dur);
+    this.env(o, t, 0.005, peak, dur);
+    o.start(t);
+    o.stop(t + dur + 0.05);
+  }
+
+  play(name) {
+    this.onPlay?.(name); // (the tests listen here)
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    this.last ||= {};
+    if (t - (this.last[name] ?? -1) < CONFIG.audio.gap) return; // (one of a kind at a time)
+    this.last[name] = t;
+    switch (name) {
+      case 'ui': // a button: a short dull click
+        this.noise(t, 0.04, 1800, 'bandpass', 0.18, 1.2);
+        this.tone(t, 420, 300, 0.05, 'square', 0.04);
+        break;
+      case 'hover': // the cursor over something that can be worked: a faint tick
+        this.noise(t, 0.02, 3200, 'bandpass', 0.05, 2);
+        break;
+      case 'deny': // what can't be done: two low notes down
+        this.tone(t, 180, 150, 0.09, 'square', 0.06);
+        this.tone(t + 0.1, 150, 120, 0.12, 'square', 0.06);
+        break;
+      case 'step': // a footstep on stone
+        this.noise(t, 0.06, 700 + Math.random() * 300, 'lowpass', 0.12, 0.8);
+        break;
+      case 'pause':
+        this.tone(t, 300, 200, 0.12, 'triangle', 0.08);
+        break;
+      default: // (an unknown name: nothing, so a typo is heard as silence and found by the tests)
+        break;
+    }
+  }
+
+  // The background music: loaded once, then played round and round. Call after unlock().
+  async startMusic() {
+    if (!this.ctx || this.music || !CONFIG.audio.music?.file) return;
+    const M = CONFIG.audio.music, out = (this.music = { gain: this.ctx.createGain() });
+    out.gain.gain.value = M.gain;
+    out.gain.connect(this.musicBus);
+    try {
+      const src = this.ctx.createBufferSource();
+      src.buffer = await this.ctx.decodeAudioData(await this.bytesOf(this.urlOf(M.file)));
+      src.loop = true;
+      src.connect(out.gain);
+      src.start();
+    } catch (err) {
+      console.warn('music not loaded:', err?.message || err);
+    }
+  }
+
+  // (the single-file build carries its files in window.__ART__)
+  urlOf(file) { return (typeof window !== 'undefined' && window.__ART__?.[file]) || file; }
+  async bytesOf(url) {
+    if (!url.startsWith('data:')) return (await fetch(url)).arrayBuffer();
+    const bin = atob(url.slice(url.indexOf(',') + 1)), bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return bytes.buffer;
+  }
+}

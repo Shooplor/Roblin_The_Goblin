@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Roblin the Goblin</title>
+<link rel="stylesheet" href="src/styles.css">
+<!--ARTIFACT:HEAD-->
+</head>
+<body>
+<!--ARTIFACT:BODY-START-->
+<div id="game">
+  <canvas id="view"></canvas>
+
+  <!-- over the game: nothing yet (the HUD is the designer's to design: docs/concept.md) -->
+  <div id="hud" hidden></div>
+
+  <!-- the start panel: a PLACEHOLDER (the designer designs the menus) -->
+  <div id="start" class="modal" hidden>
+    <div class="menu-panel">
+      <h1 id="title"></h1>
+      <button id="btnPlay" class="mbtn">Play</button>
+      <p class="note version"></p>
+    </div>
+  </div>
+
+  <div id="pause" class="modal" hidden>
+    <div class="menu-panel">
+      <h2>Paused</h2>
+      <button id="btnResume" class="mbtn">Resume</button>
+      <button id="btnQuit" class="mbtn">Quit</button>
+      <p class="note version"></p>
+    </div>
+  </div>
+
+  <!-- loading: covers everything until the world is built and the shaders are ready -->
+  <div id="loading" role="status" aria-live="polite">
+    <div class="ld-inner">
+      <div class="ld-title">Loading</div>
+      <div class="ld-bar"><div id="ldFill"></div></div>
+    </div>
+  </div>
+</div>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+<script type="module" src="src/main.js"></script>
+<!--ARTIFACT:BODY-END-->
+</body>
+</html>

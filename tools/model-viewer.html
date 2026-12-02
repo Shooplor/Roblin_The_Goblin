@@ -1,0 +1,140 @@
+<!doctype html>
+<!-- Shows models from assets/models/ for screenshots (driven by tools/render-model.mjs).
+     ?cfg={"ps1":true,"w":480,"h":720,"views":[ ... ]}
+     ps1: through the game's own PS1 filter, vertex snapping and affine textures;
+     otherwise a clean, evenly lit view. One canvas per view; a view is one of
+       { kind: "model", glbs: ["assets/models/x.glb"], yaw, pitch, ... } any model(s), turned on a stand
+     label: burnt into the picture, bottom left (every picture sent to the designer to judge has a
+     number and a short name). -->
+<meta charset="utf-8">
+<title>Model viewer</title>
+<style>
+  body { margin: 0; background: #0b0b0c; color: #e8e4da; font: 15px/1.2 Consolas, monospace; }
+  #row { display: flex; }
+  figure { margin: 0; position: relative; }
+  canvas { display: block; }
+  figcaption { position: absolute; left: 12px; bottom: 10px; letter-spacing: 0.14em; text-transform: uppercase; text-shadow: 0 0 4px #000, 0 0 4px #000; }
+</style>
+<div id="row"></div>
+<script type="importmap">
+{ "imports": {
+  "three": "/node_modules/three/build/three.module.js",
+  "three/addons/": "/node_modules/three/examples/jsm/"
+} }
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { CONFIG } from '/src/config.js';
+import { createRetroPass } from '/src/render/retro.js';
+import { installPs1, setPs1, setPs1Resolution } from '/src/render/ps1.js';
+
+const cfg = JSON.parse(new URLSearchParams(location.search).get('cfg') || '{}');
+const W = cfg.w || 480, H = cfg.h || 720, ps1 = !!cfg.ps1;
+if (ps1) { installPs1(); setPs1Resolution(W, H, 1); setPs1(true); }
+
+const cache = {};
+const load = async (p) => (await (cache[p] ||= new GLTFLoader().loadAsync('/' + p))).scene.clone(true);
+const playing = []; // views showing a clip: window.__setTime(t) poses them all and draws again
+
+function wireframe(group) {
+  group.traverse((o) => {
+    if (!o.isMesh) return;
+    o.material = new THREE.MeshBasicMaterial({ color: 0x222224, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
+    o.add(new THREE.LineSegments(new THREE.WireframeGeometry(o.geometry), new THREE.LineBasicMaterial({ color: 0xe8e4da })));
+  });
+}
+
+for (const v of cfg.views || [{}]) {
+  const fig = document.createElement('figure');
+  const canvas = document.createElement('canvas');
+  fig.append(canvas);
+  if (v.label) { const cap = document.createElement('figcaption'); cap.textContent = v.label; if (v.ink) { cap.style.color = v.ink; cap.style.textShadow = 'none'; cap.style.fontWeight = 'bold'; } fig.append(cap); } // (ink: the label's colour on a light backdrop)
+  document.getElementById('row').append(fig);
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: !ps1, preserveDrawingBuffer: true });
+  renderer.setPixelRatio(1);
+  renderer.setSize(W, H);
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = ps1 ? CONFIG.render.exposure : 1;
+  renderer.localClippingEnabled = true;
+
+  let scene, camera;
+  {
+    scene = new THREE.Scene();
+    scene.background = new THREE.Color(ps1 ? 0x0b0b0c : v.bg ?? 0x1c1c1e);
+    if (v.floor) {
+      const floor = new THREE.Mesh(new THREE.PlaneGeometry(14, 14, 14, 14), new THREE.MeshStandardMaterial({ color: ps1 ? 0x3a3a3c : 0x2c2c2e, roughness: 1 }));
+      floor.rotation.x = -Math.PI / 2;
+      scene.add(floor);
+      if (v.tiles) { floor.material.color.set(0x6a6a6c); const grid = new THREE.GridHelper(14, 14, 0x2a2a2c, 0x2a2a2c); grid.position.y = 0.002; scene.add(grid); } // grey floor tiles, 1 m
+    }
+    if (ps1) {
+      scene.fog = new THREE.Fog(0x0b0b0c, v.fogNear ?? 5, v.fogFar ?? 11); // (fogNear, fogFar: m; the default is a first-person close-up's)
+      scene.add(new THREE.HemisphereLight(0x9aa6a0, 0x2a2824, 1.1));
+      const key = new THREE.DirectionalLight(0xdfeee2, 1.3); key.position.set(1.5, 5, 3); scene.add(key); // a cold fluorescent tube overhead
+    } else {
+      scene.add(new THREE.HemisphereLight(0xe6ecee, 0x4a443c, 2.4));
+      const key = new THREE.DirectionalLight(0xffffff, 2.2); key.position.set(2, 4, 5); scene.add(key);
+      const rim = new THREE.DirectionalLight(0xffffff, 0.8); rim.position.set(-3, 3, -4); scene.add(rim);
+    }
+    const holder = new THREE.Group();
+    holder.rotation.set(v.pitch || 0, v.yaw || 0, 0, 'YXZ');
+    scene.add(holder);
+    const m = { group: new THREE.Group() };
+    {
+      for (const p of v.glbs) m.group.add(await load(p));
+      // posing: rot { part: [x, y, z] } sets a part's rotation, turn { part: angle }
+      // bends it about its own X on top of what it has, hide [parts], attach
+      // [{ glb, node, to, mirror, hang, turn }] hangs a part of another model on one
+      const by = {};
+      m.group.traverse((o) => { by[o.name] = o; });
+      const bend = (root, turns) => { for (const [n, a] of Object.entries(turns || {})) root.getObjectByName(n)?.rotateX(a); };
+      for (const [n, r] of Object.entries(v.rot || {})) by[n]?.rotation.set(r[0], r[1], r[2]);
+      bend(m.group, v.turn);
+      for (const [n, p] of Object.entries(v.move || {})) by[n]?.position.set(p[0], p[1], p[2]); // (move { part: [x, y, z] }: slides a part)
+      for (const n of v.hide || []) if (by[n]) { if (by[n].isMesh) by[n].geometry = new THREE.BufferGeometry(); else by[n].visible = false; } // (a hidden part keeps its children)
+      for (const a of v.attach || []) {
+        const piece = (await load(a.glb)).getObjectByName(a.node);
+        bend(piece, a.turn);
+        // (a hand hanging at a body's side: fingers down, palm to the leg, thumb forward)
+        if (a.hang) piece.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 0, 1), new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 1, 0)));
+        const mount = new THREE.Group();
+        if (a.mirror) mount.scale.x = -1;
+        if (a.scale) mount.scale.multiplyScalar(a.scale); // (scale: the piece bigger or smaller)
+        if (a.at) mount.position.set(...a.at); // (where on `to` it goes)
+        mount.add(piece);
+        by[a.to].add(mount);
+      }
+      m.group.position.set(...(v.offset || [0, 0, 0]));
+    }
+    holder.add(m.group);
+    // metal parts need something to reflect: a plain lit room, for them only (the rest keeps the studio's lights)
+    { let any = false; m.group.traverse((o) => { if (o.isMesh) { const mt = o.material; if (mt.metalness > 0.5) any = true; else mt.envMapIntensity = 0; } }); if (any && !ps1) scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture; }
+    if (v.stand) { const d = new THREE.Mesh(new THREE.CylinderGeometry(v.stand, v.stand, 0.02, 48), new THREE.MeshStandardMaterial({ color: v.standColor ?? 0xcfc6b2, roughness: 1, envMapIntensity: 0 })); d.position.y = -0.011; holder.add(d); } // (stand: a disc of that radius under the model, so a tilted view reads as a camera looking down)
+    if (v.wire) wireframe(m.group);
+    // clip: the name of one of the model's clips, shown at `time` (s)
+    if (v.clip) { const clip = (await cache[v.glbs[0]]).animations.find((c) => c.name === v.clip); const mixer = new THREE.AnimationMixer(m.group); const act = mixer.clipAction(clip); act.setLoop(THREE.LoopOnce); act.clampWhenFinished = true; act.play(); mixer.setTime(v.time || 0); playing.push({ mixer, draw: () => renderer.render(scene, camera) }); }
+    camera = new THREE.PerspectiveCamera(v.fov || 26, W / H, 0.01, Math.max(40, (v.dist ?? 5.4) * 3)); // (far enough for a building or a sheet of props)
+    camera.position.set(0, v.camY ?? 1.2, v.dist ?? 5.4);
+    camera.lookAt(v.lookX ?? 0, v.lookY ?? 0.98, 0);
+    // cam { pos, down }: the camera at a point, looking along -Z and `down` degrees below level
+    if (v.cam) { camera.near = 0.05; camera.updateProjectionMatrix(); camera.position.set(...v.cam.pos); camera.rotation.set(-(v.cam.down * Math.PI) / 180, 0, 0); }
+  }
+
+  if (ps1) {
+    const composer = new EffectComposer(renderer);
+    composer.setPixelRatio(1);
+    composer.setSize(W, H);
+    composer.addPass(new RenderPass(scene, camera));
+    composer.addPass(new OutputPass());
+    composer.addPass(createRetroPass());
+    composer.render();
+  } else renderer.render(scene, camera);
+}
+window.__setTime = (t) => { for (const p of playing) { p.mixer.setTime(t); p.draw(); } };
+window.__ready = true;
+</script>
