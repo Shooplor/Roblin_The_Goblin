@@ -4,7 +4,7 @@
 export const CONFIG = {
   title: 'Roblin the Goblin', // working name, from the folder (the designer names the game)
   // the version: bumped with every build (0.0.0.N); shown on the start panel and in the pause menu
-  meta: { version: '0.0.0.26' },
+  meta: { version: '0.0.0.27' },
 
   // ---------------------------------------------------------------- the picture
   render: {
@@ -142,6 +142,9 @@ export const CONFIG = {
   // the controller (a PS5 DualSense or any other). dead: how much of the stick's way does not count (a
   // stick never rests at exactly 0); aimDead: the same for the right stick, which aims.
   pad: { dead: 0.15, aimDead: 0.3 },
+  // "WAVE 1" at the top of the picture when he lands (the designer, 2026-12-03; there are no waves yet, so it
+  // always reads 1). pop: s it stands big before it settles.
+  wave: { pop: 1.4 },
 
   // ---------------------------------------------------------------- the two attacks (FIRST GUESSES: src/game/combat.js)
   // The gun, on a button HELD (R2 / the left mouse button). rate: shots a second; speed: m/s; range: how
@@ -201,7 +204,23 @@ export const CONFIG = {
   // knockStop: how quickly a knock dies away; fall: seconds its death takes; rounds: how many times a
   // frame a crowd is pushed apart (more = less squeezing together); skirt: how near a rock (m) they
   // begin to go round it.
-  enemies: { max: 28, first: 1.5, every: 0.9, speed: 2.6, radius: 0.5, stop: 0.55, hp: 3, turn: 8, steps: 1.8, outside: 9, flash: 0.1, knockStop: 7, fall: 0.3, rounds: 4, skirt: 0.3, seed: 12, colors: { body: 0x6b4a78, head: 0xd8c8a0, flash: 0xffffff } },
+  // burst: THEY COME OUT OF THE GROUND (the designer, 2026-12-03: "burst out of the ground leaving holes behind
+  // them ... a nicely animated 3D burst with a realistic-looking deep hole leaving a crater-like shape ... Don't
+  // make the holes too big"; where and how long they stay: the designer's answer of that day - anywhere, and the
+  // holes stay). time: s it takes one to climb out; safe: for so long of it nothing can hit it (it is still
+  // under the ground); clear: never nearer than this to Roblin (m); edge: m kept from the map's edge; apart: m
+  // kept between two holes where there is room; holes: how many stay (then the oldest fills up); close: s a hole
+  // takes to fill up. deep: how far under the ground it starts (m); hop: how high it jumps clear of the hole (m).
+  // AS DRAWN (src/fx/burstFx.js): hole - the opening's radius (m), pit - how deep the shaft is drawn (m), rim -
+  // the ring of thrown-up earth: out to this radius, this high; open: s the ground takes to break open;
+  // clods: how many lumps are thrown out (they stay lying), their size [from, to] m, how far they fly [from, to]
+  // m, up: m/s, fall: m/s2; dust: puffs, their size (m), life (s), how solid.
+  enemies: { burst: { time: 0.6, safe: 0.3, clear: 5, edge: 2, apart: 1.6, holes: 60, close: 1.2, deep: 1.75, hop: 0.22,
+      hole: 0.4, pit: 0.8, rim: [0.95, 0.13], open: 0.14,
+      clods: { n: 7, size: [0.07, 0.17], far: [0.65, 1.6], up: [3.2, 5.4], fall: 15 },
+      dust: { n: 5, size: 1.1, life: 0.6, alpha: 0.75, tint: 0xb98258 },
+      colours: { lip: 0x4a2418, deep: 0x040202, earth: 0x5e2a20, dry: 0xb5553a } },
+    max: 28, first: 1.5, every: 0.9, speed: 2.6, radius: 0.5, stop: 0.55, hp: 3, turn: 8, steps: 1.8, outside: 9, flash: 0.1, knockStop: 7, fall: 0.3, rounds: 4, skirt: 0.3, seed: 12, colors: { body: 0x6b4a78, head: 0xd8c8a0, flash: 0xffffff } },
 
   // ---------------------------------------------------------------- the sandstorms (src/game/storm.js, src/world/stormView.js)
   // The designer, 2026-12-02: storms that come in waves, partly hide the fight, mostly flavour; grains of
@@ -264,7 +283,90 @@ export const CONFIG = {
     lamps: 1.1, glow: 1.5, metal: 0.6, exposure: 1.25,
     bloom: { strength: 0.34, radius: 0.55, threshold: 0.9 },
     shadow: { on: true, size: 1024, bias: -0.003, normalBias: 0.025, radius: 4, fps: 12 },
+
+    // THE WALKABLE SHIP (the designer, 2026-12-03: "move our goblin through his ship and interact on E with the
+    // environment"; the rules: src/game/ship.js). Every number is the programmer's, read off the room's builder.
+    // walk: speed - m/s, his walk (a brisk one: the walk clip, never the run); radius - the room he takes in here
+    // (less than in the fight: the camp is a tight corner); climb - how quickly he is lifted up a step (bigger =
+    // quicker). walls: [ax, az, bx, bz, r] - lines on the floor he cannot cross, r m thick each way (a == b: a
+    // post, a crate). steps: [x, z, half x, half z, yaw, top] - flat boxes he stands on (the floor's plates, the
+    // two steps, the cockpit's deck).
+    walk: { speed: 2.0, radius: 0.32, climb: 16,
+      walls: [
+        // the hull, all the way round
+        [0, 4.7, 3.0, 4.6, 0.35], [3.0, 4.6, 5.6, 3.7, 0.35], [5.6, 3.7, 6.9, 1.6, 0.35], [6.9, 1.6, 7.1, -0.8, 0.35], [7.1, -0.8, 6.7, -3.0, 0.35], [6.7, -3.0, 6.1, -5.0, 0.35],
+        [6.1, -5.0, 4.6, -6.0, 0.35], [4.6, -6.0, 2.6, -6.4, 0.35], [2.6, -6.4, 1.2, -6.9, 0.35], [1.2, -6.9, -1.2, -6.9, 0.35], [-1.2, -6.9, -2.7, -6.3, 0.35], [-2.7, -6.3, -3.2, -4.9, 0.35],
+        [-3.2, -4.9, -5.2, -4.6, 0.35], [-5.2, -4.6, -6.9, -3.4, 0.35], [-6.9, -3.4, -7.4, -1.0, 0.35], [-7.4, -1.0, -7.0, 1.6, 0.35], [-7.0, 1.6, -5.4, 3.7, 0.35], [-5.4, 3.7, -2.8, 4.6, 0.35], [-2.8, 4.6, 0, 4.7, 0.35],
+        // the cockpit: the hand rails by the steps, the deck's front and sides, the crates by the steps, the ribs' feet, the desk, the chair
+        [-1.3, -2.35, -1.3, -3.72, 0.1], [1.3, -2.35, 1.3, -3.72, 0.1], [-2.3, -3.42, -1.3, -3.42, 0.06], [1.3, -3.42, 2.3, -3.42, 0.06], [-2.32, -3.42, -2.32, -6.4, 0.06], [2.32, -3.42, 2.32, -6.4, 0.06],
+        [-1.95, -2.85, -1.95, -2.85, 0.42], [2.0, -2.8, 2.0, -2.8, 0.44], [-2.85, -4.15, -2.85, -4.15, 0.5], [2.85, -4.15, 2.85, -4.15, 0.5],
+        [-1.5, -6.0, 1.5, -6.0, 0.45], [-1.78, -5.7, -1.78, -4.6, 0.42], [1.78, -5.7, 1.78, -4.6, 0.42], [0, -4.7, 0, -4.7, 0.55],
+        // the workbench, its drawers and bucket; the cable drum and the rags
+        [-5.67, -2.79, -3.33, -3.31, 0.75], [-2.24, -3.04, -2.24, -3.04, 0.48], [-3.28, -1.94, -3.28, -1.94, 0.27], [-6.05, -1.15, -6.05, -1.15, 0.6], [-5.21, -0.24, -5.21, -0.24, 0.3],
+        // the engine's alcove (closed along its arch)
+        [3.0, -3.55, 6.5, -3.0, 0.38],
+        // the hammock: the low wall behind it, the hammock itself, the locker
+        [3.1, 1.35, 3.15, 0.2, 0.2], [3.15, 0.2, 3.7, -0.85, 0.2], [3.7, -0.85, 5.1, -1.5, 0.2], [5.1, -1.5, 6.85, -1.45, 0.2], [3.95, -0.36, 6.3, -0.8, 0.62], [6.12, 0.9, 6.12, 0.9, 0.58],
+        // the camp: the crate by the hammock, the stove, the crate with the tin, the crate as a table
+        [3.8, 1.55, 3.8, 1.55, 0.4], [5.0, 2.95, 5.0, 2.95, 0.32], [5.72, 2.05, 5.72, 2.05, 0.42], [3.9, 3.45, 3.9, 3.45, 0.4],
+      ],
+      steps: [
+        [-1.5, 0.5, 1.2, 0.9, 0.1, 0.042], [1.3, 1.5, 1.0, 0.8, -0.2, 0.042], [0.2, -1.3, 1.3, 0.7, 0.05, 0.042], [-3.4, 1.8, 0.9, 0.9, 0.3, 0.042], [2.3, -1.9, 0.8, 0.6, -0.1, 0.042],
+        [-0.6, 3.1, 1.1, 0.7, 0, 0.042], [2.4, 3.5, 0.9, 0.55, 0.15, 0.042], [-4.9, -0.7, 0.9, 0.8, -0.15, 0.042], [4.6, -2.4, 0.7, 0.5, 0.2, 0.042],
+        [0, -2.6, 1.05, 0.32, 0, 0.17], [0, -3.15, 1.05, 0.32, 0, 0.34], [0, -5.0, 2.3, 1.6, 0, 0.5],
+      ] },
+    // THE SPOTS that work on E / Square (the designer's four). at: [x, z] the point he must be near; near: how
+    // near (m); sign: [x, y, z] where its prompt hangs in the room; label: the prompt's words ("E - " before them:
+    // the designer's wording). The door works only once the ship has arrived.
+    spots: {
+      chair: { at: [0, -3.95], near: 1.25, sign: [0, 3.15, -4.7], label: 'TRAVEL' },
+      hammock: { at: [4.75, 1.0], near: 1.5, sign: [5.0, 2.55, -0.4], label: 'SLEEP' },
+      bench: { at: [-4.2, -1.95], near: 1.55, sign: [-4.5, 2.75, -2.9], label: 'UPGRADES' },
+      door: { at: [-2.75, 4.0], near: 1.4, sign: [-2.75, 3.2, 4.5], label: 'TELEPORT TO SURFACE' },
+    },
+    // the prompt (a picture in the room, not a HUD element): tall - how tall its letters' row is (m); pop: s it
+    // takes to come up; bob: m it rides up and down, speed: times a second; used: s its flash lasts when E is pressed.
+    prompt: { tall: 0.42, pop: 0.16, bob: 0.05, speed: 0.7, used: 0.22, ink: '#f0a832', back: 'rgba(12, 11, 9, 0.86)', edge: '#f0a832' },
+    // THE COFFEE in his hand in place of the pistol (the designer: "a cup of coffee that is hot with a 2D steam
+    // animation"). cup: its size (m) and colours; hold: where his left wrist is held, from his left shoulder - m
+    // to his left, up, ahead; elbow: which way the elbow points (left, up, ahead); inHand: where the cup's
+    // middle is from the grip of his fist (left, up, ahead). steam: wide / tall (m), lift: m over the cup's
+    // mouth, fps: how often its picture changes, frames, alpha.
+    cup: { radius: 0.075, tall: 0.15, colour: 0xdacaa4, rim: 0x6a5a48, coffee: 0x2a160c,
+      hold: [-0.02, -0.34, 0.33], elbow: [0.5, -0.5, -0.7], inHand: [-0.1, -0.02, 0.02],
+      steam: { wide: 0.3, tall: 0.5, lift: 0.04, fps: 8, frames: 8, alpha: 0.6 } },
+    // TRAVEL (the chair): the camera goes in to the window in `in` s and back in `out` s; warp: s the
+    // light-travel lasts in the window. camera: where it looks from at the window (as hub.camera). planets: four
+    // in a row before the glass - only the first can be picked (the designer: "only our Mars-like planet ... 3 more
+    // planets that are greyed out"); at: [x, y, z] the row's middle, gap: m between two, radius, spin: turns a
+    // second, hover: how much bigger under the cursor, colours: [land, dark, pale] each; grey: how dull the three are.
+    // window: the sheet over the glass that shows the light-travel and, once there, the planet - at, half sizes.
+    travel: { in: 0.9, out: 0.9, warp: 3.6,
+      camera: { target: [0, 2.8, -6.5], distance: 9.5, pitch: 5 },
+      planets: { at: [0, 2.95, -6.1], gap: 0.92, radius: 0.33, spin: 0.05, hover: 1.18, grey: 0.82,
+        colours: [[0xc0542e, 0x6e2a1c, 0xe8a070], [0x4e8a6a, 0x1e4a48, 0xb8e0a8], [0x6a78c8, 0x2a2e6a, 0xd8d8f8], [0xc8b070, 0x6a5430, 0xf4e8c0]] },
+      window: { at: [0, 2.85, -6.46], half: [1.93, 1.08] } },
+    // SLEEP (the hammock): the eyelids take `close` s to shut, it stays dark `dark` s, they open in `open` s;
+    // music: how much of the music is left while he sleeps.
+    sleep: { close: 1.7, dark: 1.3, open: 1.0, music: 0.3 },
+    // THE DOOR'S LIGHT (on the lock's post): green, flashing once the ship has arrived. at: [x, y, z] its foot;
+    // blink: s for one flash and one dark; lamp: its light on the room (candela), reach (m); glow: how bright the
+    // glass itself is, lit and unlit.
+    signal: { at: [-1.25, 1.5, 4.77], colour: 0x38ff5a, blink: 0.5, lamp: 9, reach: 4.5, glow: [3.2, 0.12] },
   },
+
+  // ---------------------------------------------------------------- the way down to the planet
+  // THE TELEPORT (the designer, 2026-12-03: "a sudden 2D effect of old TV turning off and then again old TV turning
+  // on and we see the surface of the planet and we have a 3D + 2D green effect of Roblin teleporting to the
+  // surface. Then ... in the top center written WAVE 1"). Every number is the programmer's.
+  // off: s the picture takes to fall to a line and a dot; dark: s it stays dark (the battle is made ready under
+  // it); on: s it takes to come back. Then, counted from the picture coming back: beamAt - s until the beam
+  // strikes; land - s the beam takes to bring him (he grows out of it); glow - s his green glow takes to leave
+  // him; done - s until he can be moved and "WAVE 1" stands at the top. fps: the effect's stop-motion.
+  // beam: its radius and height (m); rings: how many rise up it; sparks: how many; colour; bright: times its
+  // colour (it blooms); flash: how strong the green flash over the whole picture is.
+  teleport: { off: 0.42, dark: 0.5, on: 0.45, beamAt: 0.5, land: 0.5, glow: 0.9, done: 1.5, fps: 12,
+    beam: { radius: 0.62, tall: 11 }, rings: 3, sparks: 26, colour: 0x38ff5a, bright: 1.7, flash: 0.35 },
 
   // ---------------------------------------------------------------- letters and the cursor
   letters: { line: 9, lineSmall: 8, family: 'Jersey 10', wait: 4 }, // (src/core/pixelfont.js)
@@ -272,17 +374,17 @@ export const CONFIG = {
 
   // ---------------------------------------------------------------- the sound
   // masterVolume; gap: one sound of a kind at most every so many seconds.
-  // music: the designer's tracks (assets/music/*.ogg, shrunk by tools/encode-music.mjs). tracks: each one's
-  // file and gain (the hub's track is mastered 6 dB louder than the battle's: the gains make them as loud as
-  // each other); where: which track is heard in which state of the game (src/game/flow.js; none: silence -
+  // music: assets/music/*.ogg - the hub's is the designer's track (shrunk by tools/encode-music.mjs), the
+  // battle's a PLACEHOLDER made by tools/build-battle-music.mjs. tracks: each one's file and gain (the
+  // placeholder is 2.4 dB louder than the hub's track: the gains make them as loud as each other); where: which track is heard in which state of the game (src/game/flow.js; none: silence -
   // the splash has the hub's: the designer, 2026-12-03; it begins with the first click, as a browser allows);
   // fade: seconds for one to go and the next to come; paused: how much of it is left under the pause menu;
   // duck: seconds to get there and back.
   audio: {
     masterVolume: 0.7, gap: 0.05,
     music: {
-      tracks: { hub: { file: 'assets/music/hub.ogg', gain: 0.3 }, battle: { file: 'assets/music/battle.ogg', gain: 0.6 } },
-      where: { ready: 'hub', hub: 'hub', playing: 'battle', paused: 'battle' },
+      tracks: { hub: { file: 'assets/music/hub.ogg', gain: 0.3 }, battle: { file: 'assets/music/battle.ogg', gain: 0.24 } },
+      where: { ready: 'hub', hub: 'hub', playing: 'battle', paused: 'battle' }, // (paused in the ship: the hub's still - src/main.js)
       fade: 1.2, paused: 0.4, duck: 0.3,
     },
   },

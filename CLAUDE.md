@@ -245,6 +245,18 @@ prototypes/<name>/  throwaway experiments, each with a README
 
 ## Decisions
 
+- 2026-12-03, V0.0.0.27 (the designer: "In-game or in-battle music is not dynamic, is not tense enough. So just please
+  create a placeholder music for now that will stay there and delete the music that we're using now"): **the battle's
+  music is a PLACEHOLDER made by script** (`node tools/build-battle-music.mjs` -> `assets/music/battle.ogg`; the
+  designer's battle track is deleted from the game; the hub's track stays). One loop of 16 bars at 140 beats a minute
+  (27 s, 0.3 MB): a kick on every beat, a pumping bass of sixteenths on D with half steps up, hats, a snare from
+  bar 5, a restless thin line with an echo, chord stabs from bar 9, a high cluster and a rush of noise into the
+  loop's beginning. Every note and number is the programmer's, and **Claude cannot hear it**: it was checked by
+  measuring (loudness, the balance of low and high against the hub's track, the loop's length), not by ear. What
+  the designer wants of the real one: **dynamic and tense**. Not built: music that changes with the fight (layers
+  coming in with the waves or the number of enemies) - the placeholder's parts are made apart from each other in
+  the script, so it could be.
+
 - 2026-12-02, V0.0.0.24 (the designer, with the concept `output/environment-concepts/roblin-ship-interior-v1.png`: "I need
   this environment built for our hub screen where we will upgrade the skills of Roblin"; approved in phases - shapes,
   colours, painted detail and wear, lights, "why no shadows?" - then "Yes, into the hub"): **the hub's screen shows
@@ -269,7 +281,8 @@ prototypes/<name>/  throwaway experiments, each with a README
 
 - 2026-12-02, V0.0.0.23 (the designer, with Hub_Music.mp3 and In_Battle_Music.mp3: "You will take care of our music
   and sound effects. I know these are too big, take care of that please"): **the game has its music.** The two
-  tracks are shrunk to Opus (`node tools/encode-music.mjs <hub.mp3> <battle.mp3>` -> `assets/music/hub.ogg`,
+  tracks are shrunk to Opus (then `node tools/encode-music.mjs <hub.mp3> <battle.mp3>`; the battle's track was replaced by a
+  placeholder in V0.0.0.27 above -> `assets/music/hub.ogg`,
   `battle.ogg`: 9.4 MB -> 2.6 MB, 64 kbit/s; the hub's 4.3 s of silence at its end cut so its loop does not wait;
   the originals stay with the designer, not in the repo). **Which plays where** is `CONFIG.audio.music.where`,
   by the flow's state: the hub's track in the hub (also while a mode is picked), the battle's in the fight -
