@@ -10,12 +10,15 @@
 //
 // Joints: root > pelvis > spine > chest > neck > head > ear_l, ear_r
 //         chest > shoulder_l > elbow_l > wrist_l > grip_l   (and _r)
+//         wrist_l > fingers_l > fingertips_l, wrist_l > thumb_l > thumbtip_l   (and _r): the hand closes
+// The pistol (the concept's "starter sidearm") lies in his LEFT hand and follows grip_l; it is three
+// meshes of its own (roblin_gun, roblin_gungrip, roblin_guncell), so the game can hide it.
 //         pelvis > hip_l > knee_l > ankle_l                 (and _r)
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Palette, Part, blob, tubeAlong, capsule, add, sub, mul, dot, cross, len, unit, lerp, basis, rotX } from './lib/soft.mjs';
-import { sstep, smin, smax, mix3, clamp01, noise3, fbm3, sSphere, sEll, sCap, snap, grad, sculptBand, clipPart, edgeLoops, creaseShade, qId, qAxis, qMul, qRot, Skeleton, saveSkinned } from './lib/skin.mjs';
+import { sstep, smin, smax, mix3, clamp01, noise3, fbm3, sSphere, sEll, sCap, sBox, snap, grad, sculptBand, clipPart, edgeLoops, creaseShade, qId, qAxis, qMul, qInv, qRot, qFromBasis, Skeleton, saveSkinned } from './lib/skin.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const game = process.argv.includes('--game'), NAME = 'roblin';
@@ -46,6 +49,11 @@ const dU = unit(sub(EL, SH)), dF = unit(sub(WR, EL));
 const hFz = unit(sub(Z, mul(dF, dF[2]))), hPn = cross(dF, hFz); // the hand: its width (thumb side, forward) and the way the palm faces (in, to the leg)
 const EAR0 = [12, 104.5, -1], e1 = unit([0.93, 0.3, -0.22]), e2 = unit(sub(Y, mul(e1, e1[1]))), e3 = cross(e1, e2), EARL = 24; // the ear: its root, length axis, height axis, the way it faces
 const GRIP = add(WR, add(mul(dF, 6.8), mul(hPn, 2.9)));
+const HP = (a, f, n) => add(WR, add(mul(dF, a), add(mul(hFz, f), mul(hPn, n)))); // a point in the hand: along it, across it (thumb side +), out of the palm
+const toH = (p) => { const d = sub(p, WR); return [dot(d, dF), dot(d, hFz), dot(d, hPn)]; }; // ... and back
+// the knuckles: the three fingers fold as one at their roots and again at their middles; the thumb at its root and its middle
+const FK0 = HP(10.2, 0, 0.2), FD1 = unit(add(dF, mul(hPn, 0.22))), FK1 = add(FK0, mul(FD1, 4.8 * 1.08));
+const TK0 = HP(3.8, 4.1, 0.6), TD1 = unit(add(add(mul(hFz, 0.85), mul(dF, 0.5)), mul(hPn, 0.2))), TK1 = add(TK0, mul(TD1, 4.6)), TD2 = unit(add(add(mul(hFz, 0.45), mul(dF, 0.8)), mul(hPn, 0.45)));
 const joints = [
   { name: 'root', parent: null, at: [0, 0, 0] },
   { name: 'pelvis', parent: 'root', at: [0, 52, 0] }, { name: 'spine', parent: 'pelvis', at: [0, 60, 0] }, { name: 'chest', parent: 'spine', at: [0, 69, 0.5] },
@@ -53,6 +61,7 @@ const joints = [
   { name: 'ear_l', parent: 'head', at: hW(add(EAR0, mul(e1, 4))) }, { name: 'ear_r', parent: 'head', at: mir(hW(add(EAR0, mul(e1, 4)))) },
   ...[['l', (p) => p], ['r', mir]].flatMap(([s, m]) => [
     { name: 'shoulder_' + s, parent: 'chest', at: m(SH) }, { name: 'elbow_' + s, parent: 'shoulder_' + s, at: m(EL) }, { name: 'wrist_' + s, parent: 'elbow_' + s, at: m(WR) }, { name: 'grip_' + s, parent: 'wrist_' + s, at: m(GRIP) },
+    { name: 'fingers_' + s, parent: 'wrist_' + s, at: m(FK0) }, { name: 'fingertips_' + s, parent: 'fingers_' + s, at: m(FK1) }, { name: 'thumb_' + s, parent: 'wrist_' + s, at: m(TK0) }, { name: 'thumbtip_' + s, parent: 'thumb_' + s, at: m(TK1) },
     { name: 'hip_' + s, parent: 'pelvis', at: m(HIP) }, { name: 'knee_' + s, parent: 'hip_' + s, at: m(KNEE) }, { name: 'ankle_' + s, parent: 'knee_' + s, at: m(ANK) },
   ]),
 ];
@@ -66,12 +75,11 @@ const neckF = sCap([0, 82, -1.5], [0, 93, 0.5], 4.9, 4.6);
 // arm and hand
 const fUpper = sCap(SH, EL, 4.4, 3.7), fBicep = sCap(add(add(SH, mul(dU, 4)), [0, 0, 0.9]), add(add(SH, mul(dU, 14)), [0, 0, 0.9]), 4.6, 4.2);
 const fFore = sCap(EL, WR, 4.2, 3.1), fForeB = sCap(add(EL, mul(dF, 2)), add(EL, mul(dF, 9)), 4.6, 3.9);
-const HP = (a, f, n) => add(WR, add(mul(dF, a), add(mul(hFz, f), mul(hPn, n)))); // a point in the hand: along it, across it (thumb side +), out of the palm
 const fPalm = sEll(HP(6, 0, 0.2), [2.6, 6.4, 5.4], basis(hPn, dF, hFz));
-const fingerCaps = [], NAILS = [];
+const fingerCaps = [], NAILS = [], FING = [];
 for (const [f, spread, L] of [[3.75, 0.27, 1], [0, 0, 1.08], [-3.75, -0.27, 0.92]]) {
   const k0 = HP(10.2, f, 0.2), d1 = unit(add(add(dF, mul(hPn, 0.22)), mul(hFz, spread))), k1 = add(k0, mul(d1, 4.8 * L)), d2 = unit(add(add(dF, mul(hPn, 0.75)), mul(hFz, spread))), k2 = add(k1, mul(d2, 4.0 * L));
-  fingerCaps.push(sCap(k0, k1, 1.7, 1.55), sCap(k1, k2, 1.55, 1.25)); NAILS.push(add(k2, add(mul(d2, 0.7), mul(hPn, -0.9))));
+  FING.push({ k1, mid: unit(add(d1, d2)) }); fingerCaps.push(sCap(k0, k1, 1.7, 1.55), sCap(k1, k2, 1.55, 1.25)); NAILS.push(add(k2, add(mul(d2, 0.7), mul(hPn, -0.9))));
 }
 { const k0 = HP(3.8, 4.1, 0.6), d1 = unit(add(add(mul(hFz, 0.85), mul(dF, 0.5)), mul(hPn, 0.2))), k1 = add(k0, mul(d1, 4.6)), d2 = unit(add(add(mul(hFz, 0.45), mul(dF, 0.8)), mul(hPn, 0.45))), k2 = add(k1, mul(d2, 3.6));
   fingerCaps.push(sCap(k0, k1, 2.1, 1.85), sCap(k1, k2, 1.85, 1.5)); NAILS.push(add(k2, add(mul(d2, 0.7), mul(hFz, 0.9)))); }
@@ -164,6 +172,15 @@ const nEl = unit(add(dU, dF)), nKn = unit(add(unit(sub(KNEE, HIP)), unit(sub(ANK
 // the body: trunk, neck, head, arm - whichever shape the corner belongs to, blended where they meet.
 // armK: how much of the arm's pull is kept (the vest's straps follow the chest more than the arm);
 // off: how far outside the trunk this surface lies
+// the hand's share: [wrist, fingers, fingertips, thumb, thumbtip]
+const fingD = (q) => { let d = 1e9; for (let k = 0; k < 6; k++) d = Math.min(d, fingerCaps[k](q)); return d; }, thumbD = (q) => Math.min(fingerCaps[6](q), fingerCaps[7](q)), TMID = unit(add(TD1, TD2));
+function handW(q) {
+  const g = toH(q), isT = sstep(0.6, -0.6, thumbD(q) - fingD(q));
+  const wT = isT * sstep(-1.2, 1.2, dot(sub(q, TK0), TD1) - 0.6), wTT = sstep(-1, 1, dot(sub(q, TK1), TMID));
+  const F = FING[g[1] > 1.9 ? 0 : g[1] < -1.9 ? 2 : 1];
+  const wF = (1 - isT) * sstep(-1.3, 1.3, g[0] - 10.2), wFT = sstep(-1.1, 1.1, dot(sub(q, F.k1), F.mid));
+  return [1 - wT - wF, wF * (1 - wFT), wF * wFT, wT * (1 - wTT), wT * wTT];
+}
 function bodyW(p, { armK = 1, off = 0 } = {}) {
   const s = p[0] >= 0 ? 'l' : 'r', q = ax(p);
   let [gT, gN, gH, gA] = softmin([trunkOnly(q) - off, neckF(q), headF(p), armAll(q)]);
@@ -171,8 +188,10 @@ function bodyW(p, { armK = 1, off = 0 } = {}) {
   const wS = sstep(55.5, 64.5, p[1]), wC = sstep(64.5, 73.5, p[1]);
   const wf = sstep(-3, 3, dot(sub(q, EL), nEl)), wh = sstep(-2, 2, dot(sub(q, WR), dF));
   const qh = ax(hR(p)), we = gH * sstep(3.5, 10, earUV(qh)[0]) * (qh[0] > 13 ? 1 : 0);
+  const wW = gA * wf * wh, hw = wW > 0.004 ? handW(q) : [1, 0, 0, 0, 0];
   return [['pelvis', gT * (1 - wS)], ['spine', gT * wS * (1 - wC)], ['chest', gT * wS * wC], ['neck', gN], ['head', gH - we], ['ear_' + s, we],
-    ['shoulder_' + s, gA * (1 - wf)], ['elbow_' + s, gA * wf * (1 - wh)], ['wrist_' + s, gA * wf * wh]];
+    ['shoulder_' + s, gA * (1 - wf)], ['elbow_' + s, gA * wf * (1 - wh)], ['wrist_' + s, wW * hw[0]],
+    ['fingers_' + s, wW * hw[1]], ['fingertips_' + s, wW * hw[2]], ['thumb_' + s, wW * hw[3]], ['thumbtip_' + s, wW * hw[4]]];
 }
 function legW(p) {
   const s = p[0] >= 0 ? 'l' : 'r', o = s === 'l' ? 'r' : 'l', q = ax(p);
@@ -286,6 +305,46 @@ const belt = new Part(), loops = new Part(), metal = new Part(), glow = new Part
     blob(metal, L(0.9, -1.2, 1.55), [0.95, 0.65, 0.28], C('leatherDark'), { e: 0.5, nu: 10, nv: 5, M }); } // the light's dark surround
 }
 
+// the pistol, after the concept's "starter sidearm": a chunky steel body with a fat muzzle, a glowing cell in a
+// window on each side, three vent slots, a big trigger guard, a grip bound in cloth. Built in the left hand's own
+// space [along the forearm (the barrel), across the hand (up, thumb side), out of the palm], where it lies in the grip.
+const GN = 4.0, shear = (g) => [g[0] + 0.18 * (6.5 - g[1]), g[1], g[2]]; // (the grip leans back towards its butt)
+const gHandle = sBox([7.6, 0.2, GN], [1.8, 7.0, 1.3], 0.7), gButt = sBox([7.6, -7.1, GN], [2.3, 0.9, 1.7], 0.6), gWrap = sBox([7.6, -0.3, GN], [2.1, 4.7, 1.6], 0.9);
+const gBody = sBox([9.5, 10.4, GN], [8.5, 3.85, 2.2], 1.1), gBack = sEll([2.2, 10.2, GN], [2.4, 3.3, 2.1]);
+const gRail = sBox([6.5, 14.0, GN], [3.5, 0.55, 1.5], 0.4), gSight = sBox([15.4, 14.0, GN], [1.6, 0.6, 1.5], 0.4);
+const gMuz = sCap([16, 10.6, GN], [27, 10.6, GN], 2.7), gRing = sCap([16, 10.6, GN], [27, 10.6, GN], 3.2), gBore = sCap([19.6, 10.6, GN], [27, 10.6, GN], 1.6);
+const gGuardO = sBox([12.3, 4.6, GN], [3.4, 3.2, 0.85], 1.3), gGuardI = sBox([12.3, 4.9, GN], [2.3, 2.1, 3], 0.9), gTrig = sCap([10.6, 6.4, GN], [11.3, 4.3, GN], 0.5, 0.4);
+const gRecess = sBox([8.5, 10.2, GN], [3.4, 2.2, 9], 0.6), gVents = [13.0, 14.3, 15.6].map((a) => sBox([a, 10.2, GN], [0.32, 1.5, 9], 0.25));
+const gBolts = [[2.9, 10.3], [16.4, 12.7], [16.4, 7.8], [8.5, 7.3]].flatMap(([a, u]) => [sSphere([a, u, GN + 2.15], 0.55), sSphere([a, u, GN - 2.15], 0.55)]);
+const gCut = (g) => { const side = Math.abs(g[2] - GN); let d = Math.max(gRecess(g), 1.45 - side); for (const v of gVents) d = Math.min(d, Math.max(v(g), 1.75 - side)); return Math.min(d, gBore(g)); }; // < 0 in what is cut out of it
+const gunL = (g) => {
+  const h = shear(g);
+  let d = smin(gBody(g), gBack(g), 1.2);
+  d = smin(d, Math.min(gRail(g), gSight(g)), 0.5);
+  d = smin(d, smax(gMuz(g), g[0] - 21.2, 0.4), 0.8);
+  d = smin(d, Math.max(gRing(g), Math.abs(g[0] - 20.4) - 1.0), 0.3);
+  d = smax(d, -gCut(g), 0.3);
+  d = smin(d, smin(gHandle(h), gButt(h), 0.6), 0.8);
+  d = smin(d, Math.max(gGuardO(g), -gGuardI(g)), 0.4);
+  d = Math.min(d, gTrig(g));
+  for (const b of gBolts) d = smin(d, b(g), 0.15);
+  return d;
+};
+const wrapBand = (g) => 0.5 + 0.5 * Math.sin((g[1] + 0.4 * g[0] + 0.6 * g[2]) * 2.8);
+const gunF = (p) => gunL(toH(p)), wrapF = (p) => { const g = toH(p); return gWrap(shear(g)) - 0.14 * wrapBand(g); }, cellF = (p) => sCap([6.2, 10.2, GN], [10.8, 10.2, GN], 1.95)(toH(p));
+const gun = new Part(), gunGrip = new Part(), gunCell = new Part();
+{ const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
+  for (const a of [-2, 25]) for (const u of [-9.5, 16.5]) for (const n of [0, 8]) { const w = HP(a, u, n); for (let c = 0; c < 3; c++) { lo[c] = Math.min(lo[c], w[c] - 1); hi[c] = Math.max(hi[c], w[c] + 1); } }
+  sculptBand(gun, gunF, lo, hi, 0.4, C('metal')); sculptBand(gunGrip, wrapF, lo, hi, 0.45, C('fray')); sculptBand(gunCell, cellF, lo, hi, 0.45, C('eye')); tick('pistol: ' + (gun.tris + gunGrip.tris + gunCell.tris)); }
+const paintGun = (p, n) => { const g = toH(p);
+  let c = mix3([112, 114, 116], [66, 68, 72], sstep(0.4, 0.7, fbm3(p, 0.5, 3, 71)));
+  c = mix3(c, rgb('rust'), sstep(0.56, 0.68, fbm3(p, 0.33, 3, 73)) * (0.35 + 0.5 * sstep(9, 13, g[1])));
+  if (g[1] < 6.3) c = mix3(c, [46, 46, 50], 0.75); // the grip, the guard: darker
+  c = mix3(c, [15, 14, 14], sstep(0.3, -0.1, gCut(g) - 0.15)); // inside the muzzle, the slots, the cell's window
+  return lit(c, p, n, gunF, 0.4); };
+const paintWrap = (p, n) => { const g = toH(p), k = 0.8 + 0.2 * wrapBand(g); let c = mix3([190, 164, 122], [142, 114, 80], sstep(0.35, 0.7, fbm3(p, 0.6, 3, 75))); c = mix3(c, rgb('dirt'), sstep(0.55, 0.75, fbm3(p, 0.4, 2, 77)) * 0.5); return [c[0] * k, c[1] * k, c[2] * k]; };
+const paintCell = (p) => (Math.abs(toH(p)[0] - 8.5) > 1.75 ? [58, 56, 52] : [255, 190, 64]);
+
 // eyes, teeth, hair
 const eyes = new Part(), bits = new Part();
 const GAZE = (s) => unit([-s * 0.12, -0.2, 1]), lids = new Part();
@@ -319,7 +378,20 @@ const ELB = { l: hinge('shoulder_l', 'elbow_l', 'wrist_l'), r: hinge('shoulder_r
 const pulse = (t, a, b) => (t <= a || t >= b ? 0 : Math.sin((Math.PI * (t - a)) / (b - a)) ** 2);
 const wave = (t, a, b) => { if (t <= a || t >= b) return 0; const u = (t - a) / (b - a); return Math.sin(2 * Math.PI * u) * sstep(0, 0.15, u) * sstep(1, 0.85, u); };
 // feet: { l: { p: ankle, q: the foot's turn }, r: ... } - the legs are solved to them, so the feet stay where they are put
+const mq = (q) => [q[0], -q[1], -q[2], q[3]]; // a turn, as his other side makes it
+const GRIPQ = { fingers: qAxis(hFz, -1.35), fingertips: qAxis(hFz, -1.15), thumb: qMul(qAxis(hFz, -0.6), qAxis(dF, 1.25)), thumbtip: qAxis(cross(TD1, TD2), 0.9) }; // the left hand closed on the pistol's grip
+const FISTQ = { fingers: qAxis(hFz, -1.0), fingertips: qAxis(hFz, -1.0), thumb: qAxis(dF, 0.6), thumbtip: qAxis(cross(TD1, TD2), 0.5) }; // the right hand: a loose fist
+const QGUN = qMul(qFromBasis(Z, Y, [-1, 0, 0]), qInv(qFromBasis(dF, hFz, hPn))); // the left hand turned so the barrel looks ahead (+Z), the sights up
+// a foot put down: the ankle for a boot at (x, z) turned yaw and tipped pitch (+: toes down), its lowest point `lift` above the floor
+const SOLE = []; for (let i = 0; i < boots.count; i += 2) { const p = [boots.pos[i * 3], boots.pos[i * 3 + 1], boots.pos[i * 3 + 2]]; if (p[0] > 0 && p[1] < 7) SOLE.push(sub(p, ANK)); }
+const REST_LOW = Math.min(...SOLE.map((r) => r[1]));
+function footAt(s, x, z, lift = 0, pitch = 0, yaw = 0) {
+  const q = qMul(qAxis(Y, yaw), qAxis(X, pitch)); let low = Infinity;
+  for (const r of SOLE) { const y = qRot(q, s === 'l' ? r : mir(r))[1]; if (y < low) low = y; }
+  return { p: [x, ANK[1] + REST_LOW - low + lift, z], q };
+}
 function finish(turn, move, feet = {}) {
+  for (const k of Object.keys(GRIPQ)) { turn[k + '_l'] ||= GRIPQ[k]; turn[k + '_r'] ||= mq(FISTQ[k]); }
   for (const s of ['l', 'r']) {
     const f = feet[s] || {}, p = f.p || B['ankle_' + s].at;
     sk.reach(turn, move, 'hip_' + s, 'knee_' + s, 'ankle_' + s, p, f.pole || [s === 'l' ? 0.3 : -0.3, 0, 1]);
@@ -328,18 +400,44 @@ function finish(turn, move, feet = {}) {
   return { turn, move };
 }
 const split = (axis, a, parts) => parts.map((k) => qAxis(axis, a * k));
-function stance() {
-  const turn = {}, move = { pelvis: [1, -7.5, -1] };
-  turn.pelvis = qMul(qAxis(Y, 0.18), qAxis(X, 0.1));
-  turn.spine = qAxis(X, 0.2); turn.chest = qMul(qAxis(Y, 0.2), qAxis(X, 0.2));
-  turn.neck = qMul(qAxis(Y, 0.1), qAxis(X, -0.14)); turn.head = qMul(qAxis(Y, 0.16), qAxis(X, -0.26));
-  turn.ear_l = qAxis(Y, -0.12); turn.ear_r = qAxis(Y, 0.18);
-  turn.shoulder_r = qMul(qAxis(Z, -0.3), qAxis(X, 0.15)); turn.elbow_r = qAxis(ELB.r, 0.75); turn.wrist_r = qAxis(mir(hFz), -0.25);
+// the trunk, the head and both arms with the pistol up: yaw - the chest turned (-: his gun shoulder forward), lean - bent forward,
+// gun - the pistol's hand moved from its place (cm), kick - the muzzle thrown up (rad), rArm - the free arm swung (+: back), rBend - its elbow
+function upper(turn, move, { yaw = -0.3, lean = 0.22, gun = [0, 0, 0], kick = 0, rArm = 0, rBend = 0.85, nod = 0.05 } = {}) {
+  turn.spine = qMul(qAxis(Y, yaw * 0.4), qAxis(X, lean * 0.5)); turn.chest = qMul(qAxis(Y, yaw * 0.6), qAxis(X, lean * 0.5));
+  turn.neck = qMul(qAxis(Y, -yaw * 0.45), qAxis(X, -lean * 0.45));
+  sk.face(turn, move, 'head', qAxis(X, nod)); // he looks where he aims, whatever the body does
+  turn.shoulder_r = qMul(qAxis(X, 0.2 + rArm), qAxis(Z, -0.12)); turn.elbow_r = qAxis(ELB.r, rBend); turn.wrist_r = qAxis(mir(hFz), -0.2);
   const W = sk.world(turn, move);
-  sk.reach(turn, move, 'shoulder_l', 'elbow_l', 'wrist_l', add(W.shoulder_l.p, mul(unit([0.8, -0.18, 0.62]), 35)), [0.5, -1, -0.3]);
-  turn.wrist_l = qAxis(hFz, 0.2);
-  return finish(turn, move, { l: { p: [18, 11, 6], q: qAxis(Y, 0.4) }, r: { p: [-16, 11, -5], q: qAxis(Y, -0.3) } });
+  sk.reach(turn, move, 'shoulder_l', 'elbow_l', 'wrist_l', add(add(W.shoulder_l.p, [-6, -3.5, 34.5]), gun), [0.7, -1, -0.2]);
+  sk.face(turn, move, 'wrist_l', qMul(qAxis(X, -kick), QGUN));
 }
+const TAU = Math.PI * 2;
+const IDLE = 2.4, STRIDE = { walk: 0.6, run: 1.3 }, WALK = STRIDE.walk / 1.6, RUN = STRIDE.run / 5; // (strides: m gone in one round of two steps - what his short legs can reach; the lengths of the clips: at CONFIG.player.walk and .speed)
+function idle(t, kick = 0) {
+  const b = Math.sin((TAU * t) / IDLE), turn = {}, move = { pelvis: [0.5, -6 + 0.45 * b, -1] };
+  turn.pelvis = qAxis(X, 0.08);
+  const e = 0.07 * Math.sin((2 * TAU * t) / IDLE); turn.ear_l = qAxis(Y, e); turn.ear_r = qAxis(Y, -e * 0.7);
+  upper(turn, move, { lean: 0.22 + 0.02 * b - 0.04 * kick, gun: [0, 0.25 * Math.cos((TAU * t) / IDLE) + 0.9 * kick, -3.4 * kick], kick: 0.17 * kick });
+  return finish(turn, move, { l: footAt('l', 15, 7, 0, 0, 0.2), r: footAt('r', -15, -6, 0, 0, -0.3) });
+}
+// a gait in place (the game moves him): on: the part of a round a foot is down; sweep: how far it slides back while down (= stride x on)
+function gait(t, T, { on, sweep, liftH, drop, bob, bobAt, sway, twist, lean, pitch, arm, bend, toeOff, toeUp, gunBob }) {
+  const ph = (t / T) % 1, turn = {}, feet = {};
+  for (const [s, o, x] of [['l', 0, 10.5], ['r', 0.5, -10.5]]) {
+    const u = (ph + o) % 1;
+    if (u < on) { const k = u / on; feet[s] = footAt(s, x, sweep / 2 - sweep * k, 0, -toeUp * (1 - sstep(0, 0.18, k)) + toeOff * sstep(0.68, 1, k)); }
+    else { const v = (u - on) / (1 - on), e = v * v * (3 - 2 * v); feet[s] = footAt(s, x, -sweep / 2 + sweep * e, liftH * Math.sin(Math.PI * v) ** 0.9, lerp(toeOff, -toeUp, sstep(0.05, 0.8, v))); }
+  }
+  const c2 = Math.cos(2 * TAU * (ph - bobAt)), tw = -twist * Math.cos(TAU * ph);
+  const move = { pelvis: [sway * Math.sin(TAU * (ph - 0.05)), -drop + bob * c2, -1] };
+  turn.pelvis = qMul(qAxis(Y, tw), qAxis(X, pitch));
+  upper(turn, move, { yaw: -0.3 - tw * 0.85, lean, gun: [0, gunBob * c2, 0], rArm: -arm * Math.cos(TAU * ph), rBend: bend });
+  return finish(turn, move, feet);
+}
+const walk = (t) => gait(t, WALK, { on: 0.6, sweep: STRIDE.walk * 100 * 0.6, liftH: 4.5, drop: 5.5, bob: 0.7, bobAt: 0.3, sway: 1.0, twist: 0.12, lean: 0.25, pitch: 0.08, arm: 0.3, bend: 0.85, toeOff: 0.35, toeUp: 0.22, gunBob: 0.25 });
+const run = (t) => gait(t, RUN, { on: 0.32, sweep: STRIDE.run * 100 * 0.32, liftH: 10, drop: 7, bob: -1.4, bobAt: 0.16, sway: 0.6, twist: 0.18, lean: 0.4, pitch: 0.16, arm: 0.6, bend: 1.3, toeOff: 0.6, toeUp: 0.12, gunBob: -0.6 });
+const SHOT = 1 / 7; // (CONFIG.weapon.rate: 7 shots a second)
+const shoot = (t) => { const u = (t / SHOT) % 1; return idle(0, u < 0.15 ? u / 0.15 : (1 - (u - 0.15) / 0.85) ** 2); };
 // every joint worked in turn, to judge the rig: head, neck, waist and chest, shoulders, elbows, wrists, a squat (hips, knees, ankles), a leg lifted, the ears
 const RIG = 12;
 function rigTest(t) {
@@ -356,10 +454,14 @@ function rigTest(t) {
   const ear = 0.5 * wave(t, 10.4, RIG); turn.ear_l = qAxis(Y, ear); turn.ear_r = qAxis(Y, -ear);
   return finish(turn, move, { l: { p: add(ANK, [2 * lift, 17 * lift, 15 * lift]), q: qAxis(X, 0.55 * lift) } });
 }
-const ST = stance();
+const ST = idle(0);
 const clips = [
   { name: 'stance', num: 0, duration: 0.2, fps: 10, pose: () => ST },
   { name: 'rig_test', num: 22, duration: RIG, fps: 30, pose: rigTest },
+  { name: 'idle', num: 23, duration: IDLE, fps: 30, loop: true, pose: idle },
+  { name: 'walk', num: 24, duration: WALK, fps: 60, loop: true, pose: walk },
+  { name: 'run', num: 25, duration: RUN, fps: 60, loop: true, pose: run, slow: 3 },
+  { name: 'shoot', num: 27, duration: SHOT, fps: 60, loop: true, pose: shoot, slow: 4 },
 ];
 
 // measured, not trusted (docs/character-modeling.md): the boots' lowest point through each clip, and the biggest turn of any joint in one frame
@@ -369,13 +471,13 @@ const clips = [
     for (let k = 0; k <= n; k++) {
       const { turn, move } = c.pose((k / n) * c.duration), W = sk.world(turn, move); let low = Infinity;
       for (const [p, w] of bw) { let y = 0; for (const [j, x] of w) y += x * add(W[j].p, qRot(W[j].q, sub(p, B[j].at)))[1]; if (y < low) low = y; }
-      const lowL = Math.min(...bw.filter(([p]) => p[0] < 0).map(([p, w]) => w.reduce((s2, [j, x]) => s2 + x * add(W[j].p, qRot(W[j].q, sub(p, B[j].at)))[1], 0))); // the standing (right) foot alone
+      const lowL = Math.min(...bw.map(([p, w]) => w.reduce((s2, [j, x]) => s2 + x * add(W[j].p, qRot(W[j].q, sub(p, B[j].at)))[1], 0))); // the lower of the two boots
       lo = Math.min(lo, lowL); hi = Math.max(hi, lowL);
       if (prev) for (const j of Object.keys(turn)) { const a = turn[j], b = prev[j] || qId, d = Math.abs(a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3]); snapMax = Math.max(snapMax, 2 * Math.acos(Math.min(1, d))); }
       if (process.env.SNAP && prev) for (const j of Object.keys(turn)) { const a = turn[j], b = prev[j] || qId, d = Math.abs(a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3]), deg = (2 * Math.acos(Math.min(1, d)) * 180) / Math.PI; if (deg > 12) console.log('  ', c.name, k, j, deg.toFixed(1)); }
       prev = turn; void low;
     }
-    console.log(`clip ${c.name}: the standing boot's lowest point ${lo.toFixed(2)} .. ${hi.toFixed(2)} cm; biggest joint turn in a frame ${((snapMax * 180) / Math.PI).toFixed(1)} deg`);
+    console.log(`clip ${c.name}: the lower boot's lowest point ${lo.toFixed(2)} .. ${hi.toFixed(2)} cm; biggest joint turn in a frame ${((snapMax * 180) / Math.PI).toFixed(1)} deg`);
   } }
 
 // ================================================================== the cloth picture (a small repeating weave) and the file
@@ -392,6 +494,9 @@ const materials = [
   { name: 'metal', gltf: { pbrMetallicRoughness: { metallicFactor: 0.9, roughnessFactor: 0.42 } } },
   { name: 'eye', gltf: { pbrMetallicRoughness: { metallicFactor: 0, roughnessFactor: 0.08 } } },
   { name: 'glow', gltf: { emissiveFactor: [0.25, 1, 0.92], pbrMetallicRoughness: { metallicFactor: 0, roughnessFactor: 0.4 } } },
+  { name: 'gun', gltf: { pbrMetallicRoughness: { metallicFactor: 0.85, roughnessFactor: 0.5 } } },
+  { name: 'gungrip', gltf: { pbrMetallicRoughness: { metallicFactor: 0, roughnessFactor: 0.92 } } },
+  { name: 'guncell', gltf: { emissiveFactor: [0.55, 0.32, 0.03], pbrMetallicRoughness: { metallicFactor: 0, roughnessFactor: 0.3 } } },
 ];
 const vestW = (p) => bodyW(p, { armK: 0.4, off: 1.2 });
 const surfaces = [
@@ -405,6 +510,9 @@ const surfaces = [
   { name: 'belt', part: belt, mat: 'leather', weights: only('pelvis'), paint: paintFlat(0.35, 0.14) },
   { name: 'belt', part: metal, mat: 'metal', weights: only('pelvis'), paint: paintMetal },
   { name: 'belt', part: glow, mat: 'glow', weights: only('pelvis'), paint: (p, n, b) => RGB[b] },
+  { name: 'pistol', part: gun, mat: 'gun', weights: only('grip_l'), paint: paintGun },
+  { name: 'pistol', part: gunGrip, mat: 'gungrip', weights: only('grip_l'), paint: paintWrap },
+  { name: 'pistol', part: gunCell, mat: 'guncell', weights: only('grip_l'), paint: paintCell },
   { name: 'eyes', part: eyes, mat: 'eye', weights: only('head'), paint: paintEye },
   { name: 'teeth and hair', part: bits, mat: 'skin', weights: only('head'), paint: paintFlat(0.45, 0.1) },
   { name: 'lids', part: lids, mat: 'skin', weights: only('head'), paint: (p, n) => { const c = mix3(rgb('lid'), rgb('skinDark'), sstep(0.4, 0.7, fbm3(p, 0.3, 2, 61))); const k = 0.9 + 0.1 * n[1]; return [c[0] * k, c[1] * k, c[2] * k]; } },
@@ -414,10 +522,12 @@ console.log(`height to the top of the head ${(top * S).toFixed(2)} m`);
 saveSkinned({ name: NAME, script: 'build-roblin.mjs', joints, surfaces, materials, scale: S, outDir, clips, clothPng: cloth.png(), clothDensity: 25 });
 tick('saved');
 if (!game) {
-  fs.writeFileSync(path.join(outDir, 'clips.json'), JSON.stringify(clips.filter((c) => c.num).map(({ name, num, duration }) => ({ name, num, duration, loop: false, slow: 0, back: 0 }))));
+  fs.writeFileSync(path.join(outDir, 'clips.json'), JSON.stringify(clips.filter((c) => c.num).map(({ name, num, duration, loop, slow }) => ({ name, num, duration, loop: !!loop, slow: slow || 0, back: 0 }))));
   const SZ = 1.25, GD = SZ * 5.5, GAMECAM = { pitch: 0, fov: 26, cam: { pos: [0, SZ * 0.45 + GD * Math.SQRT1_2, GD * Math.SQRT1_2], down: 45 } }; // the game's camera, as tools/render-study.mjs has it (for a figure 1.25 m tall)
-  const st = { clip: 'stance', time: 0 }, face = { dist: 0.86, camY: 0.86, lookY: 0.83, pitch: 0.04 };
+  const st = { clip: 'stance', time: 0 }, gunV = { ...st, dist: 0.6, camY: 0.6, lookY: 0.58, offset: [-0.04, 0, -0.56] }, face = { dist: 0.86, camY: 0.86, lookY: 0.83, pitch: 0.04 };
   fs.writeFileSync(path.join(outDir, 'views.json'), JSON.stringify({
+    '01_turn': { w: 460, h: 520, views: [['1 front', 0, st], ['2 side', Math.PI / 2, st], ['3 back', Math.PI, st], ['4 three-quarter', -0.6, st]] },
+    '07_pistol': { w: 560, h: 520, views: [['30 pistol, his left side', Math.PI / 2, gunV], ['31 pistol, the other side', -Math.PI / 2, gunV], ['32 pistol, from the front', -0.6, { ...gunV, dist: 0.7 }]] },
     '02_tpose': { w: 560, h: 520, views: [['5 stance, front', 0, st], ['6 stance, three-quarter', -0.7, st], ['7 stance, side', 1.2, st]] },
     '03_close': { w: 560, h: 520, views: [['8 face', 0, face], ['9 face, three-quarter', -0.65, face], ['14 face, side', Math.PI / 2, face]] },
     '05_detail': { w: 560, h: 520, views: [['16 hand', 0, { dist: 0.62, camY: 0.38, lookY: 0.33, lookX: 0.34 }], ['17 vest and shoulders', 0.35, { dist: 0.95, camY: 0.62, lookY: 0.57 }], ['18 jeans', 0.4, { dist: 1.05, camY: 0.32, lookY: 0.27 }]] },
