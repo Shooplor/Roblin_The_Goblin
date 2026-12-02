@@ -41,6 +41,9 @@ The designer sets it. Every decision of theirs is written here, with its date.
   ragged hem). The rest "looks fine".
 - **2026-12-02 (the designer), second look:** "Shirt looks better, but now his hips look huge": **slim hips,
   a tight belt, legs that come down naturally** (the jeans' waist is as wide as he is, no wider).
+- **2026-12-02 (the designer), third look:** "Much better", but the boots clipped the trousers' edge: either
+  the trousers go into wider boots or **the trousers go wide over the boots** (built: the second, the
+  programmer's pick - the boot's shaft is wholly inside the leg).
 
 ## Open
 

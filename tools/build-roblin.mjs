@@ -120,11 +120,12 @@ const skinF = (p) => { const q = ax(p); return smin(smin(smin(trunkOnly(q), neck
 const jPelvis = sEll([0, 52.5, -0.4], [10.4, 6.6, 8.2]), jSeat = sEll([4.8, 50.5, -4.2], [6.2, 6.4, 5.6]);
 const jWaist = (q) => Math.max(trunkOnly(q) - 1.2, Math.abs(q[1] - 54.5) - 4.2); // the waistband hugs the body: the jeans are as wide as he is there, no wider
 const jThigh = sCap([7.4, 50, 0], KNEE, 7.5, 6.9), jShin = sCap(KNEE, [12.9, 15, 0.3], 6.9, 7.9), jPad = sEll(add(KNEE, [0.3, 0.3, 6.7]), [5.4, 6, 2.8]);
+const jCuff = sCap([12.6, 25, -2.4], [12.8, 15, -3.2], 8.5, 9.2); // the leg widens over the boot: its shaft is wholly inside (the designer: the boots were clipping the hems)
 const jFolds = (p) => {
   const stack = 0.45 * Math.sin(p[1] * 1.1 + 5 * noise3(p[0] * 0.1, p[1] * 0.03, p[2] * 0.1)) * sstep(16, 20, p[1]) * sstep(31, 24, p[1]); // the leg sags in a few folds onto the boot
   return stack + 0.6 * (fbm3(p, 0.16, 2, 4) - 0.5);
 };
-const jeansF = (p) => { const q = ax(p); let d = smin(jPelvis(q), jSeat(q), 4); d = smin(d, jWaist(q), 2); d = smin(d, smin(jThigh(q), jShin(q), 2.5), 3); d = smin(d, jPad(q), 1.0); return d - jFolds(p); };
+const jeansF = (p) => { const q = ax(p); let d = smin(jPelvis(q), jSeat(q), 4); d = smin(d, jWaist(q), 2); d = smin(d, smin(jThigh(q), smin(jShin(q), jCuff(q), 3.5), 2.5), 3); d = smin(d, jPad(q), 1.0); return d - jFolds(p); };
 
 // ================================================================== the boots' shapes (his left; toes a little out)
 const BYAW = 0.2, BS = 1.22, bLocal = (q) => { const x = q[0] - ANK[0], z = q[2], c = Math.cos(BYAW), s = Math.sin(BYAW); return [(x * c - z * s) / BS, q[1] / BS, (x * s + z * c) / BS]; }; // the boot is modelled at one size and worn BS bigger
