@@ -28,6 +28,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { CONFIG } from '/src/config.js';
@@ -60,7 +61,7 @@ for (const v of cfg.views || [{}]) {
   renderer.setPixelRatio(1);
   renderer.setSize(W, H);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = ps1 ? CONFIG.render.exposure : 1;
+  renderer.toneMappingExposure = ps1 ? CONFIG.render.exposure : v.exposure ?? 1; // (exposure: a view's own)
   renderer.localClippingEnabled = true;
 
   let scene, camera;
@@ -78,9 +79,10 @@ for (const v of cfg.views || [{}]) {
       scene.add(new THREE.HemisphereLight(0x9aa6a0, 0x2a2824, 1.1));
       const key = new THREE.DirectionalLight(0xdfeee2, 1.3); key.position.set(1.5, 5, 3); scene.add(key); // a cold fluorescent tube overhead
     } else {
-      scene.add(new THREE.HemisphereLight(0xe6ecee, 0x4a443c, 2.4));
-      const key = new THREE.DirectionalLight(0xffffff, 2.2); key.position.set(2, 4, 5); scene.add(key);
-      const rim = new THREE.DirectionalLight(0xffffff, 0.8); rim.position.set(-3, 3, -4); scene.add(rim);
+      const st = v.studio ?? 1; // (studio: how strong the studio's own lights are - low for a model that brings its lights; sky, ground: the dim light's two colours then)
+      scene.add(new THREE.HemisphereLight(v.sky ?? 0xe6ecee, v.ground ?? 0x4a443c, 2.4 * st));
+      const key = new THREE.DirectionalLight(v.keyColor ?? 0xffffff, 2.2 * st); key.position.set(2, 4, 5); scene.add(key);
+      const rim = new THREE.DirectionalLight(0xffffff, 0.8 * st); rim.position.set(-3, 3, -4); scene.add(rim);
     }
     const holder = new THREE.Group();
     holder.rotation.set(v.pitch || 0, v.yaw || 0, 0, v.order || 'YXZ'); // (order 'XYZ': turned on the floor first, then tipped towards the camera - a room on a turntable seen from above; the default tips the turned figure, which rolls it when the tip is big)
@@ -113,8 +115,10 @@ for (const v of cfg.views || [{}]) {
       m.group.position.set(...(v.offset || [0, 0, 0]));
     }
     holder.add(m.group);
+    // lights: [{ at, color, intensity, distance }] - the model's own lamps (a room's), in the model's space
+    for (const L of v.lights || []) { const pl = new THREE.PointLight(L.color, L.intensity, L.distance, 2); pl.position.set(...L.at); m.group.add(pl); }
     // metal parts need something to reflect: a plain lit room, for them only (the rest keeps the studio's lights)
-    { let any = false; m.group.traverse((o) => { if (o.isMesh) { const mt = o.material; if (mt.metalness > 0.5) any = true; else mt.envMapIntensity = 0; } }); if (any && !ps1) scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture; }
+    { let any = false; m.group.traverse((o) => { if (o.isMesh) { const mt = o.material; if (mt.metalness > 0.5) { any = true; if (v.env != null) mt.envMapIntensity = v.env; } else mt.envMapIntensity = 0; /* (env: how much the metal mirrors the studio's room) */ } }); if (any && !ps1) scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture; }
     if (v.stand) { const d = new THREE.Mesh(new THREE.CylinderGeometry(v.stand, v.stand, 0.02, 48), new THREE.MeshStandardMaterial({ color: v.standColor ?? 0xcfc6b2, roughness: 1, envMapIntensity: 0 })); d.position.y = -0.011; holder.add(d); } // (stand: a disc of that radius under the model, so a tilted view reads as a camera looking down)
     if (v.wire) wireframe(m.group);
     // clip: the name of one of the model's clips, shown at `time` (s)
@@ -136,6 +140,10 @@ for (const v of cfg.views || [{}]) {
     composer.addPass(new RenderPass(scene, camera));
     composer.addPass(new OutputPass());
     composer.addPass(createRetroPass());
+    composer.render();
+  } else if (v.bloom) { // bloom { strength, radius, threshold }: what glows spills, as in the game
+    const composer = new EffectComposer(renderer); composer.setPixelRatio(1); composer.setSize(W, H);
+    composer.addPass(new RenderPass(scene, camera)); composer.addPass(new UnrealBloomPass(new THREE.Vector2(W, H), v.bloom.strength, v.bloom.radius, v.bloom.threshold)); composer.addPass(new OutputPass());
     composer.render();
   } else renderer.render(scene, camera);
 }

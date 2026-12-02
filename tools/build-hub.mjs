@@ -5,8 +5,10 @@
 // PHASE 3: PAINTED DETAIL AND WEAR (the shapes and the colours were approved 2026-12-02). Pictures painted in
 // code and stuck on (hazard stripes, the drawings, the screens, the window's sky, the rug); wear laid over
 // every colour (rust through the paint, grime towards the floor, stains) and a scratched, speckled grain on
-// the metal and a weave on the cloth; boot prints, puddles and floor marks as flat shapes. Still to come:
-// the lights and glows.
+// the metal and a weave on the cloth; boot prints, puddles and floor marks as flat shapes. PHASE 4 (2026-12-02): THE LIGHTS AND GLOWS. What
+// glows (screens, lamps, vents, buttons, the window) is drawn from pictures that have a second, glowing
+// picture (hub_glow.png: black where nothing shines); the room's lamps are a list (hub_lights.json: where,
+// what colour, how strong, how far) that whoever shows the room turns into lights.
 // Usage: node tools/build-hub.mjs           a study -> tests/screens/hub/model/ (built at Roblin's
 //                                           built size, so his model stands in it for scale)
 //        node tools/build-hub.mjs --game    -> assets/models/ (in the game's metres)
@@ -37,6 +39,10 @@ const COLOURS = {
 };
 for (const [k, rgb] of Object.entries(COLOURS)) pal.colour(k, rgb);
 const C0 = Object.fromEntries(Object.keys(pal.cells).map((k) => [k, pal.uv(k)])), C = { ...C0 };
+// what glows is not a plain colour but a small picture of that colour (in the lower half, with the other pictures):
+// pictures can shine (hub_glow.png), and no wear is laid on them
+const SHINE = ['teal', 'amber'], shineAt = (i) => [660 + i * 44, 660];
+SHINE.forEach((k, i) => { pal.decal('shine_' + k, ...shineAt(i), 32, 32, () => COLOURS[k]); C0[k] = C[k] = pal.decalUv('shine_' + k, 0.5, 0.5); });
 // the shapes below ask for a ROLE (the main colour of the thing, its dark parts, its light parts ...); each
 // thing says which colours its roles are (THEMES), and names a colour outright where a part differs
 const ROLES = { hull: 'rust', prop: 'steel', dark: 'darkMetal', light: 'lightMetal', glass: 'night' };
@@ -84,14 +90,19 @@ pal.decal('scr_sight', 256, 640, 128, 96, screen(0, COLOURS.teal)).decal('scr_te
 // the rug's stripes, frayed
 pal.decal('rug', 736, 512, 256, 128, (u, v) => { const band = Math.floor(v * 7 + 0.12 * vnP(u * 30, v * 4, 30)) % 2, n = vnP(u * 40, v * 20, 40); return mix3(band ? [222, 204, 174] : [176, 98, 88], [120, 96, 80], step(0.6, 0.9, n) * 0.5 + step(0.44, 0.5, Math.abs(u - 0.5)) * 0.3); });
 // the window: the night, stars, the red planet's rim and a small moon
-pal.decal('window', 0, 768, 512, 256, (u, v) => {
+const windowSky = (u, v) => {
   const x = u * 2, y = v; let c = mix3([14, 18, 52], [74, 56, 122], v * v);
   c = mix3(c, [90, 70, 150], 0.35 * vnP(x * 3, y * 3 + 4, 6) * step(0.3, 0.9, vnP(x * 1.5 + 2, y * 1.5, 3)));
   const cx = Math.floor(x * 26), cy = Math.floor(y * 26), h = hash(cx, cy, 5); if (h > 0.72) { const d = Math.hypot(x * 26 - cx - 0.2 - 0.6 * hash(cx, cy, 6), y * 26 - cy - 0.2 - 0.6 * hash(cx, cy, 7)); c = mix3(c, [255, 250, 230], (1 - step(0.06, 0.1 + 0.25 * (h - 0.72) / 0.28, d))); }
   const dm = Math.hypot(x - 0.52, y - 0.3); if (dm < 0.07) c = mix3([150, 140, 170], [70, 62, 100], step(-0.05, 0.07, (x - 0.52) + (y - 0.3)));
   const dp = Math.hypot(x - 1.5, y - 1.42) - 0.78; if (dp < 0.02) { const band = 0.5 + 0.5 * Math.sin(y * 34 + 3 * vnP(x * 4, y * 4, 8)); const body = mix3(mix3([178, 104, 110], [128, 78, 112], band), [60, 40, 80], step(-0.5, 0.35, (x - 1.5) * 0.9 + (y - 1.42) * 0.4 + 0.3)); c = mix3(c, mix3(body, [240, 190, 170], step(-0.035, 0, dp) * 0.7), 1 - step(0, 0.02, dp)); } else c = mix3(c, [200, 130, 150], 0.35 * (1 - step(0.02, 0.2, dp)));
   return c;
-});
+};
+pal.decal('window', 0, 768, 512, 256, windowSky);
+// the glowing picture: the same sheet, black but for what shines
+const glow = new Palette(1024); glow.fill(0, 0, 1024, 1024, [0, 0, 0]);
+glow.decal('a', 256, 640, 128, 96, screen(0, COLOURS.teal)).decal('b', 384, 640, 128, 96, screen(1, COLOURS.teal)).decal('c', 512, 640, 128, 96, screen(2, COLOURS.amber)).decal('w', 0, 768, 512, 256, (u, v) => windowSky(u, v).map((c) => c * 0.6));
+SHINE.forEach((k, i) => glow.fill(shineAt(i)[0] - 3, shineAt(i)[1] - 3, 38, 38, COLOURS[k]));
 
 // ------------------------------------------------------------------ the grain (two repeating pictures) and the wear
 function tile(paint) { const cv = new Palette(256); for (let y = 0; y < 256; y++) for (let x = 0; x < 256; x++) cv.put(x, y, paint(x, y)); return cv; }
@@ -437,14 +448,40 @@ G('scrap_bin', [0.55, -0.04, 5.65], 0.08, (p) => {
 
 // ------------------------------------------------------------------ write it
 const materials = [{ name: 'matte', pbrMetallicRoughness: { baseColorTexture: { index: 0 }, metallicFactor: 0, roughnessFactor: 0.95 } }]; // (saveSoft adds: plain - the colours that will glow; metal - with its grain, kept low: there is no sky to mirror; decal - the pictures)
+// ------------------------------------------------------------------ the room's lamps
+// where each lamp's light comes from (game metres), its colour, how strong (candela) and how far it reaches (m).
+// Every number is the programmer's first guess.
+const from = (at, yaw, local) => add(at, mv(rotY(yaw), local));
+const LIGHTS = [
+  { name: 'bench_lamp', at: from([-4.5, 0, -3.05], 0.22, [-0.6, 1.5, 0.05]), color: 0xffb060, intensity: 7, distance: 6 },
+  { name: 'wall_lamp', at: [-6.0, 2.4, -2.5], color: 0xffa040, intensity: 9, distance: 7 },
+  { name: 'door_lamp', at: [-2.75, 2.45, 5.5], color: 0xffa848, intensity: 12, distance: 6 },
+  { name: 'engine_vent', at: [4.95, 1.2, -3.3], color: 0xff7a28, intensity: 10, distance: 5.5 },
+  { name: 'engine_lamp', at: [3.7, 2.5, -5.0], color: 0xffa040, intensity: 10, distance: 5 },
+  { name: 'stove', at: [5.0, 0.35, 3.3], color: 0xff6a20, intensity: 5, distance: 3.5 },
+  { name: 'screens', at: [0, 2.3, -5.0], color: 0x48e0d0, intensity: 12, distance: 6 },
+  { name: 'window', at: [0, 3.0, -5.9], color: 0x7868d8, intensity: 12, distance: 8 },
+  { name: 'room', at: [0.5, 4.2, 0.5], color: 0xffd8b0, intensity: 38, distance: 14 }, // one soft lamp high over the middle, so the floor and he are seen
+];
 const GRAIN = 0.8; // how many times the grain repeats in a metre
 const isIn = (set) => (u, v) => { const k = Object.keys(C0).find((q) => C0[q][0] === u && C0[q][1] === v); return set.has(k); };
 saveSoft({ name: 'hub', script: 'build-hub.mjs', joints, materials, palette: pal, scale: SCALE, outDir, detail: { png: clothTile.png(), metalColor: metalTile.png(), metalRough: roughTile.png(), density: GRAIN / SCALE, tint: wear, cloth: (u, v) => !isIn(GLOW)(u, v), metal: isIn(METALS) } });
+// the glowing picture goes into the model after it is written: the pictures' material shines with it
+{ fs.writeFileSync(path.join(outDir, 'hub_glow.png'), glow.png()); fs.writeFileSync(path.join(outDir, 'hub_lights.json'), JSON.stringify(LIGHTS, null, 1));
+  const file = path.join(outDir, 'hub.glb'), g = fs.readFileSync(file), jl = g.readUInt32LE(12), json = JSON.parse(g.subarray(20, 20 + jl).toString('utf8')), bin = g.subarray(20 + jl);
+  json.images.push({ name: 'hub_glow', uri: 'hub_glow.png' }); json.textures.push({ sampler: 0, source: json.images.length - 1 });
+  const m = json.materials.find((q) => q.name === 'decal'); m.emissiveTexture = { index: json.textures.length - 1 }; m.emissiveFactor = [1, 1, 1]; m.extensions = { KHR_materials_emissive_strength: { emissiveStrength: 2.2 } }; json.extensionsUsed = ['KHR_materials_emissive_strength'];
+  let jb = Buffer.from(JSON.stringify(json)); jb = Buffer.concat([jb, Buffer.alloc((4 - (jb.length % 4)) % 4, 0x20)]);
+  const head = Buffer.alloc(20); head.writeUInt32LE(0x46546c67, 0); head.writeUInt32LE(2, 4); head.writeUInt32LE(20 + jb.length + bin.length, 8); head.writeUInt32LE(jb.length, 12); head.writeUInt32LE(0x4e4f534a, 16);
+  fs.writeFileSync(file, Buffer.concat([head, jb, bin])); }
 
 // the study's pictures (tools/render-study.mjs reads them): the room is far wider than a figure, so it brings its own views
 if (!GAME) {
-  const K = SCALE, glbs = ['tests/screens/hub/model/hub.glb', 'assets/models/roblin.glb'], room = { glbs, stand: 0, order: 'XYZ', camY: 1.0, lookY: 1.0, offset: [0, 0, 0.3 * K] };
-  const at = (x, z, more) => ({ glbs, stand: 0, order: 'XYZ', offset: [-x * K, 0, -z * K], pitch: 0.5, dist: 9, camY: 1.0, lookY: 1.0, ...more });
+  const K = SCALE, glbs = ['tests/screens/hub/model/hub.glb', 'assets/models/roblin.glb'];
+  // the study shows it as it is meant to be seen: the studio's lights almost out, the room's own lamps on, a little bloom
+  const lit = { studio: 0.2, sky: 0x8088b8, ground: 0x30242a, keyColor: 0xb8c0ff, env: 0.25, exposure: 1.15, bg: 0x0d0b10, ink: '#e8e0cc', bloom: { strength: 0.45, radius: 0.6, threshold: 0.82 }, lights: LIGHTS.map((L) => ({ at: mul(L.at, K), color: L.color, intensity: L.intensity * K * K, distance: L.distance * K })) };
+  const room = { glbs, stand: 0, order: 'XYZ', camY: 1.0, lookY: 1.0, offset: [0, 0, 0.3 * K], ...lit };
+  const at = (x, z, more) => ({ ...lit, glbs, stand: 0, order: 'XYZ', offset: [-x * K, 0, -z * K], pitch: 0.5, dist: 9, camY: 1.0, lookY: 1.0, ...more });
   const views = {
     '10_whole': { w: 1400, h: 950, views: [['1 the whole home, as in the concept', 0, { ...room, pitch: 0.58, dist: 21 }]] },
     '11_cameras': { w: 1000, h: 800, views: [['2 the game camera (45 degrees)', 0, { ...room, pitch: Math.PI / 4, dist: 25 }], ['3 from above', 0, { ...room, pitch: 1.45, dist: 27 }]] },
