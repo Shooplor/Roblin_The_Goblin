@@ -22,7 +22,7 @@ export const BINDINGS = {
   padPlay: ['Pad0', 'Pad9'], // X or Options on the start panel: play
   toggleUi: ['KeyU'], // the UI off and on (for pictures)
   stopMotion: ['KeyT'], // Roblin's model in stop-motion or smooth (CONFIG.player.view.stop)
-  look: ['KeyV'], // (a TRYOUT) the next of the shader looks over the picture, with Shift the one before (CONFIG.render.looks)
+  look: ['KeyV'], // (a TRYOUT) the next mix of the look over the picture, with Shift the one before (CONFIG.render.looks)
   lookBack: ['ShiftLeft', 'ShiftRight'],
   sprites: ['KeyR', 'Pad12'], // (a TRYOUT) Roblin as 2D pictures or as his model: R (the designer, 2026-12-02), or the controller's up arrow
 };

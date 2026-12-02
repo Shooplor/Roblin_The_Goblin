@@ -4,7 +4,7 @@
 export const CONFIG = {
   title: 'Roblin the Goblin', // working name, from the folder (the designer names the game)
   // the version: bumped with every build (0.0.0.N); shown on the start panel and in the pause menu
-  meta: { version: '0.0.0.16' },
+  meta: { version: '0.0.0.17' },
 
   // ---------------------------------------------------------------- the picture
   render: {
@@ -21,11 +21,14 @@ export const CONFIG = {
     // The PS1 filter of the earlier games (src/render/retro.js, ps1.js). OFF: this game is not PS1 style
     // (the designer, 2026-12-02: "the style won't be PlayStation 1, it will be a higher polygon game").
     // The code stays (the decals' and overlays' depth helpers live in ps1.js); nothing here is tuned.
-    // The LOOKS (a TRYOUT, src/render/looks.js): ten shader effects over the finished picture, for the designer to
-    // choose from and mix (2026-12-02). V: the next, Shift+V: the one before. on: the look the game starts with
-    // (0: none); fps: how often their grain and scratches change (stop-motion, like Roblin); names: what the
-    // corner of the picture calls each while it is on (the first is none).
-    looks: { on: 0, fps: 12, names: ['none', 'Grimdark', 'Old PC game', 'Dirty lens', 'Ink and colour', 'Pulp print', 'Oil paint', 'Scorched', 'Battlefield monitor', 'Tabletop', 'Engraving'] },
+    // The LOOK over the finished picture (src/render/looks.js): SCORCHED - the air shimmering with heat, bleached
+    // orange light, teal shadows, a glare from the sun's corner (the designer, 2026-12-02: "lets start with 7 - This
+    // will be our starting point") - and a TRYOUT of ten mixes of it, each Scorched plus one thing, to choose from
+    // ("a very light toon shader ... something else with pencil, but very subtle ... 10 more choices").
+    // V: the next, Shift+V: the one before. on: the look the game starts with (0: Scorched alone); fps: how often
+    // their grain changes (stop-motion, like Roblin); names: what the corner of the picture calls each (the first
+    // is Scorched alone; the others are added to it).
+    looks: { on: 0, fps: 12, names: ['Scorched', 'Light toon', 'Pencil', 'Toon and pencil', 'Watercolour', 'Film', 'Sun shafts and dust', 'Sun-blind', 'Colour ink', 'Tabletop', 'Chiselled'] },
     ps1: { on: false, fogScale: 1.0, fogColor: 0x141416, vertexSnap: 1, affine: true, lines: 320, scanlines: 0.18, aberration: { center: 0.15, edge: 0.45 } },
     hemiSky: 0xf2d9c4, hemiGround: 0x8a4a34, hemiIntensity: 1.1, // soft light from above, and off the floor
     // the main light and its shadows: from above and a little from the left of the picture, so a figure's

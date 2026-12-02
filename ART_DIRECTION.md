@@ -104,6 +104,9 @@ The designer sets it. Every decision of theirs is written here, with its date.
 
 - Which things are real 3D and which are rendered sprites (the character? enemies? the map?).
 - What "dirty" means for the shader: grain, grime, a limited palette, dither?
+  **A first answer (the designer, 2026-12-02):** from ten looks tried on the V key, **Scorched** is the starting point
+  (heat shimmer, bleached orange light, teal shadows, a glare from the sun's corner); ten mixes of it are being tried
+  (a very light toon shade, a subtle pencil, and others): `src/render/looks.js`, `CLAUDE.md` Decisions V0.0.0.17.
 - The palette; the enemies; the hub's look.
 - Triangle budgets (`BUDGETS` in `tools/lib/lowpoly.mjs` are Kostarium's): if enemies are rendered
   sprites, their triangle count matters much less.

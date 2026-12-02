@@ -101,7 +101,7 @@ src/
                     (heights, what stands in the way),
                     gait (walk / run), grid (who is near), paths (A* round obstacles)
   render/           model loader, static-matrix speed-up, many figures in one draw (crowd),
-                    the PS1 shader (off), the looks (looks.js: ten shader effects to choose from, V)
+                    the PS1 shader (off), the look over the picture (looks.js: Scorched, and ten mixes of it to choose from, V)
   world/            what is drawn: the map (arena.js; its rocks' and bones' shapes: props.js), Roblin (roblinView.js; playerView.js is the stand-in
                     of blocks, used only if his model does not load), the enemies, shots and swing
                     (fightView.js)
@@ -242,12 +242,26 @@ prototypes/<name>/  throwaway experiments, each with a README
 
 ## Decisions
 
+- 2026-12-02, V0.0.0.17 (the designer, on the ten looks of V0.0.0.16: "lets start with 7 - This will be our starting
+  point ... try adding a very light toon shader to this, and something else with pencil, but very subtle make 10 more
+  choices which will be a mix of 7 with something completely new. These other shaders you can delete"):
+  **SCORCHED is the game's look** (`src/render/looks.js`, look 0; the game starts with it): the air shimmering with
+  heat, bleached orange light, teal shadows, a glare from the sun's corner. The nine other first looks are deleted.
+  **The TRYOUT now: ten mixes, each Scorched plus one thing** - **V** the next, **Shift+V** back, after the last comes
+  Scorched alone: 1 Light toon, 2 Pencil, 3 Toon and pencil, 4 Watercolour, 5 Film, 6 Sun shafts and dust,
+  7 Sun-blind, 8 Colour ink, 9 Tabletop, 10 Chiselled. Still one pass and one shader (no shader made by switching);
+  the mix's number and name stand in the bottom left corner (gone with U). Every number in the mixes and in Scorched
+  itself is the programmer's first guess. **When the designer picks: build the chosen mix, remove the rest and the V
+  key.** Known: not remembered after a reload; no controller button; the menus (HTML) are not in the look; the lines
+  of the toon, pencil and ink are found from the picture's colours only (not from the shapes), so they also follow
+  the ground's own patches, and a sandstorm softens them.
+
 - 2026-12-02, V0.0.0.15 (the designer: "Can you apply the stop motion effect to the sandstorm as well?"):
   **the sandstorm is in stop-motion** - its sand (haze, wisps, grains), strength and gusts move only
   `CONFIG.storm.stop.fps` (12, the same as Roblin's) times a second and are held between; T switches it
   with his. The sheet still goes with the camera smoothly, and the wind's sound is not stepped.
 
-- 2026-12-02, V0.0.0.16 (the designer: "add 10 different shader effects that would fit our game on the V keyboard key so
+- (REPLACED by V0.0.0.17 above: Scorched chosen, the other nine deleted.) 2026-12-02, V0.0.0.16 (the designer: "add 10 different shader effects that would fit our game on the V keyboard key so
   that I can toggle through all of them until I find the one that I like most, and then maybe we'll mix some"):
   **the LOOKS, a TRYOUT** (`src/render/looks.js`, `CONFIG.render.looks`): **V** goes to the next, **Shift+V** back, after
   the last comes none; the game starts with none. 1 Grimdark, 2 Old PC game, 3 Dirty lens, 4 Ink and colour,

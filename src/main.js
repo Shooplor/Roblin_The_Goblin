@@ -105,12 +105,12 @@ composer.addPass(new RenderPass(scene, camera));
 // the glow round what is brighter than white, before the colours are squeezed onto the screen
 if (R.bloom.on && !ps1) composer.addPass(new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), R.bloom.strength, R.bloom.radius, R.bloom.threshold));
 composer.addPass(new OutputPass());
-// the LOOKS (a tryout: ten shader effects to choose from, V): always drawn - with none on it hands the picture
-// on as it is - so going to the next never makes a shader
+// the LOOK over the picture: Scorched (the designer's pick), and the tryout of ten mixes of it (V) - one pass and
+// one shader for all, so going to the next never makes a shader
 const looks = createLooksPass(R.looks);
 composer.addPass(looks);
-// (its name in the corner while one is on, so the designer can say which: gone with the rest of the UI on U)
-function showLook() { const n = looks.look(), el = document.getElementById('lookName'); el.textContent = n ? n + ' ' + R.looks.names[n] : ''; }
+// (the mix's number and name in the corner, so the designer can say which: gone with the rest of the UI on U)
+function showLook() { const n = looks.look(), el = document.getElementById('lookName'); el.textContent = n > 0 ? n + ' ' + R.looks.names[0] + ' + ' + R.looks.names[n] : n === 0 ? R.looks.names[0] + ' alone' : ''; }
 // the PS1 screen filter of the earlier games, on the final image (off: CONFIG.render.ps1)
 const retro = createRetroPass();
 retro.enabled = ps1;
@@ -388,7 +388,7 @@ if (DEBUG) {
       put(x, z) { player.x = x; player.z = z; if (!CAM.still) { cam.x = x; cam.z = z; } },
       // the enemies: none come and none move (hold), all gone (clear), one put at (x, z) with hp
       hold(on) { hold.enemies = on; },
-      look(n) { looks.setLook(n); showLook(); }, // (the tryout: one of the shader looks, 0 none)
+      look(n) { looks.setLook(n); showLook(); }, // (the tryout: one of the looks - 0 Scorched alone, -1 nothing at all)
       sprites(on) { showSprites(on); }, // (the tryout: his pictures or his model)
       // the weather: a storm begins now (true) or dies down now (false); stormHold: the weather's clock stands
       storm(on) { callStorm(storm, on); },
