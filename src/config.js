@@ -4,7 +4,7 @@
 export const CONFIG = {
   title: 'Roblin the Goblin', // working name, from the folder (the designer names the game)
   // the version: bumped with every build (0.0.0.N); shown on the start panel and in the pause menu
-  meta: { version: '0.0.0.2' },
+  meta: { version: '0.0.0.3' },
 
   // ---------------------------------------------------------------- the picture
   render: {
@@ -34,15 +34,19 @@ export const CONFIG = {
   },
 
   // ---------------------------------------------------------------- the camera
-  // Looks down at 45 degrees (the designer, 2026-12-02: "a 45 degrees camera") and STANDS STILL over
-  // the whole map (the designer, 2026-12-02: "stand still"; src/game/camera.js frameMap).
+  // Looks down at 45 degrees (the designer, 2026-12-02: "a 45 degrees camera"), across the map's corner
+  // (the map a diamond, 32 m: the designer's pick, picture 1), CLOSE on Roblin (the designer, V0.0.0.3:
+  // "zoomed in a lot more ... much more close and personal") - so close that the whole map no longer
+  // fits, and it goes with him again. (V0.0.0.2 stood still over the whole map: still: true, frameMap.)
   // yaw: turned round the floor (degrees; 45 = looks across the corner, 0 = straight up the floor);
   // pitch: how far down it looks. still: true = it stands as near as it can with the whole map in the
   // picture, whatever the window's shape; around: metres round the map kept in the picture too;
   // headroom: how tall a thing on the far edge may be and still show whole (m).
   // With still: false it follows the player instead: distance: metres from the point it looks at;
   // follow: how quickly it goes after him (bigger = quicker).
-  camera: { yaw: 45, pitch: 45, still: true, around: 1.5, headroom: 2.4, distance: 24, follow: 5 },
+  // (distance 44 with the long lens, render.fov 16: about 12 m of floor from the picture's top to its
+  // bottom, he about a seventh of its height. Bigger = further off.)
+  camera: { yaw: 45, pitch: 45, still: false, around: 1.5, headroom: 2.4, distance: 44, follow: 5 },
 
   // ---------------------------------------------------------------- the map (a STAND-IN, made in code)
   // One static map on a desolate red planet (the designer, 2026-12-02): rocks round its edges stop the

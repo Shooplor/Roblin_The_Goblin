@@ -32,7 +32,8 @@ from the lower: both halves have to make sense together. (In the prototype: the 
 more than `CONFIG.player.twist` degrees from the chest; going away from where he aims he walks
 backwards. `src/game/player.js`.)
 
-**The camera** stands still over the whole map (2026-12-02): it does not follow Roblin.
+**The camera** is close on Roblin, "close and personal" with him and the enemies (2026-12-02, after
+trying it standing still over the whole map: too far off). The map is a diamond in the picture, 32 m.
 
 **Controls.** A PlayStation 5 controller is supported (and the mouse and keys).
 
@@ -40,7 +41,7 @@ backwards. `src/game/player.js`.)
 Diablo; stop-motion animation; a dirty shader over it all. One step at a time: the main character's
 model first, in a session of its own.
 
-## Built so far: the first prototype (V0.0.0.2)
+## Built so far: the first prototype (V0.0.0.3)
 
 To feel the movement and the two attacks. Everything in it is a stand-in and every number a first
 guess (`src/config.js`):

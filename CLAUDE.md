@@ -250,7 +250,11 @@ prototypes/<name>/  throwaway experiments, each with a README
 - 2026-12-02 (the designer): the engine comes from RTS Starter (Gaia's Stand), clean; the game is a
   45-degree camera twin stick shooter with waves, upgrades and a hub; not PS1, higher polygon;
   characters like Kostarium's.
-- 2026-12-02, V0.0.0.2 (the designer): **the camera stands still** over the whole map, it does not
+- 2026-12-02, V0.0.0.3 (the designer, on pictures 1-3): the map is **picture 1: a diamond, 32 m**, but
+  "zoomed in a lot more ... much more close and personal". So close the whole map cannot fit, so the
+  camera **goes with Roblin again** (`CONFIG.camera.still: false`, `distance` 44 with the long lens:
+  the programmer's reading and number - confirm by playing). "Otherwise the prototype is great."
+- 2026-12-02, V0.0.0.2 (the designer; replaced by V0.0.0.3): **the camera stands still** over the whole map, it does not
   follow Roblin. `frameMap` in `src/game/camera.js` stands it as near as it can with the whole map in
   the picture, for any window shape (`CONFIG.camera.still`; `false` brings the following camera
   back). The programmer's guesses that came with it, NOT the designer's: a long lens
