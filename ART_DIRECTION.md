@@ -63,6 +63,13 @@ The designer sets it. Every decision of theirs is written here, with its date.
 - **2026-12-02 (the designer):** the longer walk and run: "Both better". Built after it, waiting for the
   designer: `walk_back` and `run_back` (he goes away from where he aims; 0.62 m and 1.4 m a round).
   Open: what he swings in the melee attack (nothing on the concept sheet).
+- **2026-12-02 (the designer), the melee weapon:** "a 3D knife in a leather sheath, which is always sheathed
+  on his right hip but more towards the back, but when he needs to attack, he takes it from the right
+  side, does his melee attack, and returns it back to the sheath." Built, waiting for the designer: the
+  knife on a joint of its own (`knife`), the sheath on the belt, the clip `melee` (draw, one cut across
+  his front, back into the sheath). The programmer's choices, not the designer's: he holds it point down
+  (how a hand takes a knife from a hip sheath), the pistol lifts aside during the cut, the clip lasts
+  0.95 s (the game's swing is 0.32 s now: to settle when he goes into the game).
 - **2026-12-02, the pistol and the first clips:** the pistol (the concept's "starter sidearm", in his LEFT hand as
   drawn) and the first clips - idle, walk, run, shoot. The programmer's own choices, not the designer's:
   the hands got finger and thumb joints so they can close on a grip; the strides (0.6 m a round walking,

@@ -12,6 +12,8 @@
 //         chest > shoulder_l > elbow_l > wrist_l > grip_l   (and _r)
 //         wrist_l > fingers_l > fingertips_l, wrist_l > thumb_l > thumbtip_l   (and _r): the hand closes
 //         root > stain, blood_1 .. blood_5: the blue blood he spits in `death` and the stain it leaves (out of sight in every other clip)
+//         root > knife: the knife's own joint. Every clip keeps it in the sheath on his right hip (it goes with the pelvis); in
+//                `melee` his right hand draws it, cuts and puts it back. Meshes roblin_knife, roblin_knifegrip; the sheath is on the pelvis.
 //         root > gun: the pistol's own joint. Every clip puts it in his left hand (on grip_l); in `death` it falls.
 // The pistol (the concept's "starter sidearm") lies in his LEFT hand; it is three
 // meshes of its own (roblin_gun, roblin_gungrip, roblin_guncell), so the game can hide it.
@@ -57,7 +59,7 @@ const toH = (p) => { const d = sub(p, WR); return [dot(d, dF), dot(d, hFz), dot(
 const FK0 = HP(10.2, 0, 0.2), FD1 = unit(add(dF, mul(hPn, 0.22))), FK1 = add(FK0, mul(FD1, 4.8 * 1.08));
 const TK0 = HP(3.8, 4.1, 0.6), TD1 = unit(add(add(mul(hFz, 0.85), mul(dF, 0.5)), mul(hPn, 0.2))), TK1 = add(TK0, mul(TD1, 4.6)), TD2 = unit(add(add(mul(hFz, 0.45), mul(dF, 0.8)), mul(hPn, 0.45)));
 const joints = [
-  { name: 'root', parent: null, at: [0, 0, 0] }, { name: 'gun', parent: 'root', at: GRIP },
+  { name: 'root', parent: null, at: [0, 0, 0] }, { name: 'gun', parent: 'root', at: GRIP }, { name: 'knife', parent: 'root', at: [0, 0, 0] },
   { name: 'stain', parent: 'root', at: [0, 0, 0], size: 0.001 }, ...[1, 2, 3, 4, 5].map((k) => ({ name: 'blood_' + k, parent: 'root', at: [0, 0, 0], size: 0.001 })),
   { name: 'pelvis', parent: 'root', at: [0, 52, 0] }, { name: 'spine', parent: 'pelvis', at: [0, 60, 0] }, { name: 'chest', parent: 'spine', at: [0, 69, 0.5] },
   { name: 'neck', parent: 'chest', at: [0, 84, -0.5] }, { name: 'head', parent: 'neck', at: [0, 90.5, 0.5] },
@@ -348,6 +350,29 @@ const paintGun = (p, n) => { const g = toH(p);
 const paintWrap = (p, n) => { const g = toH(p), k = 0.8 + 0.2 * wrapBand(g); let c = mix3([190, 164, 122], [142, 114, 80], sstep(0.35, 0.7, fbm3(p, 0.6, 3, 75))); c = mix3(c, rgb('dirt'), sstep(0.55, 0.75, fbm3(p, 0.4, 2, 77)) * 0.5); return [c[0] * k, c[1] * k, c[2] * k]; };
 const paintCell = (p) => (Math.abs(toH(p)[0] - 8.5) > 1.75 ? [58, 56, 52] : [255, 190, 64]);
 
+// the knife and its leather sheath, on his right hip towards the back (the designer): the handle up and leaning forward, the
+// edge to the front. Its own space: [along the blade from the guard, across it (the back of the blade +), out from the hip].
+const KA = -2.0, kR = [Math.sin(KA), 0, Math.cos(KA)], kBack = [-Math.cos(KA), 0, Math.sin(KA)];
+const kD = unit(add(add([0, -1, 0], mul(kBack, 0.45)), mul(kR, 0.22))), kN = unit(sub(kR, mul(kD, dot(kR, kD)))), kV = cross(kD, kN), K0 = beltAt(KA, 2.5, -0.4);
+const KP = (u, v, n) => add(K0, add(mul(kD, u), add(mul(kV, v), mul(kN, n)))), toK = (p) => { const e = sub(p, K0); return [dot(e, kD), dot(e, kV), dot(e, kN)]; };
+const KN_AT = KP(-4.8, 0, 0); { joints.find((j) => j.name === 'knife').at = KN_AT; } // (the middle of the handle)
+const kBlade = sBox([9.2, 0, 0], [9.1, 1.8, 0.34], 0.2), kGuard = sBox([0, 0, 0], [0.5, 2.3, 0.8], 0.3), kPommel = sSphere([-9.4, 0, 0], 1.5), kHandle = sCap([-0.8, 0, 0], [-8.6, 0, 0], 1.3, 1.4);
+const kSheath = sBox([9.8, 0, 0], [9.8, 2.65, 1.1], 0.9), kTab = sBox([-1.8, 0, -1.0], [2.9, 1.6, 0.45], 0.4);
+const knifeF = (p) => { const k = toK(p); return Math.min(Math.max(kBlade(k), 0.55 * (k[0] - 13.6) + 0.83 * k[1] - 1.2), kGuard(k), kPommel(k)); }; // (the blade's back is cut away to a point)
+const knifeGripF = (p) => kHandle(toK(p)) - 0.12 * (0.5 + 0.5 * Math.sin(toK(p)[0] * 4.2)), sheathF = (p) => { const k = toK(p); return smin(kSheath(k), kTab(k), 0.5); };
+const knife = new Part(), knifeGrip = new Part(), sheath = new Part();
+{ const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
+  for (const u of [-12, 22]) for (const v of [-4, 4]) for (const n of [-3, 3]) { const w = KP(u, v, n); for (let c = 0; c < 3; c++) { lo[c] = Math.min(lo[c], w[c] - 1); hi[c] = Math.max(hi[c], w[c] + 1); } }
+  sculptBand(knife, knifeF, lo, hi, 0.22, C('metal')); sculptBand(knifeGrip, knifeGripF, lo, hi, 0.4, C('leatherDark')); sculptBand(sheath, sheathF, lo, hi, 0.4, C('leather')); tick('knife: ' + (knife.tris + knifeGrip.tris + sheath.tris)); }
+blob(metal, KP(2.2, 0, 1.05), [0.45, 0.45, 0.3], C('metal'), { nu: 8, nv: 5, M: basis(kD, kV, kN) }); // a rivet on the sheath
+const paintKnife = (p, n) => { const k = toK(p); let c = k[0] > 0.6 ? mix3([188, 192, 198], [128, 132, 138], sstep(0.4, 0.75, fbm3(p, 0.9, 2, 81))) : [118, 112, 98]; if (k[0] > 0.6) c = mix3(c, [236, 238, 240], sstep(-0.9, -1.7, k[1])); return lit(c, p, n, knifeF, 0.25); }; // (brighter along the edge)
+const paintKnifeGrip = (p, n) => { const k = toK(p), band = 0.5 + 0.5 * Math.sin(k[0] * 4.2); const c = mix3([60, 40, 26], [98, 66, 40], band); return lit(c, p, n, knifeGripF, 0.3); };
+const paintSheath = (p, n) => { const k = toK(p);
+  let c = mix3(rgb('leather'), rgb('leatherDark'), sstep(0.35, 0.7, fbm3(p, 0.45, 3, 83)));
+  c = mix3(c, rgb('stitch'), (Math.abs(k[1]) > 1.85 && Math.abs(k[1]) < 2.25 && k[0] > 0.8 && k[2] > 0.3 && Math.sin(k[0] * 5.5) > 0 ? 0.85 : 0)); // stitching down both edges
+  c = mix3(c, [22, 16, 12], sstep(0.5, 0.1, k[0]) * (k[2] > -0.5 ? 1 : 0)); // the dark mouth
+  return lit(c, p, n, sheathF, 0.35); };
+
 // the blue blood: five drops and a stain, each built at the middle of the floor on a joint of its own
 const DROPS = [1, 2, 3, 4, 5].map((k) => { const part = new Part(), r = 0.95 + 0.25 * ((k * 7) % 4); blob(part, [0, 0, 0], [r, r, r * 1.35], C('glow'), { nu: 10, nv: 8 }); return part; });
 const stain = new Part();
@@ -400,6 +425,7 @@ function footAt(s, x, z, lift = 0, pitch = 0, yaw = 0) {
   return { p: [x, ANK[1] + REST_LOW - low + lift, z], q };
 }
 const MISS = { n: 0 };
+const sheathed = (W) => ({ p: add(W.pelvis.p, qRot(W.pelvis.q, sub(KN_AT, B.pelvis.at))), q: W.pelvis.q }); // where the knife is while it is in the sheath
 function finish(turn, move, feet = {}) {
   for (const k of Object.keys(GRIPQ)) { turn[k + '_l'] ||= GRIPQ[k]; turn[k + '_r'] ||= mq(FISTQ[k]); }
   for (const s of ['l', 'r']) {
@@ -408,6 +434,7 @@ function finish(turn, move, feet = {}) {
     sk.face(turn, move, 'ankle_' + s, f.q || qId);
   }
   if (!turn.gun) { const W = sk.world(turn, move); turn.gun = W.wrist_l.q; move.gun = sub(W.grip_l.p, GRIP); } // the pistol lies in his left hand
+  if (!turn.knife) { const K = sheathed(sk.world(turn, move)); turn.knife = K.q; move.knife = sub(K.p, KN_AT); } // the knife stays in its sheath
   return { turn, move };
 }
 const split = (axis, a, parts) => parts.map((k) => qAxis(axis, a * k));
@@ -487,6 +514,34 @@ function rigTest(t) {
 // hit: thrown back in two frames, back to the stance by the end (it starts and ends as idle does at 0)
 const HIT = 0.4, hit = (t) => idle(0, 0, t < 0.07 ? sstep(0, 0.07, t) : 1 - sstep(0.07, HIT, t));
 
+// melee: the right hand takes the knife from the sheath (held point down, the edge forward), cuts across from his right to his
+// left, comes back the same way round and puts it away. The knife leads: its path is set, the hand and the arm follow it.
+const KGRIP_R = mir(HP(7.2, 0, 4.0)), mdF = mir(dF), mhFz = mir(hFz); // where the handle lies in his right fist
+const Q_IN_HAND = (() => { const a = mul(mhFz, -1), b = mul(mdF, -1); return qMul(qFromBasis(a, b, cross(a, b)), qInv(qFromBasis(kD, kV, cross(kD, kV)))); })(); // the knife's turn in the wrist's own space
+const MELEE = 0.95, GRAB = 0.15, PUT = 0.8, CUT_FROM = 1.65, CUT_TO = -0.95; // (the cut: angles round him, from straight ahead, + to his right)
+function melee(t) {
+  const reach = sstep(0, GRAB, t) * (1 - sstep(PUT, MELEE, t)), out = sstep(GRAB, 0.24, t) * (1 - sstep(0.7, PUT, t)), up = sstep(0.2, 0.33, t) * (1 - sstep(0.62, 0.72, t));
+  const cut = sstep(0.33, 0.46, t) - sstep(0.5, 0.64, t), phi = lp(CUT_FROM, CUT_TO, cut);
+  const turn = {}, move = { pelvis: [0.5, -6 - 2 * cut, -1 + 7 * cut] };
+  turn.pelvis = qMul(qAxis(Y, -0.15 * up + 0.4 * cut), qAxis(X, 0.08));
+  upper(turn, move, { yaw: -0.3 - 0.45 * up * (1 - cut) + 0.95 * cut, lean: 0.22 + 0.14 * cut, gun: [17 * up, 0.25 + 9 * up, -9 * up], kick: 0.8 * up }); // the pistol goes up out of the knife's way
+  // the knife: in the sheath, pulled out along its own line, then round the cut
+  let W = sk.world(turn, move); const S = sheathed(W), dw = qRot(S.q, kD);
+  const C = add(W.chest.p, [-7, 9, 4]), rad = [-Math.sin(phi), 0, Math.cos(phi)], go = [Math.cos(phi), 0, Math.sin(phi)]; // (go: the way the cut travels, to his left)
+  const bd = unit(add(rad, [0, -0.2, 0])), bv = unit(sub(mul(go, -1), mul(bd, dot(mul(go, -1), bd)))), qArc = qMul(qFromBasis(bd, bv, cross(bd, bv)), qInv(qFromBasis(kD, kV, cross(kD, kV))));
+  const pk = lerp3(add(S.p, mul(dw, -15 * out)), add(C, mul(rad, 34)), up), qk = qMix(S.q, qArc, up);
+  // the hand that holds it, and the arm to that hand
+  const wq = qMul(qk, qInv(Q_IN_HAND)), wp = sub(pk, qRot(wq, sub(KGRIP_R, B.wrist_r.at)));
+  const r0 = W.wrist_r.p, rq0 = W.wrist_r.q, pole0 = sub(W.elbow_r.p, mul(add(W.shoulder_r.p, r0), 0.5));
+  sk.reach(turn, move, 'shoulder_r', 'elbow_r', 'wrist_r', lerp3(r0, wp, reach), lerp3(pole0, lerp3([-0.7, 0.3, -1], [-1, -0.5, -0.3], up), reach));
+  sk.face(turn, move, 'wrist_r', qMix(rq0, wq, reach));
+  const grip = sstep(GRAB - 0.04, GRAB + 0.02, t) * (1 - sstep(PUT - 0.02, PUT + 0.05, t)), loose = sstep(0, 0.09, t) * (1 - sstep(PUT + 0.05, MELEE, t));
+  const open = { fingers: qAxis(hFz, -0.3), fingertips: qAxis(hFz, -0.3), thumb: qId, thumbtip: qId };
+  for (const j of Object.keys(open)) turn[j + '_r'] = mq(qMix(qMix(FISTQ[j], open[j], loose), GRIPQ[j], grip));
+  if (t >= GRAB && t <= PUT) { turn.knife = qk; move.knife = sub(pk, KN_AT); }
+  return finish(turn, move, { l: footAt('l', 15, 7, 0, 0, 0.2), r: footAt('r', -15, -6, 0, 0.25 * Math.max(0, cut), -0.3) });
+}
+
 // death: the hands go to the stomach and the pistol falls out of the left one; he drops on his knees; he falls on his face
 const qMix = (a, b, t) => { const sg = a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3] < 0 ? -1 : 1, q = a.map((v, i) => v + (sg * b[i] - v) * t), l = Math.hypot(...q); return q.map((v) => v / l); };
 const lerp3 = (a, b, t) => [0, 1, 2].map((i) => a[i] + (b[i] - a[i]) * t), lp = (a, b, t) => a + (b - a) * t;
@@ -555,6 +610,7 @@ const clips = [
   { name: 'walk_back', num: 41, duration: WALK_B, fps: 60, loop: true, pose: walkBack, slow: 3 },
   { name: 'run_back', num: 43, duration: RUN_B, fps: 60, loop: true, pose: runBack, slow: 3 },
   { name: 'shoot', num: 27, duration: SHOT, fps: 60, loop: true, pose: shoot, slow: 4 },
+  { name: 'melee', num: 45, duration: MELEE, fps: 60, pose: melee, slow: 3 },
   { name: 'hit', num: 33, duration: HIT, fps: 60, pose: hit, slow: 3 },
   { name: 'death', num: 35, duration: DEATH, fps: 30, pose: death, slow: 2, back: 0.25 },
 ];
@@ -590,6 +646,8 @@ const materials = [
   { name: 'eye', gltf: { pbrMetallicRoughness: { metallicFactor: 0, roughnessFactor: 0.08 } } },
   { name: 'glow', gltf: { emissiveFactor: [0.25, 1, 0.92], pbrMetallicRoughness: { metallicFactor: 0, roughnessFactor: 0.4 } } },
   { name: 'blood', gltf: { emissiveFactor: [0.01, 0.04, 0.2], pbrMetallicRoughness: { metallicFactor: 0, roughnessFactor: 0.18 } } },
+  { name: 'knife', gltf: { pbrMetallicRoughness: { metallicFactor: 0.9, roughnessFactor: 0.28 } } },
+  { name: 'knifegrip', gltf: { pbrMetallicRoughness: { metallicFactor: 0, roughnessFactor: 0.7 } } },
   { name: 'gun', gltf: { pbrMetallicRoughness: { metallicFactor: 0.85, roughnessFactor: 0.5 } } },
   { name: 'gungrip', gltf: { pbrMetallicRoughness: { metallicFactor: 0, roughnessFactor: 0.92 } } },
   { name: 'guncell', gltf: { emissiveFactor: [0.55, 0.32, 0.03], pbrMetallicRoughness: { metallicFactor: 0, roughnessFactor: 0.3 } } },
@@ -611,6 +669,9 @@ const surfaces = [
   { name: 'pistol', part: gunCell, mat: 'guncell', weights: only('gun'), paint: paintCell },
   { name: 'blood', part: stain, mat: 'blood', weights: only('stain'), paint: paintBlood },
   ...DROPS.map((part, k) => ({ name: 'blood', part, mat: 'blood', weights: only('blood_' + (k + 1)), paint: paintBlood })),
+  { name: 'knife', part: knife, mat: 'knife', weights: only('knife'), paint: paintKnife },
+  { name: 'knife', part: knifeGrip, mat: 'knifegrip', weights: only('knife'), paint: paintKnifeGrip },
+  { name: 'knife', part: sheath, mat: 'leather', weights: only('pelvis'), paint: paintSheath },
   { name: 'eyes', part: eyes, mat: 'eye', weights: only('head'), paint: paintEye },
   { name: 'teeth and hair', part: bits, mat: 'skin', weights: only('head'), paint: paintFlat(0.45, 0.1) },
   { name: 'lids', part: lids, mat: 'skin', weights: only('head'), paint: (p, n) => { const c = mix3(rgb('lid'), rgb('skinDark'), sstep(0.4, 0.7, fbm3(p, 0.3, 2, 61))); const k = 0.9 + 0.1 * n[1]; return [c[0] * k, c[1] * k, c[2] * k]; } },
@@ -626,6 +687,7 @@ if (!game) {
   fs.writeFileSync(path.join(outDir, 'views.json'), JSON.stringify({
     '01_turn': { w: 460, h: 520, views: [['1 front', 0, st], ['2 side', Math.PI / 2, st], ['3 back', Math.PI, st], ['4 three-quarter', -0.6, st]] },
     '07_pistol': { w: 560, h: 520, views: [['30 pistol, his left side', Math.PI / 2, gunV], ['31 pistol, the other side', -Math.PI / 2, gunV], ['32 pistol, from the front', -0.6, { ...gunV, dist: 0.7 }]] },
+    '08_knife': { w: 560, h: 520, views: [['47 knife in its sheath', 2.0, { ...st, dist: 0.6, camY: 0.5, lookY: 0.42 }], ['48 knife, from behind', Math.PI, { ...st, dist: 1.5, camY: 0.6, lookY: 0.5 }], ['49 knife drawn', 0.7, { clip: 'melee', time: 0.33, dist: 1.9, camY: 0.7, lookY: 0.56 }], ['50 the cut', 0.2, { clip: 'melee', time: 0.43, dist: 1.9, camY: 0.7, lookY: 0.56 }], ['51 the cut, game camera', 0.5, { ...GAMECAM, clip: 'melee', time: 0.43 }]] },
     '02_tpose': { w: 560, h: 520, views: [['5 stance, front', 0, st], ['6 stance, three-quarter', -0.7, st], ['7 stance, side', 1.2, st]] },
     '03_close': { w: 560, h: 520, views: [['8 face', 0, face], ['9 face, three-quarter', -0.65, face], ['14 face, side', Math.PI / 2, face]] },
     '05_detail': { w: 560, h: 520, views: [['16 hand', 0, { dist: 0.62, camY: 0.38, lookY: 0.33, lookX: 0.34 }], ['17 vest and shoulders', 0.35, { dist: 0.95, camY: 0.62, lookY: 0.57 }], ['18 jeans', 0.4, { dist: 1.05, camY: 0.32, lookY: 0.27 }]] },
