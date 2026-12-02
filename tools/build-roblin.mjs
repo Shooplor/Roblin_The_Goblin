@@ -441,27 +441,31 @@ function idle(t, kick = 0, hurt = 0) {
 // (so it does not slip), from `front` cm ahead of the hip. Long steps: the hips turn and tip with the legs, the back foot rolls
 // up onto its toes before it leaves, the front one lands on its heel.
 function gait(t, T, o) {
-  const ph = (t / T) % 1, turn = {}, feet = {}, sweep = o.stride * 100 * o.on;
+  const ph = (t / T) % 1, turn = {}, feet = {}, sweep = o.stride * 100 * o.on, dir = o.back ? -1 : 1; // (back: going backwards - the feet slide forward, land on their toes and leave heel last)
   for (const [s, off, x] of [['l', 0, o.width], ['r', 0.5, -o.width]]) {
     const u = (ph + off) % 1;
-    if (u < o.on) { const k = u / o.on; feet[s] = footAt(s, x, o.front - sweep * k, 0, -o.toeUp * (1 - sstep(0, 0.22, k)) + o.toeOff * sstep(0.55, 1, k)); }
+    if (u < o.on) { const k = u / o.on; feet[s] = footAt(s, x, dir * (o.front - sweep * k), 0, o.back ? o.toeOff * (1 - sstep(0, 0.3, k)) - o.toeUp * sstep(0.6, 1, k) : -o.toeUp * (1 - sstep(0, 0.22, k)) + o.toeOff * sstep(0.55, 1, k)); }
     else {
       const v = (u - o.on) / (1 - o.on), e = v * v * (3 - 2 * v);
-      const pitch = o.toeOff * (1 - sstep(0.25, 0.7, v)) + o.kick * Math.sin(Math.PI * clamp01(v / 0.7)) - o.toeUp * sstep(0.6, 1, v);
-      feet[s] = footAt(s, x, o.front - sweep + sweep * e, o.lift * Math.sin(Math.PI * v ** o.early), pitch);
+      const pitch = o.back ? -o.toeUp * (1 - sstep(0.15, 0.5, v)) + o.toeOff * sstep(0.45, 1, v) : o.toeOff * (1 - sstep(0.25, 0.7, v)) + o.kick * Math.sin(Math.PI * clamp01(v / 0.7)) - o.toeUp * sstep(0.6, 1, v);
+      feet[s] = footAt(s, x, dir * (o.front - sweep + sweep * e), o.lift * Math.sin(Math.PI * v ** o.early), pitch);
     }
   }
-  const c2 = Math.cos(2 * TAU * (ph - o.bobAt)), late = Math.cos(2 * TAU * (ph - o.bobAt - 0.12)), tw = -o.twist * Math.cos(TAU * ph), roll = o.roll * Math.cos(TAU * (ph - o.on / 2));
+  const c2 = Math.cos(2 * TAU * (ph - o.bobAt)), late = Math.cos(2 * TAU * (ph - o.bobAt - 0.12)), tw = -dir * o.twist * Math.cos(TAU * ph), roll = o.roll * Math.cos(TAU * (ph - o.on / 2));
   const move = { pelvis: [o.sway * Math.cos(TAU * (ph - o.on / 2)), -o.drop + o.bob * c2, -1] };
   turn.pelvis = qMul(qMul(qAxis(Y, tw), qAxis(X, o.pitch)), qAxis(Z, roll));
   turn.ear_l = qAxis(Z, -o.ear * late); turn.ear_r = qAxis(Z, o.ear * late); // the ears bounce a little after the body
-  upper(turn, move, { yaw: -0.3 - tw * 0.85, lean: o.lean + o.leanBob * c2, roll, nod: 0.05 + o.nod * late, gun: [0, o.gunBob * late, 0], rArm: -o.arm * Math.cos(TAU * ph), rBend: o.bend + o.bendSwing * Math.cos(TAU * (ph - 0.08)) });
+  upper(turn, move, { yaw: -0.3 - tw * 0.85, lean: o.lean + o.leanBob * c2, roll, nod: 0.05 + o.nod * late, gun: [0, o.gunBob * late, 0], rArm: -dir * o.arm * Math.cos(TAU * ph), rBend: o.bend + o.bendSwing * Math.cos(TAU * (ph - 0.08)) });
   return finish(turn, move, feet);
 }
-const STRIDE = { walk: 0.78, run: 2.0 }; // m gone in one round of two steps (V1 of these clips: 0.6 and 1.3 - the designer: more ground with fewer steps)
+const STRIDE = { walk: 0.78, run: 2.0, walkBack: 0.62, runBack: 1.4 }; // m gone in one round of two steps (V1 of these clips: 0.6 and 1.3 - the designer: more ground with fewer steps)
 const WALK = STRIDE.walk / 1.6, RUN = STRIDE.run / 5; // the lengths of the clips, at CONFIG.player.walk and .speed
 const walk = (t) => gait(t, WALK, { stride: STRIDE.walk, on: 0.58, front: 19, width: 10, lift: 5, early: 0.9, drop: 4, bob: 1.0, bobAt: 0.29, sway: 1.4, twist: 0.2, roll: 0.07, pitch: 0.08, lean: 0.2, leanBob: 0.015, nod: 0.02, ear: 0.07, arm: 0.42, bend: 0.75, bendSwing: 0.25, toeOff: 0.55, toeUp: 0.3, kick: 0.15, gunBob: 0.3 });
 const run = (t) => gait(t, RUN, { stride: STRIDE.run, on: 0.22, front: 19, width: 8, lift: 13, early: 0.75, drop: 6.5, bob: -2.6, bobAt: 0.11, sway: 0.8, twist: 0.3, roll: 0.09, pitch: 0.2, lean: 0.42, leanBob: -0.03, nod: 0.03, ear: 0.16, arm: 0.85, bend: 1.25, bendSwing: 0.35, toeOff: 0.75, toeUp: 0.2, kick: 0.6, gunBob: -0.7 });
+// backwards (he goes away from where he aims): shorter steps, the body upright
+const WALK_B = STRIDE.walkBack / 1.6, RUN_B = STRIDE.runBack / 5;
+const walkBack = (t) => gait(t, WALK_B, { back: true, stride: STRIDE.walkBack, on: 0.6, front: 18, width: 10.5, lift: 4, early: 1, drop: 5, bob: 0.8, bobAt: 0.3, sway: 1.3, twist: 0.14, roll: 0.06, pitch: 0.03, lean: 0.13, leanBob: 0.01, nod: 0.02, ear: 0.06, arm: 0.28, bend: 0.8, bendSwing: 0.15, toeOff: 0.35, toeUp: 0.22, kick: 0, gunBob: 0.25 });
+const runBack = (t) => gait(t, RUN_B, { back: true, stride: STRIDE.runBack, on: 0.28, front: 19, width: 9, lift: 8, early: 1, drop: 7, bob: -1.8, bobAt: 0.14, sway: 0.8, twist: 0.2, roll: 0.08, pitch: 0.02, lean: 0.14, leanBob: -0.02, nod: 0.03, ear: 0.13, arm: 0.5, bend: 1.1, bendSwing: 0.25, toeOff: 0.5, toeUp: 0.2, kick: 0, gunBob: -0.5 });
 const SHOT = 1 / 7; // (CONFIG.weapon.rate: 7 shots a second)
 const shoot = (t) => { const u = (t / SHOT) % 1; return idle(0, u < 0.15 ? u / 0.15 : (1 - (u - 0.15) / 0.85) ** 2); };
 // every joint worked in turn, to judge the rig: head, neck, waist and chest, shoulders, elbows, wrists, a squat (hips, knees, ankles), a leg lifted, the ears
@@ -548,6 +552,8 @@ const clips = [
   { name: 'idle', num: 23, duration: IDLE, fps: 30, loop: true, pose: idle },
   { name: 'walk', num: 37, duration: WALK, fps: 60, loop: true, pose: walk, slow: 3 },
   { name: 'run', num: 39, duration: RUN, fps: 60, loop: true, pose: run, slow: 3 },
+  { name: 'walk_back', num: 41, duration: WALK_B, fps: 60, loop: true, pose: walkBack, slow: 3 },
+  { name: 'run_back', num: 43, duration: RUN_B, fps: 60, loop: true, pose: runBack, slow: 3 },
   { name: 'shoot', num: 27, duration: SHOT, fps: 60, loop: true, pose: shoot, slow: 4 },
   { name: 'hit', num: 33, duration: HIT, fps: 60, pose: hit, slow: 3 },
   { name: 'death', num: 35, duration: DEATH, fps: 30, pose: death, slow: 2, back: 0.25 },
