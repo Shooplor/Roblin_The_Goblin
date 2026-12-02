@@ -32,13 +32,15 @@ from the lower: both halves have to make sense together. (In the prototype: the 
 more than `CONFIG.player.twist` degrees from the chest; going away from where he aims he walks
 backwards. `src/game/player.js`.)
 
+**The camera** stands still over the whole map (2026-12-02): it does not follow Roblin.
+
 **Controls.** A PlayStation 5 controller is supported (and the mouse and keys).
 
 **The look** (`ART_DIRECTION.md`): 2D renderings of 3D models mixed with real 3D, as in the first
 Diablo; stop-motion animation; a dirty shader over it all. One step at a time: the main character's
 model first, in a session of its own.
 
-## Built so far: the first prototype (V0.0.0.1)
+## Built so far: the first prototype (V0.0.0.2)
 
 To feel the movement and the two attacks. Everything in it is a stand-in and every number a first
 guess (`src/config.js`):
@@ -50,8 +52,8 @@ guess (`src/config.js`):
 
 ## Open (ask, propose, then build)
 
-- **The camera:** does it follow Roblin (the prototype's), or stand still over the whole map?
-- **How big the map is**, and whether enemies climb in over the rocks, come through gaps, or drop in.
+- **How big the map is and how it lies in the picture** (across its corner as a diamond, or straight
+  on, shaped like the screen: the bigger the map, the smaller Roblin), and whether enemies climb in over the rocks, come through gaps, or drop in.
 - **Health and dying:** how much he can take, how it is shown (no HUD is designed).
 - **The waves:** how a wave ends, what happens between waves, the enemy kinds, how many at once (it
   sets the models' triangle budget), a boss on wave 10?

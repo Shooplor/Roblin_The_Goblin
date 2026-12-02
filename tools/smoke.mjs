@@ -1,6 +1,7 @@
 // Browser test: the game loads with no console errors, the loading cover lifts only over a finished
 // picture, Play starts it, W A S D move the player along the screen, the mouse aims it (it faces the
-// point under the cursor while going another way), the camera follows, the rim holds it, Esc pauses and
+// point under the cursor while going another way), the camera stands still with the whole map in the
+// picture, the rim holds it, Esc pauses and
 // resumes, and no shader is made during play (a hitch).
 // Pictures go to tests/screens/smoke (01-...): look at them before saying a visible change works.
 // Usage: node tools/smoke.mjs [outDir] [--page artifact.html --root dist]
@@ -65,7 +66,16 @@ const turn = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b))); /
 // the player stands in the picture, feet and head
 { const p = await pos(); for (const y of [0, 1.8]) { const [px, py] = await G(([x, y, z]) => window.__game.pointOnPage(x, y, z), [p.x, y, p.z]); check(px > 0 && px < 1280 && py > 0 && py < 720, `the player is in the picture at ${y} m (${px.toFixed(0)}, ${py.toFixed(0)})`); } }
 
-// W: up the picture (measured against the floor: the camera follows)
+// the whole map is in the picture: its four corners, on the ground and at a figure's height
+const mapInPicture = async (w, h, what) => {
+  if (!CONFIG.camera.still) return;
+  const hx = CONFIG.arena.size[0] / 2, hz = CONFIG.arena.size[1] / 2; let out = 0;
+  for (const x of [-hx, hx]) for (const z of [-hz, hz]) for (const y of [0, 1.8]) { const [px, py] = await G(([x, y, z]) => window.__game.pointOnPage(x, y, z), [x, y, z]); if (!(px >= 0 && px <= w && py >= 0 && py <= h)) out++; }
+  check(out === 0, `${what}: the whole map is in the picture (${out} corners out)`);
+};
+await mapInPicture(1280, 720, 'a wide window');
+
+// W: up the picture (measured against the floor)
 {
   const a0 = await pos(), cam0 = await G(() => window.__game.cam);
   await page.keyboard.down('KeyW'); await sleep(700);
@@ -75,7 +85,8 @@ const turn = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b))); /
   check(Math.hypot(a1.x - a0.x, a1.z - a0.z) > 1.5, `W moves the player (${(a1.x - a0.x).toFixed(2)}, ${(a1.z - a0.z).toFixed(2)})`);
   check(my < oy - 10 && Math.abs(mx - ox) < Math.abs(my - oy) * 0.3, `W goes up the picture (${(mx - ox).toFixed(0)}, ${(my - oy).toFixed(0)} px from where it started)`);
   check(a1.speed === 0, 'let go: it stands');
-  check(Math.hypot(cam1.x - cam0.x, cam1.z - cam0.z) > 0.5, 'the camera follows it');
+  if (CONFIG.camera.still) check(cam1.x === cam0.x && cam1.z === cam0.z && cam1.d === cam0.d, 'the camera stands still');
+  else check(Math.hypot(cam1.x - cam0.x, cam1.z - cam0.z) > 0.5, 'the camera follows it');
 }
 check((await G(() => window.__game.sounds)).includes('step'), 'walking has its footsteps');
 
@@ -116,7 +127,11 @@ await shot('corner');
 // another window shape: still in the picture
 await page.setViewportSize({ width: 900, height: 900 }); await sleep(500);
 { const p = await pos(), [px, py] = await onPage(p); check(px > 0 && px < 900 && py > 0 && py < 900, 'a square window: the player still in the picture'); }
+await mapInPicture(900, 900, 'a square window');
 await shot('square-window');
+await page.setViewportSize({ width: 500, height: 900 }); await sleep(500);
+await mapInPicture(500, 900, 'a tall window');
+await shot('tall-window');
 await page.setViewportSize({ width: 1280, height: 720 }); await sleep(300);
 
 // Esc: pause and back

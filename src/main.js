@@ -1,6 +1,6 @@
 // Boot and main loop: the renderer, the map, the player (moved with one hand, aimed with the other: a
 // twin stick game), his gun and his melee swing, the stand-in enemies that come at him, the 45-degree
-// camera that follows him, and the game flow (loading -> ready -> playing <-> paused).
+// camera that stands still over the whole map, and the game flow (loading -> ready -> playing <-> paused).
 // This is the FIRST PROTOTYPE (docs/concept.md): movement, aim and the two attacks, to be felt and
 // tuned. No health, no waves, no hub yet. Rules live in src/game/ (pure, tested); this file only glues them to the keyboard,
 // the mouse, the controller and the picture.
@@ -16,7 +16,7 @@ import { loadModels } from './render/models.js';
 import { CONFIG } from './config.js';
 import { lettersReady } from './core/pixelfont.js';
 import { createFlow } from './game/flow.js';
-import { createCamera, cameraPose, screenAxes, followCamera } from './game/camera.js';
+import { createCamera, cameraPose, screenAxes, followCamera, frameMap } from './game/camera.js';
 import { createPlayer, movePlayer, onFloor, yawAlong, yawTo } from './game/player.js';
 import { createCombat, stepCombat } from './game/combat.js';
 import { createEnemies, stepEnemies } from './game/enemies.js';
@@ -65,7 +65,8 @@ const fill = new THREE.DirectionalLight(R.fill.color, R.fill.intensity); // (cas
 fill.position.set(...R.fill.from);
 scene.add(fill);
 scene.add(sun.target, fill.target); // (they follow the camera: placeCamera())
-const SH = R.shadows;
+// (a camera that stands still shows the whole map: the shadows cover all of it, rocks and all)
+const SH = CAM.still ? { ...R.shadows, area: Math.hypot(A.size[0], A.size[1]) / 2 + CAM.around + 3 } : R.shadows;
 if (SH.on) {
   // soft-edged shadows (SH.soft), on from boot (turning them on later recompiles every shader)
   renderer.shadowMap.enabled = true;
@@ -108,7 +109,9 @@ const input = new Input(canvas);
 const flow = createFlow('loading');
 const axes = screenAxes(CAM);
 let player = createPlayer(P);
-let cam = createCamera(CAM, [player.x, player.z]);
+// the camera: standing still over the whole map (set for the window's shape in resize()), or following him
+const newCamera = () => (CAM.still ? frameMap(CAM, A.size, R.fov, camera.aspect) : createCamera(CAM, [player.x, player.z]));
+let cam = newCamera();
 let combat = createCombat(), enemies = createEnemies(N), rng = createRng(N.seed);
 const tally = { shots: 0, swings: 0, hits: 0, kills: 0 }; // (the tests: what has happened since Play)
 // the aim: the yaw the player should face (null: where it goes), and what gave it last - the mouse
@@ -135,7 +138,7 @@ flow.onChange((to) => {
   $('hud').hidden = !(to === 'playing' || to === 'paused');
 });
 function newRun() {
-  player = createPlayer(P); cam = createCamera(CAM, [player.x, player.z]); aim.by = null; aim.yaw = null;
+  player = createPlayer(P); cam = newCamera(); aim.by = null; aim.yaw = null;
   combat = createCombat(); enemies = createEnemies(N); rng = createRng(N.seed);
   tally.shots = tally.swings = tally.hits = tally.kills = 0;
 }
@@ -148,7 +151,7 @@ function placeCamera() {
   camera.updateMatrixWorld();
   // the sun and its shadows go with what the camera looks at (the shadows cover CONFIG.render.shadows.area
   // round it), moved by whole texels of the shadow map so the shadows' edges do not crawl
-  const step = (2 * SH.area) / SH.size, x = Math.round(cam.x / step) * step, z = Math.round(cam.z / step) * step;
+  const step = (2 * SH.area) / SH.size, x = CAM.still ? 0 : Math.round(cam.x / step) * step, z = CAM.still ? 0 : Math.round(cam.z / step) * step;
   sun.position.set(R.sun.from[0] + x, R.sun.from[1], R.sun.from[2] + z);
   sun.target.position.set(x, 0, z);
   fill.position.set(R.fill.from[0] + x, R.fill.from[1], R.fill.from[2] + z);
@@ -188,7 +191,7 @@ function update(dt) {
       else if (e.what === 'hit') { tally.hits++; if (e.by === 'shot') sfx.play('hit'); }
       else if (e.what === 'kill') { tally.hits++; tally.kills++; sfx.play('kill'); }
     }
-    followCamera(cam, [player.x, player.z], CAM, dt);
+    if (!CAM.still) followCamera(cam, [player.x, player.z], CAM, dt);
   } else if (flow.state === 'paused' && input.was('pause')) flow.go('playing');
   else if (flow.state === 'ready' && input.was('padPlay')) { sfx.unlock(); sfx.play('ui'); play(); }
   const vdt = flow.state === 'playing' ? dt : 0;
@@ -205,6 +208,7 @@ function resize() {
   setPs1Resolution(w, h, renderer.getPixelRatio());
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
+  if (CAM.still) cam = newCamera(); // (the whole map in the picture, for this window's shape)
   placeCamera();
 }
 window.addEventListener('resize', resize);
@@ -294,7 +298,7 @@ if (DEBUG) {
       // the film clock: on/off; tick(dt): the game moved on by dt s and drawn (a promise)
       film(on) { film.on = on; },
       tick(dt) { film.dt = dt; return new Promise((r) => { film.drawn = r; }); },
-      put(x, z) { player.x = x; player.z = z; cam.x = x; cam.z = z; },
+      put(x, z) { player.x = x; player.z = z; if (!CAM.still) { cam.x = x; cam.z = z; } },
       // the enemies: none come and none move (hold), all gone (clear), one put at (x, z) with hp
       hold(on) { hold.enemies = on; },
       clear() { enemies.list.length = 0; },

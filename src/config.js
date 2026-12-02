@@ -4,16 +4,16 @@
 export const CONFIG = {
   title: 'Roblin the Goblin', // working name, from the folder (the designer names the game)
   // the version: bumped with every build (0.0.0.N); shown on the start panel and in the pause menu
-  meta: { version: '0.0.0.1' },
+  meta: { version: '0.0.0.2' },
 
   // ---------------------------------------------------------------- the picture
   render: {
     maxPixelRatio: 1.5,
-    fov: 40,                 // narrow: the camera stands high and looks down
+    fov: 16,                 // a long lens from far off: near and far things almost the same size (the first Diablo has no perspective at all)
     near: 0.5,
     far: 200,
     fogColor: 0x3a1c16,      // the dusty air far off, round the map
-    fogDensity: 0.012,
+    fogDensity: 0.0022,      // (thin: the camera stands far off, over the whole map)
     exposure: 1.0,
     samples: 4,              // smooth edges (antialiasing): 0 = off
     // the glow round what is brighter than white: strength, how far it spreads, from how bright up
@@ -28,24 +28,30 @@ export const CONFIG = {
     sun: { color: 0xfff4e2, intensity: 2.3, from: [2, 19, 14] },
     // a fill from the other side, without shadows
     fill: { color: 0xeef0ff, intensity: 0.9, from: [13, 9, 2] },
-    // shadows round what the camera looks at (area: metres each way). soft: soft edges (radius: how soft)
+    // shadows round what the camera looks at (area: metres each way; a camera that stands still gets the
+    // whole map instead). soft: soft edges (radius: how soft)
     shadows: { on: true, size: 2048, area: 17, bias: -0.0004, normalBias: 0.03, soft: true, radius: 3 },
   },
 
   // ---------------------------------------------------------------- the camera
-  // Looks down at 45 degrees and follows the player (the designer, 2026-12-02: "a 45 degrees camera").
+  // Looks down at 45 degrees (the designer, 2026-12-02: "a 45 degrees camera") and STANDS STILL over
+  // the whole map (the designer, 2026-12-02: "stand still"; src/game/camera.js frameMap).
   // yaw: turned round the floor (degrees; 45 = looks across the corner, 0 = straight up the floor);
-  // pitch: how far down it looks; distance: metres from the point it looks at; follow: how quickly it
-  // goes after the player (bigger = quicker).
-  camera: { yaw: 45, pitch: 45, distance: 24, follow: 5 },
+  // pitch: how far down it looks. still: true = it stands as near as it can with the whole map in the
+  // picture, whatever the window's shape; around: metres round the map kept in the picture too;
+  // headroom: how tall a thing on the far edge may be and still show whole (m).
+  // With still: false it follows the player instead: distance: metres from the point it looks at;
+  // follow: how quickly it goes after him (bigger = quicker).
+  camera: { yaw: 45, pitch: 45, still: true, around: 1.5, headroom: 2.4, distance: 24, follow: 5 },
 
   // ---------------------------------------------------------------- the map (a STAND-IN, made in code)
   // One static map on a desolate red planet (the designer, 2026-12-02): rocks round its edges stop the
   // player going further. size: [x, z] metres he can walk; tile: metres a tile of the ground's texture;
   // ground: metres of ground drawn past the edge. rocks: n how many, size [from, to] metres, band: how
-  // deep the belt of rocks is past the edge (m), seed picks them.
-  arena: { size: [44, 44], tile: 4, ground: 40, colors: { floor: 0xb5553a, rock: 0x8a3f2c, rockDark: 0x5e2a20 },
-    rocks: { n: 230, size: [1.2, 3.8], band: 7, seed: 4 } },
+  // deep the belt of rocks is past the edge (m), seed picks them. (32 m: the programmer's guess for a
+  // camera that shows all of it - the bigger the map, the smaller he is on the screen.)
+  arena: { size: [32, 32], tile: 4, ground: 40, colors: { floor: 0xb5553a, rock: 0x8a3f2c, rockDark: 0x5e2a20 },
+    rocks: { n: 190, size: [1.2, 3.8], band: 7, seed: 4 } },
 
   // ---------------------------------------------------------------- the player (a STAND-IN figure of blocks)
   // speed: the run, m/s; radius: the room it takes (kept that far off the walls); turn: how quickly it

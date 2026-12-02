@@ -28,7 +28,7 @@ pictures).
 
 | Part | Files | State |
 |---|---|---|
-| The camera | `src/game/camera.js` (+ `tests/camera.test.js`) | **Starter, tune with the designer.** 45 degrees down, turned 45 degrees, follows the player softly at a set distance. Numbers in `CONFIG.camera` |
+| The camera | `src/game/camera.js` (+ `tests/camera.test.js`) | 45 degrees down, turned 45 degrees, **standing still over the whole map** (the designer, V0.0.0.2: `frameMap` fits the map into any window). It can follow the player instead (`CONFIG.camera.still: false`). Numbers in `CONFIG.camera` |
 | The player | `src/game/player.js` (+ tests), `src/game/gait.js` (+ tests), `src/world/playerView.js` | **Stand-in figure, real rules.** Moves along the screen's directions; the upper body faces where it aims, the legs where it goes - never more than `CONFIG.player.twist` apart, walking backwards when it goes away from the aim; walk and run melting into each other; kept on the map |
 | The map | `src/world/arena.js` | **Stand-in.** Red ground and a belt of rocks round the edge, made in code from `CONFIG.arena` |
 | The two attacks | `src/game/combat.js` (+ `tests/combat.test.js`), `src/world/fightView.js`, `tools/smoke-combat.mjs` | **Prototype (V0.0.0.1).** The gun on a held button (shots that fly, stopped by the first enemy), the melee swing on a press (an arc in front of him). Numbers in `CONFIG.weapon`, `CONFIG.melee` |

@@ -1,7 +1,7 @@
 // The camera (src/game/camera.js)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createCamera, cameraPose, screenAxes, followCamera } from '../src/game/camera.js';
+import { createCamera, cameraPose, screenAxes, followCamera, onPicture, frameMap } from '../src/game/camera.js';
 
 const C = { yaw: 45, pitch: 45, distance: 20, follow: 5 };
 const near = (a, b, e = 1e-9) => Math.abs(a - b) < e;
@@ -50,4 +50,41 @@ test('followCamera_frameRate_sameResultAtAnyStep', () => {
   for (let i = 0; i < 30; i++) followCamera(a, [4, 2], C, 1 / 30);
   for (let i = 0; i < 120; i++) followCamera(b, [4, 2], C, 1 / 120);
   assert.ok(near(a.x, b.x, 1e-6) && near(a.z, b.z, 1e-6));
+});
+
+// ---- the camera that stands still over the whole map
+const S = { yaw: 45, pitch: 45, around: 1.5, headroom: 2.4 }, FOV = 40;
+const corners = (size, C) => { const out = []; for (const a of [-1, 1]) for (const b of [-1, 1]) for (const y of [0, C.headroom]) out.push([a * (size[0] / 2 + C.around), y, b * (size[1] / 2 + C.around)]); return out; };
+
+test('onPicture_whatItLooksAt_isInTheMiddle', () => {
+  const cam = createCamera(C, [3, -2]);
+  const [x, y] = onPicture(cam, C, FOV, 16 / 9, [3, 0, -2]);
+  assert.ok(near(x, 0) && near(y, 0));
+  const { up, right } = screenAxes(C);
+  assert.ok(onPicture(cam, C, FOV, 16 / 9, [3 + up[0], 0, -2 + up[1]])[1] > 0, 'a step up the screen is higher on the picture');
+  assert.ok(onPicture(cam, C, FOV, 16 / 9, [3 + right[0], 0, -2 + right[1]])[0] > 0, 'a step right is further right');
+  assert.ok(onPicture(cam, C, FOV, 16 / 9, [3, 2, -2])[1] > 0, 'higher up is higher on the picture');
+});
+
+test('frameMap_anyWindow_theWholeMapInThePicture', () => {
+  for (const aspect of [16 / 9, 21 / 9, 1, 9 / 16]) for (const size of [[32, 32], [44, 44], [50, 24]]) for (const yaw of [45, 0, 20]) {
+    const K = { ...S, yaw }, cam = frameMap(K, size, FOV, aspect);
+    for (const p of corners(size, K)) {
+      const [x, y] = onPicture(cam, K, FOV, aspect, p);
+      assert.ok(Math.abs(x) <= 1 + 1e-6 && Math.abs(y) <= 1 + 1e-6, `${size} at ${aspect.toFixed(2)}, yaw ${yaw}: a corner at ${x.toFixed(3)}, ${y.toFixed(3)}`);
+    }
+  }
+});
+
+test('frameMap_asNearAsItCan_theMapTouchesAnEdge', () => {
+  for (const aspect of [16 / 9, 1, 9 / 16]) {
+    const cam = frameMap(S, [32, 32], FOV, aspect);
+    let most = 0;
+    for (const p of corners([32, 32], S)) { const [x, y] = onPicture(cam, S, FOV, aspect, p); most = Math.max(most, Math.abs(x), Math.abs(y)); }
+    assert.ok(most > 0.995, `at ${aspect.toFixed(2)} the map fills the picture (${most.toFixed(4)})`);
+  }
+});
+
+test('frameMap_aBiggerMap_standsFurtherOff', () => {
+  assert.ok(frameMap(S, [44, 44], FOV, 16 / 9).d > frameMap(S, [32, 32], FOV, 16 / 9).d);
 });

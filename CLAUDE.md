@@ -250,8 +250,15 @@ prototypes/<name>/  throwaway experiments, each with a README
 - 2026-12-02 (the designer): the engine comes from RTS Starter (Gaia's Stand), clean; the game is a
   45-degree camera twin stick shooter with waves, upgrades and a hub; not PS1, higher polygon;
   characters like Kostarium's.
+- 2026-12-02, V0.0.0.2 (the designer): **the camera stands still** over the whole map, it does not
+  follow Roblin. `frameMap` in `src/game/camera.js` stands it as near as it can with the whole map in
+  the picture, for any window shape (`CONFIG.camera.still`; `false` brings the following camera
+  back). The programmer's guesses that came with it, NOT the designer's: a long lens
+  (`CONFIG.render.fov` 16: near and far almost the same size, as in the first Diablo), the map shrunk
+  from 44 to 32 m so he is not too small, the shadows over the whole map. Open: the map's size and
+  whether it is seen across its corner (a diamond) or straight on (pictures 1-3 sent 2026-12-02).
 - 2026-12-02 (the programmer's starter values, NOT the designer's - to tune by playing): the camera
-  follows the player at 24 m, 45 degrees down, turned 45 degrees; W A S D / arrows / left stick move,
+  looks 45 degrees down, turned 45 degrees; W A S D / arrows / left stick move,
   the mouse on the floor / right stick aims; a light push of the stick walks, a full push runs; one
   player.
 - 2026-12-02, V0.0.0.1 (the designer's concept; the numbers and buttons are the programmer's first
