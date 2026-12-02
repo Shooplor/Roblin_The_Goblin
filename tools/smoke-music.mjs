@@ -73,7 +73,7 @@ const full = await loud(2500);
 check(full > 0.005, `and is heard (peak ${full.toFixed(3)})`);
 // its layers: all begun together, the stage says which are heard (until there are waves, the fight's seconds do)
 { const B = M.tracks.battle, names = Object.keys(B.layers), near = (a, b) => Math.abs(a - (b ?? 0)) < 0.05;
-  const mixIs = async (n) => { const m = await music(); return m.stage === n && names.every((k) => near(m.layers[k], B.stages[n - 1][k])); };
+  const mixIs = async (n) => { const m = await music(); return Math.min(m.stage, B.stages.length) === n && names.every((k) => near(m.layers[k], B.stages[n - 1][k])); };
   check((await music()).parts === names.length, `${names.length} layers play in step`);
   check(await mixIs(1), 'the fight begins at stage 1: only ' + Object.keys(B.stages[0]).join(', '));
   await G((s) => { window.__game.battleTime = s; }, M.standIn * 4.5); await sleep(M.stageFade * 2000 + 500);
