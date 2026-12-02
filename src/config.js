@@ -238,6 +238,11 @@ export const CONFIG = {
   // most every so many seconds.
   audio: { masterVolume: 0.7, music: { file: '', gain: 0.35 }, gap: 0.05 },
 
+  // the whole screen (src/ui/fullscreen.js). full: the first click anywhere on the page takes the game to the
+  // whole screen; keepEscape: ask the browser for the Escape key, so a short press pauses and only holding
+  // it leaves the whole screen (Chrome and Edge only; elsewhere Escape leaves at once and the game pauses)
+  screen: { full: true, keepEscape: true },
+
   // #debug in the address turns the tests' hooks on (window.__game)
   debug: { allowHash: 'debug' },
 };

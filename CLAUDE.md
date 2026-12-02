@@ -242,6 +242,16 @@ prototypes/<name>/  throwaway experiments, each with a README
 
 ## Decisions
 
+- 2026-12-02 (the designer: "When the first click in the game is registered, the game should go to full screen"):
+  **the first click anywhere takes the game to the whole screen** (`src/ui/fullscreen.js`, `CONFIG.screen`; asked as
+  the button comes up, so the click still lands on what was under it; asked once). **Escape:** no browser lets a
+  page take the way out away. Chrome and Edge give the key to the game while it is on the whole screen
+  (`navigator.keyboard.lock`): a short press pauses, HOLDING it about two seconds leaves. Firefox and Safari have
+  no such thing: one press leaves, and the game pauses itself (leaving the whole screen in a fight always pauses).
+  The tests keep their window; `tools/smoke-fullscreen.mjs` asks with `?fullscreen`. Known: the playtest artifact's
+  frame may forbid the whole screen and the key (then nothing happens: play from `npm run serve`); once left, only
+  F11 or a reload brings it back.
+
 - 2026-12-02, V0.0.0.17 (the designer, on the ten looks of V0.0.0.16: "lets start with 7 - This will be our starting
   point ... try adding a very light toon shader to this, and something else with pencil, but very subtle make 10 more
   choices which will be a mix of 7 with something completely new. These other shaders you can delete"):

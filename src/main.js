@@ -25,6 +25,7 @@ import { createRng } from './core/rng.js';
 import { createGround, keepOff } from './game/ground.js';
 import { Input } from './input/input.js';
 import { pixelCursors } from './ui/cursor.js';
+import { fullscreenOnFirstClick } from './ui/fullscreen.js';
 import { Sfx } from './audio/sfx.js';
 import { buildArena } from './world/arena.js';
 import { buildPlayer } from './world/playerView.js';
@@ -170,6 +171,12 @@ const play = () => { newRun(); flow.go('playing'); sfx.startMusic(); };
 click('btnPlay', play);
 click('btnResume', () => flow.go('playing'));
 click('btnQuit', () => flow.go('ready'));
+// The whole screen from the first click (the designer, 2026-12-02). Leaving it in the middle of a fight
+// pauses: where the browser keeps Escape for itself, that press never reaches the game. (The tests keep
+// their window, except the one that asks: ?fullscreen)
+const screenState = CONFIG.screen.full && (!DEBUG || location.search.includes('fullscreen'))
+  ? fullscreenOnFirstClick({ keepEscape: CONFIG.screen.keepEscape, onLeave: () => { input.pressed.delete('Escape'); if (flow.state === 'playing') { flow.go('paused'); sfx.play('pause'); } } })
+  : null;
 flow.onChange((to) => {
   $('start').hidden = to !== 'ready';
   $('pause').hidden = to !== 'paused';
@@ -370,6 +377,7 @@ if (DEBUG) {
     get storm() { return { ...storm, drawnAt: stormView.time }; },
     get sounds() { return played.slice(); },
     get look() { return looks.look(); },
+    get screen() { return screenState ? { ...screenState } : null; },
     camera, renderer, THREE, composer, // (the flicker test reads the scene's faces with these: tools/lib/find-fights.mjs)
     scene,
     // how many shader programs the renderer has made (play must not add any: no hitch)
