@@ -48,7 +48,12 @@ The designer sets it. Every decision of theirs is written here, with its date.
   the teeth visible but not so much, the cheek bones not so stretched on the sides** (built: a narrow,
   nearly closed mouth with four upper teeth peeking over the lip, a narrower jaw and smaller cheeks).
   Approved: "Face is good, go on."
-- **2026-12-02, waiting for the designer:** the pistol (the concept's "starter sidearm", in his LEFT hand as
+- **2026-12-02 (the designer), the clips:** "the walking and the running are great"; to try **in the game,
+  later**: "if we can pass bigger amount of distance with less steps". Asked for and built, waiting for
+  the designer: **hit** (taking damage) and **death** ("falling down on his knees and then falling on his
+  face forward, holding on his stomach, and the gun falling from his hand next to him"; for it the pistol
+  got a joint of its own, `gun`).
+- **2026-12-02, the pistol and the first clips:** the pistol (the concept's "starter sidearm", in his LEFT hand as
   drawn) and the first clips - idle, walk, run, shoot. The programmer's own choices, not the designer's:
   the hands got finger and thumb joints so they can close on a grip; the strides (0.6 m a round walking,
   1.3 m running) are what his short legs reach, shorter than `CONFIG.player.stride`.

@@ -11,7 +11,8 @@
 // Joints: root > pelvis > spine > chest > neck > head > ear_l, ear_r
 //         chest > shoulder_l > elbow_l > wrist_l > grip_l   (and _r)
 //         wrist_l > fingers_l > fingertips_l, wrist_l > thumb_l > thumbtip_l   (and _r): the hand closes
-// The pistol (the concept's "starter sidearm") lies in his LEFT hand and follows grip_l; it is three
+//         root > gun: the pistol's own joint. Every clip puts it in his left hand (on grip_l); in `death` it falls.
+// The pistol (the concept's "starter sidearm") lies in his LEFT hand; it is three
 // meshes of its own (roblin_gun, roblin_gungrip, roblin_guncell), so the game can hide it.
 //         pelvis > hip_l > knee_l > ankle_l                 (and _r)
 import fs from 'node:fs';
@@ -55,7 +56,7 @@ const toH = (p) => { const d = sub(p, WR); return [dot(d, dF), dot(d, hFz), dot(
 const FK0 = HP(10.2, 0, 0.2), FD1 = unit(add(dF, mul(hPn, 0.22))), FK1 = add(FK0, mul(FD1, 4.8 * 1.08));
 const TK0 = HP(3.8, 4.1, 0.6), TD1 = unit(add(add(mul(hFz, 0.85), mul(dF, 0.5)), mul(hPn, 0.2))), TK1 = add(TK0, mul(TD1, 4.6)), TD2 = unit(add(add(mul(hFz, 0.45), mul(dF, 0.8)), mul(hPn, 0.45)));
 const joints = [
-  { name: 'root', parent: null, at: [0, 0, 0] },
+  { name: 'root', parent: null, at: [0, 0, 0] }, { name: 'gun', parent: 'root', at: GRIP },
   { name: 'pelvis', parent: 'root', at: [0, 52, 0] }, { name: 'spine', parent: 'pelvis', at: [0, 60, 0] }, { name: 'chest', parent: 'spine', at: [0, 69, 0.5] },
   { name: 'neck', parent: 'chest', at: [0, 84, -0.5] }, { name: 'head', parent: 'neck', at: [0, 90.5, 0.5] },
   { name: 'ear_l', parent: 'head', at: hW(add(EAR0, mul(e1, 4))) }, { name: 'ear_r', parent: 'head', at: mir(hW(add(EAR0, mul(e1, 4)))) },
@@ -397,27 +398,34 @@ function finish(turn, move, feet = {}) {
     sk.reach(turn, move, 'hip_' + s, 'knee_' + s, 'ankle_' + s, p, f.pole || [s === 'l' ? 0.3 : -0.3, 0, 1]);
     sk.face(turn, move, 'ankle_' + s, f.q || qId);
   }
+  if (!turn.gun) { const W = sk.world(turn, move); turn.gun = W.wrist_l.q; move.gun = sub(W.grip_l.p, GRIP); } // the pistol lies in his left hand
   return { turn, move };
 }
 const split = (axis, a, parts) => parts.map((k) => qAxis(axis, a * k));
 // the trunk, the head and both arms with the pistol up: yaw - the chest turned (-: his gun shoulder forward), lean - bent forward,
 // gun - the pistol's hand moved from its place (cm), kick - the muzzle thrown up (rad), rArm - the free arm swung (+: back), rBend - its elbow
 function upper(turn, move, { yaw = -0.3, lean = 0.22, gun = [0, 0, 0], kick = 0, rArm = 0, rBend = 0.85, nod = 0.05 } = {}) {
-  turn.spine = qMul(qAxis(Y, yaw * 0.4), qAxis(X, lean * 0.5)); turn.chest = qMul(qAxis(Y, yaw * 0.6), qAxis(X, lean * 0.5));
-  turn.neck = qMul(qAxis(Y, -yaw * 0.45), qAxis(X, -lean * 0.45));
-  sk.face(turn, move, 'head', qAxis(X, nod)); // he looks where he aims, whatever the body does
+  upperTrunk(turn, move, yaw, lean, nod);
   turn.shoulder_r = qMul(qAxis(X, 0.2 + rArm), qAxis(Z, -0.12)); turn.elbow_r = qAxis(ELB.r, rBend); turn.wrist_r = qAxis(mir(hFz), -0.2);
   const W = sk.world(turn, move);
-  sk.reach(turn, move, 'shoulder_l', 'elbow_l', 'wrist_l', add(add(W.shoulder_l.p, [-6, -3.5, 34.5]), gun), [0.7, -1, -0.2]);
+  sk.reach(turn, move, 'shoulder_l', 'elbow_l', 'wrist_l', add(add(W.shoulder_l.p, AIM), gun), AIM_POLE);
   sk.face(turn, move, 'wrist_l', qMul(qAxis(X, -kick), QGUN));
+}
+const AIM = [-6, -3.5, 34.5], AIM_POLE = [0.7, -1, -0.2];
+function upperTrunk(turn, move, yaw, lean, nod) {
+  turn.spine = qMul(qAxis(Y, yaw * 0.4), qAxis(X, lean * 0.5)); turn.chest = qMul(qAxis(Y, yaw * 0.6), qAxis(X, lean * 0.5));
+  turn.neck = qMul(qAxis(Y, -yaw * 0.45), qAxis(X, -lean * 0.45));
+  sk.face(turn, move, 'head', qAxis(X, nod));
 }
 const TAU = Math.PI * 2;
 const IDLE = 2.4, STRIDE = { walk: 0.6, run: 1.3 }, WALK = STRIDE.walk / 1.6, RUN = STRIDE.run / 5; // (strides: m gone in one round of two steps - what his short legs can reach; the lengths of the clips: at CONFIG.player.walk and .speed)
-function idle(t, kick = 0) {
-  const b = Math.sin((TAU * t) / IDLE), turn = {}, move = { pelvis: [0.5, -6 + 0.45 * b, -1] };
-  turn.pelvis = qAxis(X, 0.08);
-  const e = 0.07 * Math.sin((2 * TAU * t) / IDLE); turn.ear_l = qAxis(Y, e); turn.ear_r = qAxis(Y, -e * 0.7);
-  upper(turn, move, { lean: 0.22 + 0.02 * b - 0.04 * kick, gun: [0, 0.25 * Math.cos((TAU * t) / IDLE) + 0.9 * kick, -3.4 * kick], kick: 0.17 * kick });
+// kick: a shot's recoil (0..1); hurt: thrown back by a hit (0..1)
+function idle(t, kick = 0, hurt = 0) {
+  const b = Math.sin((TAU * t) / IDLE), turn = {}, move = { pelvis: [0.5, -6 + 0.45 * b - 2.5 * hurt, -1 - 4 * hurt] };
+  turn.pelvis = qAxis(X, 0.08 - 0.1 * hurt);
+  const e = 0.07 * Math.sin((2 * TAU * t) / IDLE); turn.ear_l = qMul(qAxis(Y, e), qAxis(Z, -0.45 * hurt)); turn.ear_r = qMul(qAxis(Y, -e * 0.7), qAxis(Z, 0.45 * hurt));
+  upper(turn, move, { yaw: -0.3 + 0.3 * hurt, lean: 0.22 + 0.02 * b - 0.04 * kick - 0.34 * hurt, nod: 0.05 - 0.32 * hurt, rArm: -0.45 * hurt, rBend: 0.85 + 0.45 * hurt,
+    gun: [-2 * hurt, 0.25 * Math.cos((TAU * t) / IDLE) + 0.9 * kick - 5 * hurt, -3.4 * kick - 7 * hurt], kick: 0.17 * kick + 0.4 * hurt });
   return finish(turn, move, { l: footAt('l', 15, 7, 0, 0, 0.2), r: footAt('r', -15, -6, 0, 0, -0.3) });
 }
 // a gait in place (the game moves him): on: the part of a round a foot is down; sweep: how far it slides back while down (= stride x on)
@@ -454,6 +462,51 @@ function rigTest(t) {
   const ear = 0.5 * wave(t, 10.4, RIG); turn.ear_l = qAxis(Y, ear); turn.ear_r = qAxis(Y, -ear);
   return finish(turn, move, { l: { p: add(ANK, [2 * lift, 17 * lift, 15 * lift]), q: qAxis(X, 0.55 * lift) } });
 }
+// hit: thrown back in two frames, back to the stance by the end (it starts and ends as idle does at 0)
+const HIT = 0.4, hit = (t) => idle(0, 0, t < 0.07 ? sstep(0, 0.07, t) : 1 - sstep(0.07, HIT, t));
+
+// death: the hands go to the stomach and the pistol falls out of the left one; he drops on his knees; he falls on his face
+const qMix = (a, b, t) => { const sg = a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3] < 0 ? -1 : 1, q = a.map((v, i) => v + (sg * b[i] - v) * t), l = Math.hypot(...q); return q.map((v) => v / l); };
+const lerp3 = (a, b, t) => [0, 1, 2].map((i) => a[i] + (b[i] - a[i]) * t), lp = (a, b, t) => a + (b - a) * t;
+const QBELLY_L = qMul(qFromBasis([-1, 0, 0], Y, [0, 0, -1]), qInv(qFromBasis(dF, hFz, hPn))); // a hand laid flat on the stomach, the fingers across it (in the waist's own space)
+const QBELLY_R = qMul(qFromBasis(X, Y, Z), qInv(qFromBasis(mir(dF), mir(hFz), mul(mir(hPn), -1))));
+const QPRONE = qMul(qAxis(Z, 1.4), qAxis(X, 1.5)); // the head lying on its right cheek, the face towards the pistol
+const GUN_REST = { p: [38, 1.7, 30], q: (() => { const b = unit([0.6, 0, 0.8]); return qMul(qFromBasis(b, cross(Y, b), Y), qInv(qFromBasis(dF, hFz, hPn))); })() }; // the pistol lying on its side, on his left
+const DEATH = 2.0, LET_GO = 0.12, GUN_FALL = 0.42;
+let letGo = null;
+function death(t, hold = false) {
+  const c = sstep(0, 0.3, t), k = clamp01((t - 0.2) / 0.5) ** 2, f0 = clamp01((t - 1.05) / 0.45) ** 2.2, f = f0 - (t > 1.5 && t < 1.7 ? 0.05 * Math.sin((Math.PI * (t - 1.5)) / 0.2) : 0);
+  const jolt = pulse(t, 0.68, 1.0), K = (a, b, d) => lp(lp(a, b, k), d, f);
+  const turn = {}, move = { pelvis: [0.5 * (1 - k), K(-6, -25, -41), K(-1, 12, 37)] };
+  turn.pelvis = qAxis(X, K(0.08, 0.2, 1.42));
+  const lean = K(0.22, 0.75, 0.05) + 0.12 * jolt + 0.25 * c * (1 - k), yaw = -0.3 * (1 - c);
+  turn.spine = qMul(qAxis(Y, yaw * 0.4), qAxis(X, lean * 0.5)); turn.chest = qMul(qAxis(Y, yaw * 0.6), qAxis(X, lean * 0.5));
+  turn.neck = qMul(qAxis(Y, -yaw * 0.45), qAxis(X, lp(-0.1, 0.25, k) * (1 - f)));
+  sk.face(turn, move, 'head', qMix(qAxis(X, 0.05 + 0.3 * c + 0.45 * k + 0.2 * jolt), QPRONE, sstep(0.25, 1, f)));
+  turn.ear_l = qAxis(Z, -0.3 * k); turn.ear_r = qAxis(Z, 0.3 * k * (1 - f) - 1.2 * f);
+  // the arms: from where the stance has them to the stomach
+  turn.shoulder_r = qMul(qAxis(X, 0.2), qAxis(Z, -0.12)); turn.elbow_r = qAxis(ELB.r, 0.85); turn.wrist_r = qAxis(mir(hFz), -0.2);
+  const W = sk.world(turn, move), on = (j, rest) => add(W[j].p, qRot(W[j].q, sub(rest, B[j].at)));
+  const r0 = W.wrist_r.p, rq0 = W.wrist_r.q, rPole0 = sub(W.elbow_r.p, mul(add(W.shoulder_r.p, r0), 0.5));
+  sk.reach(turn, move, 'shoulder_l', 'elbow_l', 'wrist_l', lerp3(add(W.shoulder_l.p, AIM), on('spine', [7, 63, 12.5]), c), lerp3(AIM_POLE, qRot(W.spine.q, [1, -0.4, -0.5]), c));
+  sk.face(turn, move, 'wrist_l', qMix(QGUN, qMul(W.spine.q, QBELLY_L), c));
+  sk.reach(turn, move, 'shoulder_r', 'elbow_r', 'wrist_r', lerp3(r0, on('spine', [-7, 60.5, 15.5]), c), lerp3(rPole0, qRot(W.spine.q, [-1, -0.4, -0.5]), c));
+  sk.face(turn, move, 'wrist_r', qMix(rq0, qMul(W.spine.q, QBELLY_R), c));
+  const open = { fingers: qAxis(hFz, -0.35), fingertips: qAxis(hFz, -0.3), thumb: qId, thumbtip: qId };
+  for (const j of Object.keys(open)) { turn[j + '_l'] = qMix(GRIPQ[j], open[j], sstep(0.05, 0.3, t)); turn[j + '_r'] = mq(qMix(FISTQ[j], open[j], c)); }
+  // the pistol: in the hand, then falling, one small hop, lying still
+  if (!hold && t > LET_GO) {
+    letGo ||= (() => { const P = death(LET_GO, true); return { p: add(GRIP, P.move.gun), q: P.turn.gun }; })();
+    const u = clamp01((t - LET_GO) / GUN_FALL), tl = t - LET_GO - GUN_FALL, hop = tl > 0 && tl < 0.18 ? 3 * Math.sin((Math.PI * tl) / 0.18) : 0;
+    const p = [lp(letGo.p[0], GUN_REST.p[0], u), lp(letGo.p[1], GUN_REST.p[1], u * u) + hop, lp(letGo.p[2], GUN_REST.p[2], u)];
+    turn.gun = qMix(letGo.q, GUN_REST.q, sstep(0, 1, u)); move.gun = sub(p, GRIP);
+  }
+  const step = Math.sin(Math.PI * k);
+  return finish(turn, move, {
+    l: { ...footAt('l', 15, K(7, 7, -3), 0, K(0, 1.25, 2.75), 0.2 * (1 - f)), pole: lerp3(lerp3([0.3, 0, 1], [0.2, -0.3, 1], k), [0.3, -1, 0.2], f) },
+    r: { ...footAt('r', -15, K(-6, 6, -3), 2 * step, K(0, 1.25, 2.75), -0.3 * (1 - f)), pole: lerp3(lerp3([-0.3, 0, 1], [-0.2, -0.3, 1], k), [-0.3, -1, 0.2], f) },
+  });
+}
 const ST = idle(0);
 const clips = [
   { name: 'stance', num: 0, duration: 0.2, fps: 10, pose: () => ST },
@@ -462,6 +515,8 @@ const clips = [
   { name: 'walk', num: 24, duration: WALK, fps: 60, loop: true, pose: walk },
   { name: 'run', num: 25, duration: RUN, fps: 60, loop: true, pose: run, slow: 3 },
   { name: 'shoot', num: 27, duration: SHOT, fps: 60, loop: true, pose: shoot, slow: 4 },
+  { name: 'hit', num: 33, duration: HIT, fps: 60, pose: hit, slow: 3 },
+  { name: 'death', num: 35, duration: DEATH, fps: 30, pose: death, slow: 2, back: 0.25 },
 ];
 
 // measured, not trusted (docs/character-modeling.md): the boots' lowest point through each clip, and the biggest turn of any joint in one frame
@@ -510,9 +565,9 @@ const surfaces = [
   { name: 'belt', part: belt, mat: 'leather', weights: only('pelvis'), paint: paintFlat(0.35, 0.14) },
   { name: 'belt', part: metal, mat: 'metal', weights: only('pelvis'), paint: paintMetal },
   { name: 'belt', part: glow, mat: 'glow', weights: only('pelvis'), paint: (p, n, b) => RGB[b] },
-  { name: 'pistol', part: gun, mat: 'gun', weights: only('grip_l'), paint: paintGun },
-  { name: 'pistol', part: gunGrip, mat: 'gungrip', weights: only('grip_l'), paint: paintWrap },
-  { name: 'pistol', part: gunCell, mat: 'guncell', weights: only('grip_l'), paint: paintCell },
+  { name: 'pistol', part: gun, mat: 'gun', weights: only('gun'), paint: paintGun },
+  { name: 'pistol', part: gunGrip, mat: 'gungrip', weights: only('gun'), paint: paintWrap },
+  { name: 'pistol', part: gunCell, mat: 'guncell', weights: only('gun'), paint: paintCell },
   { name: 'eyes', part: eyes, mat: 'eye', weights: only('head'), paint: paintEye },
   { name: 'teeth and hair', part: bits, mat: 'skin', weights: only('head'), paint: paintFlat(0.45, 0.1) },
   { name: 'lids', part: lids, mat: 'skin', weights: only('head'), paint: (p, n) => { const c = mix3(rgb('lid'), rgb('skinDark'), sstep(0.4, 0.7, fbm3(p, 0.3, 2, 61))); const k = 0.9 + 0.1 * n[1]; return [c[0] * k, c[1] * k, c[2] * k]; } },
@@ -522,7 +577,7 @@ console.log(`height to the top of the head ${(top * S).toFixed(2)} m`);
 saveSkinned({ name: NAME, script: 'build-roblin.mjs', joints, surfaces, materials, scale: S, outDir, clips, clothPng: cloth.png(), clothDensity: 25 });
 tick('saved');
 if (!game) {
-  fs.writeFileSync(path.join(outDir, 'clips.json'), JSON.stringify(clips.filter((c) => c.num).map(({ name, num, duration, loop, slow }) => ({ name, num, duration, loop: !!loop, slow: slow || 0, back: 0 }))));
+  fs.writeFileSync(path.join(outDir, 'clips.json'), JSON.stringify(clips.filter((c) => c.num).map(({ name, num, duration, loop, slow, back }) => ({ name, num, duration, loop: !!loop, slow: slow || 0, back: back || 0 }))));
   const SZ = 1.25, GD = SZ * 5.5, GAMECAM = { pitch: 0, fov: 26, cam: { pos: [0, SZ * 0.45 + GD * Math.SQRT1_2, GD * Math.SQRT1_2], down: 45 } }; // the game's camera, as tools/render-study.mjs has it (for a figure 1.25 m tall)
   const st = { clip: 'stance', time: 0 }, gunV = { ...st, dist: 0.6, camY: 0.6, lookY: 0.58, offset: [-0.04, 0, -0.56] }, face = { dist: 0.86, camY: 0.86, lookY: 0.83, pitch: 0.04 };
   fs.writeFileSync(path.join(outDir, 'views.json'), JSON.stringify({
