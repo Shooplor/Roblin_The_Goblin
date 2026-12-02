@@ -39,6 +39,8 @@ The designer sets it. Every decision of theirs is written here, with its date.
   bulb nose "is not working for me" - **a green pointy goblin nose**; the torn vest "looks very bad ...
   smished all over" - **a plain vest tucked into the belt, whole round the shoulders** (no tears, no
   ragged hem). The rest "looks fine".
+- **2026-12-02 (the designer), second look:** "Shirt looks better, but now his hips look huge": **slim hips,
+  a tight belt, legs that come down naturally** (the jeans' waist is as wide as he is, no wider).
 
 ## Open
 

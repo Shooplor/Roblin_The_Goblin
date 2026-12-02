@@ -39,7 +39,7 @@ const rgb = (n) => RGB[COL[n]];
 
 // ------------------------------------------------------------------ the joints (bind pose, cm)
 const SH = [13.5, 80, 0], EL = [27, 63.9, 0], WR = [39, 48.7, 5]; // his left shoulder, elbow, wrist
-const HIP = [10, 50, 0], KNEE = [12.8, 30.5, 1.5], ANK = [14.2, 11, 0];
+const HIP = [8.2, 50, 0], KNEE = [10.8, 30.5, 1.5], ANK = [12.8, 11, 0];
 const HS = 1.12, HPIV = [0, 91, 1]; // the head is modelled at one size and worn bigger (the concept's head is a third of him): its own space <-> the world
 const hR = (p) => [HPIV[0] + (p[0] - HPIV[0]) / HS, HPIV[1] + (p[1] - HPIV[1]) / HS, HPIV[2] + (p[2] - HPIV[2]) / HS], hW = (p) => [HPIV[0] + (p[0] - HPIV[0]) * HS, HPIV[1] + (p[1] - HPIV[1]) * HS, HPIV[2] + (p[2] - HPIV[2]) * HS];
 const dU = unit(sub(EL, SH)), dF = unit(sub(WR, EL));
@@ -59,7 +59,7 @@ const joints = [
 
 // ================================================================== the skin's shapes (for x >= 0; ax() mirrors)
 // trunk
-const fChest = sEll([0, 74, 0.5], [11.5, 9.5, 7.6]), fBack = sEll([0, 77, -3.2], [10, 7.5, 6]), fBelly = sEll([0, 63, 1.2], [9.8, 9.5, 7.6]), fPelvis = sEll([0, 54, 0], [10.2, 7, 7.3]);
+const fChest = sEll([0, 74, 0.5], [11.5, 9.5, 7.6]), fBack = sEll([0, 77, -3.2], [10, 7.5, 6]), fBelly = sEll([0, 63, 1.2], [9.8, 9.5, 7.6]), fPelvis = sEll([0, 54, 0], [9.4, 7, 7]);
 const fShoulder = sSphere(SH, 5), fClav = sCap([3, 84.3, -1], [12.5, 81.5, -0.5], 3.6, 3.8);
 const trunkOnly = (q) => { let d = smin(fChest(q), fBack(q), 4); d = smin(d, fBelly(q), 4); d = smin(d, fPelvis(q), 4); d = smin(d, fShoulder(q), 3); return smin(d, fClav(q), 3); };
 const neckF = sCap([0, 82, -1.5], [0, 93, 0.5], 4.9, 4.6);
@@ -117,13 +117,14 @@ const headRaw = (p) => {
 const skinF = (p) => { const q = ax(p); return smin(smin(smin(trunkOnly(q), neckF(q), 3.5), armAll(q), 3), headF(p), 3.5); };
 
 // ================================================================== the jeans' shapes
-const jPelvis = sEll([0, 53, -0.5], [14.2, 7.6, 10]), jSeat = sEll([6, 50.5, -4.8], [7.5, 7, 6.4]);
-const jThigh = sCap([9.4, 50, 0], KNEE, 9.2, 8.0), jShin = sCap(KNEE, [14.3, 15, 0.3], 8.0, 8.8), jPad = sEll(add(KNEE, [0.3, 0.3, 6.7]), [5.4, 6, 2.8]);
+const jPelvis = sEll([0, 52.5, -0.4], [10.4, 6.6, 8.2]), jSeat = sEll([4.8, 50.5, -4.2], [6.2, 6.4, 5.6]);
+const jWaist = (q) => Math.max(trunkOnly(q) - 1.2, Math.abs(q[1] - 54.5) - 4.2); // the waistband hugs the body: the jeans are as wide as he is there, no wider
+const jThigh = sCap([7.4, 50, 0], KNEE, 7.5, 6.9), jShin = sCap(KNEE, [12.9, 15, 0.3], 6.9, 7.9), jPad = sEll(add(KNEE, [0.3, 0.3, 6.7]), [5.4, 6, 2.8]);
 const jFolds = (p) => {
   const stack = 0.45 * Math.sin(p[1] * 1.1 + 5 * noise3(p[0] * 0.1, p[1] * 0.03, p[2] * 0.1)) * sstep(16, 20, p[1]) * sstep(31, 24, p[1]); // the leg sags in a few folds onto the boot
   return stack + 0.6 * (fbm3(p, 0.16, 2, 4) - 0.5);
 };
-const jeansF = (p) => { const q = ax(p); let d = smin(jPelvis(q), jSeat(q), 4); d = smin(d, smin(jThigh(q), jShin(q), 2.5), 4); d = smin(d, jPad(q), 1.0); return d - jFolds(p); };
+const jeansF = (p) => { const q = ax(p); let d = smin(jPelvis(q), jSeat(q), 4); d = smin(d, jWaist(q), 2); d = smin(d, smin(jThigh(q), jShin(q), 2.5), 3); d = smin(d, jPad(q), 1.0); return d - jFolds(p); };
 
 // ================================================================== the boots' shapes (his left; toes a little out)
 const BYAW = 0.2, BS = 1.22, bLocal = (q) => { const x = q[0] - ANK[0], z = q[2], c = Math.cos(BYAW), s = Math.sin(BYAW); return [(x * c - z * s) / BS, q[1] / BS, (x * s + z * c) / BS]; }; // the boot is modelled at one size and worn BS bigger
@@ -145,7 +146,7 @@ const bootF = (p) => BS * bootLocal(bLocal(ax(p)));
 // ================================================================== the vest
 const neckHole = sEll([0, 86, 1.5], [6.3, 11, 9.5], rotX(-0.35)), armHole = sCap([15.6, 82.5, 0], [15.8, 72, 0.3], 4.9, 5.2); // straps about 4 cm wide over the shoulders
 const shirtF = (p) => {
-  const q = ax(p), low = sstep(72, 64, p[1]), off = 0.9 + 0.9 * Math.exp(-(((p[1] - 61.5) / 3) ** 2)); // it blouses a little over the belt it is tucked into
+  const q = ax(p), low = sstep(72, 64, p[1]), off = 0.55 + 0.35 * sstep(58.5, 60.5, p[1]) + 0.7 * sstep(58.5, 60.5, p[1]) * Math.exp(-(((p[1] - 61.5) / 3) ** 2)); // it blouses a little over the belt it is tucked into
   const drape = 0.28 * Math.sin(Math.atan2(p[0], p[2]) * 7 + 2.5 * noise3(p[0] * 0.2, 3, p[2] * 0.2)) * low * sstep(57, 60, p[1]);
   return trunkOnly(q) - off - drape - 0.3 * low * (fbm3(p, 0.3, 2, 9) - 0.5); // smooth over the chest and the shoulders, a few soft folds lower down
 };
@@ -253,22 +254,22 @@ const seams = new Part();
 const seamOn = (pts, closed = false, sec = [0.15, 0.27]) => { const on = pts.map((p) => snap(jeansF, p)), nr = on.map((p) => grad(jeansF, p)); tubeAlong(seams, on.map((p, k) => add(p, mul(nr[k], 0.06))), nr, sec, C('stitch'), { nu: 5, closed }); };
 const legAxis = (y) => (y > KNEE[1] ? [0, 1, 2].map((c) => lerp(KNEE[c], HIP[c], (y - KNEE[1]) / (HIP[1] - KNEE[1]))) : [0, 1, 2].map((c) => lerp(ANK[c], KNEE[c], (y - ANK[1]) / (KNEE[1] - ANK[1]))));
 for (const m of [(p) => p, mir]) {
-  { const pts = []; for (let y = 54; y >= 18; y -= 1.5) { const a = legAxis(Math.min(y, 50)); pts.push(m([a[0] + 13, y, a[2] - 0.5])); } seamOn(pts); } // down the outside of the leg
-  { const pts = []; for (let a = -1.45; a <= 1.91; a += 0.1) pts.push(m([11.2 + 12 * Math.sin(a), 42.6 - 2.6 * Math.cos(a), 0.8 + 12 * Math.cos(a)])); seamOn(pts); } // the curved panel seam round the thigh
+  { const pts = []; for (let y = 54; y >= 18; y -= 1.5) { const a = legAxis(Math.min(y, 50)); pts.push(m([a[0] + 11, y, a[2] - 0.5])); } seamOn(pts); } // down the outside of the leg
+  { const pts = []; for (let a = -0.95; a <= 1.91; a += 0.1) pts.push(m([9.4 + 10.5 * Math.sin(a), 42.6 - 2.6 * Math.cos(a), 0.8 + 10.5 * Math.cos(a)])); seamOn(pts); } // the curved panel seam round the thigh
   { const pts = []; for (let k = 0; k < 20; k++) { const t = (k / 20) * Math.PI * 2; pts.push(m(add(KNEE, [0.3 + 5.9 * Math.cos(t), 0.3 + 6.5 * Math.sin(t), 10]))); } seamOn(pts, true); } // round the knee panel
-  { const pts = []; for (let k = 0; k < 20; k++) { const t = (k / 20) * Math.PI * 2, sq = (v) => Math.sign(v) * Math.abs(v) ** 0.55; pts.push(m([7 + 3.2 * sq(Math.cos(t)), 49.2 + 3.3 * sq(Math.sin(t)), -15])); } seamOn(pts, true); } // a back pocket
+  { const pts = []; for (let k = 0; k < 20; k++) { const t = (k / 20) * Math.PI * 2, sq = (v) => Math.sign(v) * Math.abs(v) ** 0.55; pts.push(m([5.6 + 2.9 * sq(Math.cos(t)), 49.6 + 3.1 * sq(Math.sin(t)), -14])); } seamOn(pts, true); } // a back pocket
 }
 { const pts = []; for (let y = 56; y >= 49.5; y -= 1.3) pts.push([1.1 + 1.6 * sstep(53, 49.5, y) ** 2 * -1, y, 13]); seamOn(pts); } // the fly
 
 // the belt, its loops, the buckle, the hip module
 const radial = (F, y, a, r0 = 30) => { let R = r0; while (R > 0 && F([Math.sin(a) * R, y, Math.cos(a) * R]) > 0) R -= 0.4; let lo = R, hi = R + 0.4; for (let k = 0; k < 14; k++) { const mid = (lo + hi) / 2; if (F([Math.sin(a) * mid, y, Math.cos(a) * mid]) > 0) hi = mid; else lo = mid; } return lo; };
-const waistF = (p) => Math.min(jeansF(p), trunkOnly(ax(p))), BELT_Y = 57.3;
+const waistF = (p) => Math.min(jeansF(p), trunkOnly(ax(p))), BELT_Y = 56.9;
 const beltAt = (a, out = 0, dy = 0) => { const R = radial(waistF, BELT_Y, a) + out; return [Math.sin(a) * R, BELT_Y + dy, Math.cos(a) * R]; };
 const belt = new Part(), loops = new Part(), metal = new Part(), glow = new Part();
 { const N = 72, as = Array.from({ length: N }, (_, k) => (k / N) * Math.PI * 2);
   tubeAlong(belt, as.map((a) => beltAt(a, 0.5)), as.map((a) => [Math.sin(a), 0, Math.cos(a)]), [0.6, 1.45], C('leather'), { nu: 10, closed: true });
   for (const dy of [-1.05, 1.05]) tubeAlong(belt, as.map((a) => beltAt(a, 1.05, dy)), as.map((a) => [Math.sin(a), 0, Math.cos(a)]), [0.14, 0.16], C('leatherDark'), { nu: 4, closed: true }); // stitching along both edges
-  for (const a of [0.62, -0.62, 2.25, -2.25, Math.PI]) { const r = [Math.sin(a), 0, Math.cos(a)], pts = [-2.3, -1.6, -0.6, 0.6, 1.6, 2.3].map((dy) => add(beltAt(a, 0), add(mul(r, Math.abs(dy) > 2 ? -0.2 : 1.25), [0, dy, 0]))); tubeAlong(loops, pts, pts.map(() => r), [0.28, 0.75], C('denim'), { nu: 6 }); } // belt loops
+  for (const a of [0.62, -0.62, 2.25, -2.25, Math.PI]) { const r = [Math.sin(a), 0, Math.cos(a)], pts = [-2.1, -1.6, -0.6, 0.6, 1.5, 1.75].map((dy) => add(beltAt(a, 0), add(mul(r, dy < -2 || dy > 1.7 ? -0.2 : 1.25), [0, dy, 0]))); tubeAlong(loops, pts, pts.map(() => r), [0.28, 0.75], C('denim'), { nu: 6 }); } // belt loops (their tops stay under the waistband's edge)
   // the buckle: a square steel frame, a prong, on the front
   { const c = beltAt(0, 1.35), n = 20, sq = (v) => Math.sign(v) * Math.abs(v) ** 0.4, pts = Array.from({ length: n }, (_, k) => { const t = (k / n) * Math.PI * 2; return add(c, [3.0 * sq(Math.cos(t)), 2.4 * sq(Math.sin(t)), 0]); });
     tubeAlong(metal, pts, pts.map(() => Z), [0.55, 0.6], C('metal'), { nu: 8, closed: true });
