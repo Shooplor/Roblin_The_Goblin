@@ -300,7 +300,10 @@ button { cursor: var(--cursor-hand, pointer); }
 :root { --ui-good: #a6e070; --ui-panel: rgba(11, 11, 12, 0.9); }
 /* the title: the working name in the menus' heavy face (a STAND-IN for the designer's lettering) */
 .splash2 .sp-title { width: auto; white-space: nowrap; line-height: 1; font-family: 'Goblin One', 'Black Ops One', var(--font-ui); font-weight: 400; font-size: calc(104 * var(--u)); letter-spacing: 0.04em; color: var(--cream); text-shadow: 0 calc(6 * var(--u)) 0 rgba(0, 0, 0, 0.6), 0 0 calc(24 * var(--u)) rgba(0, 0, 0, 0.6); }
-.splash2 .sp-title { top: calc(190 * var(--u)); }
+.splash2 .sp-title { top: calc(96 * var(--u)); text-align: center; font-size: calc(212 * var(--u)); letter-spacing: 0.02em; line-height: 0.95; }
+/* the title in two lines: the first word huge, the rest smaller under it (the designer, 2026-12-03) */
+.sp-title-big, .sp-title-sub { display: block; }
+.sp-title-sub { font-size: calc(74 * var(--u)); letter-spacing: 0.16em; line-height: 1.1; }
 /* everything that can be worked presses in when used */
 .sp-btn:active, .sp-back:active, .card:active:not(:disabled), .sp-pop .pbtn:active, .sp-ctx-btn:active, .hub-back:active { transform: translateY(calc(2 * var(--u))); filter: brightness(1.3); }
 .mwin:active:not(.locked) { transform: scale(1.02); filter: brightness(1.25); }

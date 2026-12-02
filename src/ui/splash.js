@@ -109,7 +109,9 @@ export class Splash {
     // the title: the game's working name in the menus' heavy face (a STAND-IN: the designer's lettering goes here)
     this.title = el('h1', 'sp-title');
     this.title.id = 'startTitle';
-    this.title.textContent = CONFIG.title.toUpperCase();
+    // two lines (the designer, 2026-12-03): the first word huge, the rest smaller under it
+    const [big, ...rest] = CONFIG.title.toUpperCase().split(' ');
+    this.title.append(el('span', 'sp-title-big', big), ' ', el('span', 'sp-title-sub', rest.join(' ')));
     this.menu = el('div', 'sp-menu');
     this.foot = el('p', 'sp-foot');
     this.foot.id = 'startVersion';

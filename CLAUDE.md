@@ -78,7 +78,7 @@ feel are tuned with the designer, offer to write one.
   helpers live there.
 - **Higher polygon models**, like Kostarium's: soft, rounded, toy-like shapes built by script
   (`tools/lib/soft.mjs`), smooth shading, soft shadows, antialiasing, a little bloom.
-- Letters: **the splash's title is in Goblin One** (the designer, 2026-12-03; Google Fonts, `.splash2 .sp-title` in `src/styles.css`). A pixel font of our own (`src/core/pixelfont.js`) and Jersey 10 on the stand-in menus: both
+- Letters: **the splash's title is in Goblin One, in two lines: ROBLIN huge, THE GOBLIN smaller under it** (the designer, 2026-12-03; the sizes are the programmer's; Google Fonts, `.splash2 .sp-title` in `src/styles.css`). A pixel font of our own (`src/core/pixelfont.js`) and Jersey 10 on the stand-in menus: both
   the last games'. This game's lettering is the designer's to choose.
 
 ## Tech stack
