@@ -213,8 +213,8 @@ prototypes/<name>/  throwaway experiments, each with a README
 
 ## Git
 
-- A local repository only (the designer, 2026-12-02: "it is just a local folder"): no GitHub remote,
-  so nothing is pushed until there is one. Default branch `main`, small working steps, Conventional
+- The cloud repository (the designer, 2026-12-02): https://github.com/Shooplor/Roblin_The_Goblin (`origin`;
+  before that day it was a local folder only). Push `main` after each commit. Default branch `main`, small working steps, Conventional
   Commits (`feat:`, `fix:`, `refactor:`, `docs:`, `test:`, `chore:`).
 - Never commit secrets, `node_modules/` or build output.
 - **Keep the repo clean:** after a build is tested and published, commit and push your own files
