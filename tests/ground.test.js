@@ -96,7 +96,7 @@ test('a rock stops a shot; a rib cage does not', () => {
     const foe = { id: 1, x: 0, z: 6, yaw: 0, hp: N.hp, flash: 0, vx: 0, vz: 0, dead: -1, phase: 0 };
     const solids = [{ x: 0, z: 3, r: 0.8, shots }];
     let hits = 0, spent = 0;
-    for (let i = 0; i < 30; i++) for (const e of stepCombat(c, p, [foe], i === 0, false, 1 / 60, W, M, N, solids)) { if (e.what === 'hit' || e.what === 'kill') hits++; if (e.what === 'spent' && e.rock) { spent++; assert.ok(Math.abs(e.z - 2.2) < 1e-6, 'it stops on the rock\'s near face'); } }
+    for (let i = 0; i < 30; i++) for (const e of stepCombat(c, p, [foe], i === 0, false, 1 / 60, W, M, N, solids)) { if (e.what === 'hit' || e.what === 'kill') hits++; if (e.what === 'spent' && e.rock) { spent++; assert.ok(Math.abs(e.z - (3 - Math.sqrt(0.64 - W.side * W.side))) < 1e-6, 'it stops on the rock\'s near face'); } }
     assert.equal(hits, want);
     assert.equal(spent, shots ? 1 : 0);
   }

@@ -2,7 +2,7 @@
 // his body (legsFor in src/game/player.js)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createCombat, stepCombat, shotMeets, inSwing } from '../src/game/combat.js';
+import { createCombat, stepCombat, shotMeets, inSwing, muzzleOf } from '../src/game/combat.js';
 import { createEnemies, stepEnemies, hurtEnemy } from '../src/game/enemies.js';
 import { createPlayer, movePlayer, legsFor, yawAlong } from '../src/game/player.js';
 import { screenAxes } from '../src/game/camera.js';
@@ -36,6 +36,16 @@ test('gun_shotsFlyWhereHeFaces_andEndAtTheirRange', () => {
   assert.equal(count(ev, 'spent'), 1);
   assert.equal(c.shots.length, 0);
   assert.ok(Math.abs(ev.find((e) => e.what === 'spent').x - (W.muzzle + W.range)) < 1);
+});
+
+test('gun_shotsLeaveThePistolsMouth_aheadAndToHisLeft', () => {
+  const p = createPlayer(P, [2, 3]);
+  p.yaw = 0; // (facing +z: his left is +x)
+  let [x, z] = muzzleOf(p, W);
+  assert.ok(Math.abs(x - (2 + W.side)) < 1e-9 && Math.abs(z - (3 + W.muzzle)) < 1e-9);
+  p.yaw = Math.PI / 2; // (facing +x: his left is -z)
+  [x, z] = muzzleOf(p, W);
+  assert.ok(Math.abs(x - (2 + W.muzzle)) < 1e-9 && Math.abs(z - (3 - W.side)) < 1e-9);
 });
 
 test('gun_enemyInTheWay_isHurtAndDiesAfterItsHealth', () => {

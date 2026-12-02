@@ -48,8 +48,10 @@ const typeOf = (f) => (/\.png$/i.test(f) ? 'image/png' : /\.glb$/i.test(f) ? 'mo
 // in tests/screens/v75; the ground's cracks lossless. Made with ffmpeg, kept in dist/.webp while newer than the
 // PNG; without ffmpeg the PNG goes in as before)
 // (the HUD's and the menus' painted wear, hud_*.png and ui_*.png, lossless too: its masks cut the cards' outlines - 2026-11-28)
-// (Roblin's sprite sheets - the tryout, assets/sprites - lossless too: their see-through edges are cut exactly)
-const WEBP = { portrait: ['-quality', '88'], 'ground_cracks.png': ['-lossless', '1'], hud: ['-lossless', '1'], sprites: ['-lossless', '1'] };
+// (Roblin's sprite sheets - the tryout, assets/sprites: lossy at quality 80, the designer, 2026-12-02: "lower it as
+// much as it still looks okay" - 6.7 -> 1.5 MB; judged side by side in tests/screens/spriteq, 75 dulled his eye.
+// Only the colours lose: WebP keeps what is see-through exact, so his outline is cut as before)
+const WEBP = { portrait: ['-quality', '88'], 'ground_cracks.png': ['-lossless', '1'], hud: ['-lossless', '1'], sprites: ['-quality', '80', '-compression_level', '6'] };
 const cache = path.join(root, 'dist', '.webp');
 function webpOf(src, opts) {
   const out = path.join(cache, path.basename(src).replace(/\.png$/i, '.webp'));

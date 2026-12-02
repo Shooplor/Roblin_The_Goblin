@@ -67,13 +67,15 @@ const p0 = await G(() => window.__game.player);
 await page.mouse.down();
 await sleep(1000);
 const p1 = await G(() => window.__game.player), c1 = await G(() => window.__game.cam);
+const a = await tally(); // (read before the picture: taking it takes time, and the gun goes on firing)
 await shot('firing');
-const a = await tally();
 check(Math.abs(a.shots - W.rate) <= 2, `the left button held for a second: ${a.shots} shots (${W.rate} a second), one press`);
 check((await G(() => window.__game.combat)).shots > 0, 'shots are in the air');
+check((await G(() => window.__game.fx)).drawn >= 2, 'and drawn: the bolt, its glow, its trail');
 await page.mouse.up(); await sleep(600);
 const b = await tally(); await sleep(400);
 check((await tally()).shots === b.shots, 'let go: it stops');
+check((await G(() => window.__game.fx)).drawn === 0, 'and nothing of the shots is left in the picture a second after');
 // every shot is felt: he is shoved back from where he fires, and the picture jolts and comes back
 {
   const back = (p0.x - p1.x) * Math.sin(p1.yaw) + (p0.z - p1.z) * Math.cos(p1.yaw), want = (a.shots * W.recoil) / CONFIG.player.pushStop;
@@ -84,6 +86,28 @@ check((await tally()).shots === b.shots, 'let go: it stops');
   check(p2.push[0] === 0 && p2.push[1] === 0 && p2.speed === 0, 'he stands again');
 }
 check((await sounds()).includes('shot'), 'a shot has its sound');
+
+// ---- shots leave the pistol's mouth: the rules' point (CONFIG.weapon.muzzle / side / height) is where the model's
+// pistol ends while he holds it out, and the flash and each shot are drawn from the mouth as drawn
+{
+  const off = () => G(() => { const g = window.__game, p = g.player, m = g.muzzle, f = g.fx.flashAt, h = g.heightAt(p.x, p.z), s = Math.sin(p.yaw), c = Math.cos(p.yaw);
+    const rel = (v) => v && [(v[0] - p.x) * s + (v[2] - p.z) * c, (v[0] - p.x) * c - (v[2] - p.z) * s, v[1] - h];
+    return { mouth: rel(m), flash: rel(f), sprites: !!g.sprites?.on }; });
+  const had = (await off()).sprites;
+  await G(() => window.__game.debug.sprites(false)); await sleep(300);
+  const m = (await off()).mouth;
+  if (m) {
+    check(Math.abs(m[0] - W.muzzle) < 0.04 && Math.abs(m[1] - W.side) < 0.04 && Math.abs(m[2] - W.height) < 0.04, `the pistol's mouth on his model (${m.map((v) => v.toFixed(2)).join(' / ')} m ahead / left / up) is where shots leave by the rules (${W.muzzle} / ${W.side} / ${W.height})`);
+    for (const pics of [false, true]) {
+      if (pics && !had) continue;
+      await G((on) => window.__game.debug.sprites(on), pics); await sleep(200);
+      await page.mouse.down(); await sleep(160); const o = await off(); await page.mouse.up(); await sleep(500);
+      const d = Math.hypot(o.flash[0] - o.mouth[0], o.flash[1] - o.mouth[1], o.flash[2] - o.mouth[2]);
+      check(d < 0.2, `${pics ? 'his pictures' : 'his model'}: the flash is at the pistol's mouth (${d.toFixed(2)} m off, the kick between them)`);
+    }
+  }
+  await G((on) => window.__game.debug.sprites(on), had);
+}
 
 // ---- a shot kills what is in the way: an enemy put where he aims
 {

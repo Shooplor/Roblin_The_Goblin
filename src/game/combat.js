@@ -15,8 +15,12 @@ export function createCombat() {
   return { shots: [], wait: 0, swing: -1, struck: false, rest: 0 };
 }
 
-// where a shot leaves the gun: W.muzzle metres in front of the player, the way he faces
-export const muzzleOf = (p, W) => [p.x + Math.sin(p.yaw) * W.muzzle, p.z + Math.cos(p.yaw) * W.muzzle];
+// where a shot leaves the gun: the pistol's mouth - W.muzzle metres in front of the player, the way he
+// faces, and W.side to his left (the pistol is in his left hand)
+export const muzzleOf = (p, W) => {
+  const s = Math.sin(p.yaw), c = Math.cos(p.yaw), k = W.side || 0;
+  return [p.x + s * W.muzzle + c * k, p.z + c * W.muzzle - s * k];
+};
 
 // how far along a shot's step (from [x, z] along the unit [dx, dz], len metres) it meets a circle of
 // radius r at [cx, cz]: the distance, or -1 (it misses)

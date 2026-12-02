@@ -103,11 +103,11 @@ await run(M.time * (1 - V.cutAt) + 0.3);
 
 // ---- T switches to the model and back, and makes no shader
 await G(() => window.__game.debug.film(false));
-await page.keyboard.press('KeyT'); await sleep(150);
-check((await sp()).on === false, 'T: the model');
+await page.keyboard.press('KeyR'); await sleep(150);
+check((await sp()).on === false, 'R: the model');
 { const seen = await G(() => { let n = 0; window.__game.scene.getObjectByName('player').traverse((o) => { if (o.isMesh && o.material.colorWrite) n++; }); return n; }); check(seen > 0, 'with the model on, it is drawn'); }
-await page.keyboard.press('KeyT'); await sleep(150);
-check((await sp()).on === true, 'T again: the pictures');
+await page.keyboard.press('KeyR'); await sleep(150);
+check((await sp()).on === true, 'R again: the pictures');
 check((await G(() => window.__game.programs)) === programs, `no shader made during play (a hitch): ${programs} -> ${await G(() => window.__game.programs)}`);
 
 // ---- FILM=1: frames for the GIFs, 30 a second of game time, close on him

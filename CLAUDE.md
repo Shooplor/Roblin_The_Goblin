@@ -105,7 +105,8 @@ src/
   world/            what is drawn: the map (arena.js; its rocks' and bones' shapes: props.js), Roblin (roblinView.js; playerView.js is the stand-in
                     of blocks, used only if his model does not load), the enemies, shots and swing
                     (fightView.js)
-  fx/               particles, decals, combat effects (bolts, muzzle flashes, blasts: not wired yet)
+  fx/               the gun's shot (shotFx.js: flash, bolt, trail, where it lands); particles, decals and the
+                    earlier games' combat effects (not wired)
   input/            keyboard, mouse, controller -> abstract actions
   ui/               the pixel cursor (menus are stand-ins in index.html + styles.css)
   audio/            sound (Web Audio API)
@@ -241,6 +242,29 @@ prototypes/<name>/  throwaway experiments, each with a README
 
 ## Decisions
 
+- 2026-12-02, V0.0.0.11-12 (the designer: "The player plays with a regular 3D model mode, so not the
+  directional sprites ... Add a stop motion effect"; then "toggle between playing with a 3D model and playing
+  with a sprite sheet. Toggle it on the R key"; the sheets: "lower it as much as it still looks okay"):
+  **the game starts with Roblin's 3D model, in stop-motion.** He is posed `CONFIG.player.view.stop.fps` (12)
+  times a second and held between (`src/world/roblinView.js`): his joints and the way he faces. Where he
+  stands is NOT held (he would stutter over the floor), and a shot or a cut is posed in the frame it begins.
+  **R** switches the model and the sprite sheets (the tryout; also the controller's up arrow); **T** switches
+  the stop-motion (the model's only: the sprites have their own few pictures per move). The sheets go into
+  the build as WebP at quality 80 (`tools/build-artifact.mjs`: 6.7 -> 1.5 MB, the build 14.2 -> 7.4 MB; 75
+  dulled his eye; their see-through outline stays exact). The programmer's choices, NOT the designer's: 12 a
+  second, T for the stop-motion, quality 80. Known: his feet slide a little between poses; neither switch is
+  remembered after a reload; the stand-in enemies are not in stop-motion.
+
+- 2026-12-02 (the designer, on GIFs 101-106 of three looks: "Look 1, plasma bolt"): **the shot is a green
+  plasma bolt, drawn as flat 2D pictures** (`src/fx/shotFx.js`): a star-shaped flash at the pistol's mouth, a
+  drop-shaped bolt with a ragged tail and a faint glow under it on the ground, a thin fading line behind it,
+  sparks, a ragged ring where it lands. One sheet painted in code at boot, one instanced draw, its pictures
+  changing 15 times a second (stop-motion). The stand-in bar, star and bursts are gone from
+  `src/world/fightView.js` (it keeps the stand-in enemies and the swing's arc). Every number is the
+  programmer's (`CONFIG.weapon.fx`). Not chosen, and removed: a hot yellow slug with smoke (look 2), a fat
+  ball of plasma (look 3). Open: the flash does not light Roblin himself (no light may be added in play; one
+  made at boot and dimmed would do it), the shot's sound is the old one, never seen in a sandstorm.
+
 - 2026-12-02 (the designer: "just a tryout, if we can make rendered 2D images of our goblin character in all
   12 directions, and you put them in the game as 2D sprites from those 3D renders ... this Diablo 1 looking
   style ... keep the movement that we have now"; later that day: the game is played with the model, "not the
@@ -260,6 +284,16 @@ prototypes/<name>/  throwaway experiments, each with a README
   well"): **how Roblin plays and the sandstorms are approved as they are** - his size, the swing's timing,
   the shot's kick, shove and jolt, and the storms' strength, timing and look. No longer waiting; change
   them only when asked.
+
+- 2026-12-02 (the designer: "the shots do not exit the gun exactly where they should"): **shots leave the
+  pistol's mouth.** Where that is was a guess (0.8 m ahead, 0.9 m up, the middle of his body); now it is
+  measured on his model: `CONFIG.weapon.muzzle` 0.96 / `side` 0.04 / `height` 1.15, and
+  `tools/smoke-combat.mjs` checks the model and the numbers still agree (rebuild the model: run it). The
+  flash and each shot are DRAWN from the mouth as drawn that frame (`roblinView.muzzle`, `mouthNow` in
+  `src/main.js`; a shot comes onto its true line over `weapon.merge` metres), and a streak is never
+  longer than the way it has flown (its tail reached back through him). Not covered: with his PICTURES
+  on (the sprites tryout) the first picture of a shot is already the kick, so the flash stands ahead of
+  the drawn pistol: the tryout's `shotAt` needs a picture of the moment of firing.
 
 - 2026-12-02, V0.0.0.10 (the designer: "sandstorms that are coming like in waves, which partially affect
   visibility of the player, but they also are more there for flavor, with some nice granular particular

@@ -28,6 +28,7 @@ import { Sfx } from './audio/sfx.js';
 import { buildArena } from './world/arena.js';
 import { buildPlayer } from './world/playerView.js';
 import { buildRoblin } from './world/roblinView.js';
+import { buildShotFx } from './fx/shotFx.js';
 import { buildFight } from './world/fightView.js';
 import { loadRoblinSprites, buildRoblinSprites } from './world/roblinSprites.js';
 import { ROBLIN_SPRITES } from './world/roblinSprites.data.js';
@@ -127,6 +128,7 @@ const tally = { shots: 0, swings: 0, hits: 0, kills: 0 }; // (the tests: what ha
 // (it faces the point under the cursor) or the right stick (it faces along the stick, and keeps
 // facing there when the stick is let go)
 const aim = { by: null, yaw: null };
+let shotFx = null; // (the gun's shot as drawn: src/fx/shotFx.js)
 let arena = null, playerView = null, fight = null, stormView = null; // built in boot()
 // A TRYOUT (CONFIG.player.sprites): Roblin as 2D pictures rendered from his model. Both are there from boot; the
 // one not wanted is not seen (the pictures shrunk to nothing; the model drawn into nothing - it still throws his shadow)
@@ -135,6 +137,18 @@ function showSprites(on) {
   if (!spriteView) return;
   spriteView.show(on);
   for (const m of rigMats) { m.colorWrite = !on; m.depthWrite = !on; }
+}
+// where the pistol's mouth is DRAWN now (shots and their flash start there): on his model; with his pictures on, the
+// model's mouth turned round him to the facing the upper body's picture shows (one of CONFIG.player.sprites.dirs)
+const mouth = new THREE.Vector3();
+function mouthNow() {
+  if (!playerView?.muzzle) return null; // (the stand-in of blocks: where the rules have it)
+  playerView.muzzle(mouth);
+  if (spriteView?.state.on) {
+    const a = (spriteView.state.dirU * Math.PI * 2) / P.sprites.dirs - player.yaw, s = Math.sin(a), c = Math.cos(a), dx = mouth.x - player.x, dz = mouth.z - player.z;
+    mouth.x = player.x + dx * c + dz * s; mouth.z = player.z - dx * s + dz * c;
+  }
+  return mouth;
 }
 const played = []; // (the tests: the sounds played)
 sfx.onPlay = (name) => { if (DEBUG) played.push(name); };
@@ -197,6 +211,7 @@ function readAim() {
 function update(dt) {
   input.poll(); // (the controller)
   if (input.was('toggleUi')) document.body.classList.toggle('noUi');
+  if (input.was('stopMotion') && playerView?.stopMotion) { playerView.stopMotion(!playerView.stopMotion()); sfx.play('ui'); }
   if (input.was('sprites') && spriteView) { showSprites(!spriteView.state.on); sfx.play('ui'); }
   if (flow.state === 'playing') {
     if (input.was('pause')) { flow.go('paused'); sfx.play('pause'); }
@@ -207,7 +222,7 @@ function update(dt) {
     stepEnemies(enemies, player, dt, hold.enemies ? STILL : N, A, rng, ground.solids);
     // the two attacks: the gun while its button is held, the swing on its button's press
     for (const e of stepCombat(combat, player, enemies.list, input.is('fire'), input.was('melee'), dt, W, M, N, ground.solids)) {
-      fight.on(e);
+      shotFx.on(e);
       if (e.what === 'shot') {
         tally.shots++; sfx.play('shot');
         // every shot is felt: he is shoved back along the floor, and the picture jolts the same way
@@ -228,6 +243,7 @@ function update(dt) {
   playerView?.update(player, combat, vdt, ground.heightAt(player.x, player.z));
   spriteView?.update(player, combat, vdt, ground.heightAt(player.x, player.z));
   fight?.update(enemies, combat, player, vdt);
+  shotFx?.update(combat, vdt, mouthNow(), camera);
   // the storm: its sand over the picture, the sun dimmed by it, the wind heard (not in the menus)
   const gust = gustOf(storm.t, S);
   stormView?.update(storm, cam.x, cam.z, gust);
@@ -294,11 +310,15 @@ async function boot() {
   }
   fight = buildFight(N, W, M, ground.heightAt); // (the enemies, the shots, the swing: all made now)
   scene.add(fight.group);
+  shotFx = buildShotFx(W, ground.heightAt); // (the gun's shot: its flash, bolt, trail and where it lands - all made now)
+  renderer.initTexture(shotFx.sheet);
+  scene.add(shotFx.mesh);
   stormView = buildStorm(S); // (the sandstorm's haze and grains: there from the start, see-through in the calm)
   stormView.setSize(window.innerWidth, window.innerHeight);
   scene.add(stormView.group);
   playerView.update(player, combat, 0, ground.heightAt(player.x, player.z));
   fight.update(enemies, combat, player, 0);
+  shotFx.update(combat, 0, null, camera);
   placeCamera();
   await step(0.7);
   // everything that first shows in play is compiled now, behind the loading screen (no hitch the
@@ -333,8 +353,10 @@ if (DEBUG) {
     get combat() { return { shots: combat.shots.length, swing: combat.swing, wait: combat.wait }; },
     get enemies() { return enemies.list.map((e) => ({ ...e })); },
     get tally() { return { ...tally }; },
-    get fx() { return fight.state; },
+    get fx() { return { ...fight.state, ...shotFx.state }; },
     get cam() { return { ...cam }; },
+    get muzzle() { const v = mouthNow(); return v ? [v.x, v.y, v.z] : null; }, // (the pistol's mouth as drawn)
+    get stopMotion() { return playerView.stopMotion?.() ?? null; }, get poses() { return playerView.poses ?? null; },
     get sprites() { return spriteView ? { ...spriteView.state } : null; },
     get storm() { return { ...storm }; },
     get sounds() { return played.slice(); },

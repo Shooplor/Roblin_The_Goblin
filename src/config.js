@@ -4,7 +4,7 @@
 export const CONFIG = {
   title: 'Roblin the Goblin', // working name, from the folder (the designer names the game)
   // the version: bumped with every build (0.0.0.N); shown on the start panel and in the pause menu
-  meta: { version: '0.0.0.10' },
+  meta: { version: '0.0.0.12' },
 
   // ---------------------------------------------------------------- the picture
   render: {
@@ -117,12 +117,16 @@ export const CONFIG = {
     // the same for a shot's kick coming over the rest (so quick that a single shot kicks whole); cutIn /
     // cutOut: the same for the machete's cut coming over the rest and leaving; grab / put: the parts of the
     // cut's clip (0..1) between which the machete is in his hand; cutAt: a moment of it with the machete
-    // surely in his hand; metal: the most "metal" a material may be (there is no sky to mirror: more goes black).
-    view: { blend: 12, shotIn: 90, cutIn: 40, cutOut: 14, grab: 0.158, put: 0.842, cutAt: 0.45, metal: 0.35 },
+    // surely in his hand; mouthDeep: how deep (m, as built) the front of the pistol counts as its mouth; metal: the most "metal" a material may be (there is no sky to mirror: more goes black).
+    view: { blend: 12, shotIn: 90, cutIn: 40, cutOut: 14, grab: 0.158, put: 0.842, cutAt: 0.45, metal: 0.35, mouthDeep: 0.012,
+      // stop: the stop-motion of his model (the designer, 2026-12-02: "Add a stop motion effect"): he is posed
+      // only fps times a second and held between (24 = a film, 12 = a puppet film, 8 = very jerky);
+      // on: it starts that way; T switches it while playing. The number is the programmer's.
+      stop: { on: true, fps: 12 } },
     // A TRYOUT (the designer, 2026-12-02: "rendered 2D images of our goblin in all 12 directions ... as 2D
     // sprites ... this Diablo 1 looking style"): Roblin drawn as flat pictures rendered from his model
     // (tools/bake-sprites.mjs -> assets/sprites; shown by src/world/roblinSprites.js). The game's rules and
-    // his movement are untouched; T (or the controller's up arrow) switches between the pictures and the
+    // his movement are untouched; R (or the controller's up arrow) switches between the pictures and the
     // model. EVERY number is the programmer's. on: the pictures show from the start; dirs: how many ways
     // he can face; px: picture dots per metre of the game (72 = about one dot per screen dot on a 1080
     // line screen: bigger = finer, and four times the memory for twice the number); frames: pictures in
@@ -142,13 +146,30 @@ export const CONFIG = {
 
   // ---------------------------------------------------------------- the two attacks (FIRST GUESSES: src/game/combat.js)
   // The gun, on a button HELD (R2 / the left mouse button). rate: shots a second; speed: m/s; range: how
-  // far a shot flies (m); damage: per shot; radius: the shot's own size (m); muzzle: how far in front of
-  // him it leaves the gun (m), height: how high (m); knock: how hard it pushes what it hits (m/s);
-  // color / length / width: the shot as drawn; flash: seconds the muzzle flash shows. recoil: how hard each
+  // far a shot flies (m); damage: per shot; radius: the shot's own size (m); muzzle / side / height: where it
+  // leaves the gun - metres in front of him, to his left, and up: MEASURED on his model, the pistol's
+  // mouth as he holds it out (tools/smoke-combat.mjs checks they still match; V0.0.0.10 and before had
+  // 0.8 / 0 / 0.9, the middle of his body: the designer saw the shots leave beside the gun); merge: over
+  // how many metres of its flight a shot drawn from the pistol's mouth as it is at that moment (his step
+  // bobs it) comes onto its true line; knock: how hard it pushes what it hits (m/s);
+  // recoil: how hard each
   // shot shoves HIM back along the floor (m/s; the designer, V0.0.0.6: yes to a push back - 0.45 with
   // player.pushStop 14 is about 3 cm a shot, 0.2 m/s while the gun is held: the programmer's numbers;
   // V0.0.0.7 had 1.2, the designer: "much less").
-  weapon: { rate: 7, speed: 38, range: 26, damage: 1, radius: 0.12, muzzle: 0.8, height: 0.9, knock: 1.5, color: 0x9dff5a, length: 1.3, width: 0.14, flash: 0.05, recoil: 0.45 },
+  weapon: { rate: 7, speed: 38, range: 26, damage: 1, radius: 0.12, muzzle: 0.96, side: 0.04, height: 1.15, merge: 2.5, knock: 1.5, recoil: 0.45,
+    // fx: the shot as drawn (src/fx/shotFx.js) - the PLASMA BOLT the designer chose (2026-12-02, look 1 of GIFs
+    // 101-106). Every number is the programmer's. fps: how many times a second its pictures change (stop-motion);
+    // bright: how much brighter than its colour it is drawn (it blooms); tint / sparkTint: its colour and its
+    // sparks'; lift: metres its glow lies over the ground. flash: at the pistol's mouth - size (m), life (s), and
+    // its light on the ground (ground: m across, groundAlpha: how strong). bolt: len / wide (m). under: the
+    // bolt's glow on the ground. trail: a fading line left every `every` m of flight, life (s), len / wide (m),
+    // alpha. sparks: how many at the mouth (shot) and where it lands (hit), size (m), speed and up (m/s), fall
+    // (m/s2), life (s, the longest). hit: where it lands - size (m), life (s), its light on the ground, and how
+    // much bigger on a kill / smaller when it only ran out of range (spent).
+    fx: { fps: 15, bright: 1.6, tint: 0x6dff2e, sparkTint: 0xc8ff8a, lift: 0.04,
+      flash: { size: 1.7, life: 0.075, ground: 2.4, groundAlpha: 0.26 }, bolt: { len: 1.7, wide: 0.95 }, under: { size: 1.2, alpha: 0.13 },
+      trail: { every: 0.55, life: 0.14, len: 0.9, wide: 0.3, alpha: 0.45 }, sparks: { shot: 3, hit: 7, size: 0.13, speed: 9, up: 2.6, fall: 11, life: 0.38 },
+      hit: { size: 1.5, life: 0.13, ground: 2.0, groundAlpha: 0.24, kill: 1.6, spent: 0.55 } } },
   // The melee swing, on a button PRESS (R1 / the right mouse button / Space). range: how far it reaches
   // (m); arc: how wide, degrees; damage; time: how long the swing lasts (s); hitAt: when in it the blow
   // lands (s) - 0.6 and 0.25 since V0.0.0.5: the whole of Roblin's draw, cut and sheathe, the blow in the middle of

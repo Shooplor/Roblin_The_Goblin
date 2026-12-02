@@ -54,6 +54,20 @@ export function buildRoblin(m, P, W, M) {
   whole.play(); whole.time = V.cutAt * m.clips.melee.duration; mixer.update(0); group.updateMatrixWorld(true);
   const knifeInHand = rel(B.wristR, B.knife);
   whole.stop(); mixer.uncacheAction(m.clips.melee);
+  // the pistol's mouth, in the pistol's own space: found on its mesh while he holds it out (the `shoot`
+  // clip's first key: the barrel looks ahead, +z) - the middle of the corners furthest forward
+  const mouth = new THREE.Vector3();
+  {
+    const aimed = mixer.clipAction(m.clips.shoot);
+    aimed.play(); aimed.time = 0; mixer.update(0); group.updateMatrixWorld(true);
+    const mesh = bone('roblin_gun'), pos = mesh?.geometry.attributes.position, p = new THREE.Vector3(), pts = [];
+    let far = -Infinity;
+    if (pos && mesh.isSkinnedMesh) for (let i = 0; i < pos.count; i++) { mesh.applyBoneTransform(i, p.fromBufferAttribute(pos, i)); p.applyMatrix4(mesh.matrixWorld); pts.push(p.clone()); far = Math.max(far, p.z); }
+    const front = pts.filter((v) => v.z > far - V.mouthDeep * P.scale);
+    for (const v of front) mouth.add(v);
+    if (front.length) mouth.divideScalar(front.length).applyMatrix4(new THREE.Matrix4().copy(B.gun.matrixWorld).invert());
+    aimed.stop(); mixer.uncacheAction(m.clips.shoot);
+  }
 
   const lower = {}, upper = {};
   for (const g of GAITS) { lower[g] = act(half(m.clips[g], true)); upper[g] = act(half(m.clips[g], false)); }
@@ -61,6 +75,10 @@ export function buildRoblin(m, P, W, M) {
   const DUR = Object.fromEntries(Object.entries(m.clips).map(([k, c]) => [k, c.duration]));
 
   let idleT = 0, back = 0, firing = 0, cutting = 0, cutT = 0;
+  // the stop-motion (V.stop): his pose is set only so many times a second and held between, like a puppet
+  // moved by hand and photographed. Where he stands is NOT held (he would stutter over the floor); a shot
+  // and a cut are posed in the frame they begin, never a held frame late.
+  let since = 0, posed = false, lastWait = 0, wasSwinging = false, poses = 0, stop = V.stop.on;
   const q = new THREE.Quaternion(), qp = new THREE.Quaternion(), qi = new THREE.Quaternion(), mat = new THREE.Matrix4(), inv = new THREE.Matrix4();
   // a joint turned round the upright by `a`, whatever its parents are doing (qp: its parent's turn in the figure's own space)
   // (the mixer writes a joint only when its clips' answer has changed: a frame it leaves alone still holds
@@ -77,10 +95,14 @@ export function buildRoblin(m, P, W, M) {
 
   return {
     group,
+    // where the pistol's mouth is now, in the world (after update): into `out`
+    muzzle(out) { return out.copy(mouth).applyMatrix4(B.gun.matrixWorld); },
+    get poses() { return poses; }, // (the tests: how many times he was posed anew)
+    // the stop-motion on or off while playing (T); asked without a word: is it on?
+    stopMotion(on) { if (on !== undefined) stop = !!on; return stop; },
     // p: the player's state; c: his attacks' (or null); dt: seconds; y: how high the ground is under him
     update(p, c, dt, y = 0) {
       group.position.set(p.x, y, p.z);
-      group.rotation.y = p.legYaw;
       const ease = (rate) => Math.min(1, dt * rate);
       // the gait: how much of each, forwards or backwards
       const w = gaitWeights(p.speed, P);
@@ -94,6 +116,13 @@ export function buildRoblin(m, P, W, M) {
       const shot = !!c && c.wait > 0 && !swinging;
       firing += ((shot ? 1 : 0) - firing) * ease(shot ? V.shotIn : V.blend); // (in at once: the kick's top is in the shot's first frames - eased in, a single shot had almost none)
       const kc = cutting, ks = firing * (1 - kc), kg = (1 - kc) * (1 - firing);
+      // stop-motion: is he posed anew in this frame? If not he is held as he was, only carried along
+      const began = (!!c && c.wait > lastWait) || (swinging && !wasSwinging);
+      lastWait = c ? c.wait : 0; wasSwinging = swinging;
+      since += dt;
+      if (stop && posed && !began && since < 1 / V.stop.fps) { group.updateMatrixWorld(true); return; }
+      since = began ? 0 : since % (1 / V.stop.fps); posed = true; poses++;
+      group.rotation.y = p.legYaw;
       for (const g of GAITS) {
         const t = g === 'idle' ? idleT : p.phase * DUR[g];
         lower[g].time = t; lower[g].setEffectiveWeight(G[g]);
@@ -111,6 +140,7 @@ export function buildRoblin(m, P, W, M) {
       carry(B.gun, B.wristL, gunInHand);
       const held = kc > 0.5 && cutT >= V.grab && cutT <= V.put;
       carry(B.knife, held ? B.wristR : B.pelvis, held ? knifeInHand : knifeOnHip);
+      B.gun.updateMatrixWorld(true); // (so muzzle() reads where the pistol is this frame)
     },
   };
 }
