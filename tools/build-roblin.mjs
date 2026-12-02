@@ -399,11 +399,12 @@ function footAt(s, x, z, lift = 0, pitch = 0, yaw = 0) {
   for (const r of SOLE) { const y = qRot(q, s === 'l' ? r : mir(r))[1]; if (y < low) low = y; }
   return { p: [x, ANK[1] + REST_LOW - low + lift, z], q };
 }
+const MISS = { n: 0 };
 function finish(turn, move, feet = {}) {
   for (const k of Object.keys(GRIPQ)) { turn[k + '_l'] ||= GRIPQ[k]; turn[k + '_r'] ||= mq(FISTQ[k]); }
   for (const s of ['l', 'r']) {
     const f = feet[s] || {}, p = f.p || B['ankle_' + s].at;
-    sk.reach(turn, move, 'hip_' + s, 'knee_' + s, 'ankle_' + s, p, f.pole || [s === 'l' ? 0.3 : -0.3, 0, 1]);
+    if (!sk.reach(turn, move, 'hip_' + s, 'knee_' + s, 'ankle_' + s, p, f.pole || [s === 'l' ? 0.3 : -0.3, 0, 1])) MISS.n++; // (a foot the leg cannot reach: counted, and told with the clips' measures)
     sk.face(turn, move, 'ankle_' + s, f.q || qId);
   }
   if (!turn.gun) { const W = sk.world(turn, move); turn.gun = W.wrist_l.q; move.gun = sub(W.grip_l.p, GRIP); } // the pistol lies in his left hand
@@ -412,21 +413,21 @@ function finish(turn, move, feet = {}) {
 const split = (axis, a, parts) => parts.map((k) => qAxis(axis, a * k));
 // the trunk, the head and both arms with the pistol up: yaw - the chest turned (-: his gun shoulder forward), lean - bent forward,
 // gun - the pistol's hand moved from its place (cm), kick - the muzzle thrown up (rad), rArm - the free arm swung (+: back), rBend - its elbow
-function upper(turn, move, { yaw = -0.3, lean = 0.22, gun = [0, 0, 0], kick = 0, rArm = 0, rBend = 0.85, nod = 0.05 } = {}) {
-  upperTrunk(turn, move, yaw, lean, nod);
+function upper(turn, move, { yaw = -0.3, lean = 0.22, gun = [0, 0, 0], kick = 0, rArm = 0, rBend = 0.85, nod = 0.05, roll = 0 } = {}) {
+  upperTrunk(turn, move, yaw, lean, nod, roll);
   turn.shoulder_r = qMul(qAxis(X, 0.2 + rArm), qAxis(Z, -0.12)); turn.elbow_r = qAxis(ELB.r, rBend); turn.wrist_r = qAxis(mir(hFz), -0.2);
   const W = sk.world(turn, move);
   sk.reach(turn, move, 'shoulder_l', 'elbow_l', 'wrist_l', add(add(W.shoulder_l.p, AIM), gun), AIM_POLE);
   sk.face(turn, move, 'wrist_l', qMul(qAxis(X, -kick), QGUN));
 }
 const AIM = [-6, -3.5, 34.5], AIM_POLE = [0.7, -1, -0.2];
-function upperTrunk(turn, move, yaw, lean, nod) {
-  turn.spine = qMul(qAxis(Y, yaw * 0.4), qAxis(X, lean * 0.5)); turn.chest = qMul(qAxis(Y, yaw * 0.6), qAxis(X, lean * 0.5));
+function upperTrunk(turn, move, yaw, lean, nod, roll = 0) { // (roll: the hips' tilt, taken back out so the shoulders stay level)
+  turn.spine = qMul(qMul(qAxis(Y, yaw * 0.4), qAxis(X, lean * 0.5)), qAxis(Z, -roll * 0.5)); turn.chest = qMul(qMul(qAxis(Y, yaw * 0.6), qAxis(X, lean * 0.5)), qAxis(Z, -roll * 0.5));
   turn.neck = qMul(qAxis(Y, -yaw * 0.45), qAxis(X, -lean * 0.45));
   sk.face(turn, move, 'head', qAxis(X, nod));
 }
 const TAU = Math.PI * 2;
-const IDLE = 2.4, STRIDE = { walk: 0.6, run: 1.3 }, WALK = STRIDE.walk / 1.6, RUN = STRIDE.run / 5; // (strides: m gone in one round of two steps - what his short legs can reach; the lengths of the clips: at CONFIG.player.walk and .speed)
+const IDLE = 2.4;
 // kick: a shot's recoil (0..1); hurt: thrown back by a hit (0..1)
 function idle(t, kick = 0, hurt = 0) {
   const b = Math.sin((TAU * t) / IDLE), turn = {}, move = { pelvis: [0.5, -6 + 0.45 * b - 2.5 * hurt, -1 - 4 * hurt] };
@@ -436,22 +437,31 @@ function idle(t, kick = 0, hurt = 0) {
     gun: [-2 * hurt, 0.25 * Math.cos((TAU * t) / IDLE) + 0.9 * kick - 5 * hurt, -3.4 * kick - 7 * hurt], kick: 0.17 * kick + 0.4 * hurt });
   return finish(turn, move, { l: footAt('l', 15, 7, 0, 0, 0.2), r: footAt('r', -15, -6, 0, 0, -0.3) });
 }
-// a gait in place (the game moves him): on: the part of a round a foot is down; sweep: how far it slides back while down (= stride x on)
-function gait(t, T, { on, sweep, liftH, drop, bob, bobAt, sway, twist, lean, pitch, arm, bend, toeOff, toeUp, gunBob }) {
-  const ph = (t / T) % 1, turn = {}, feet = {};
-  for (const [s, o, x] of [['l', 0, 10.5], ['r', 0.5, -10.5]]) {
-    const u = (ph + o) % 1;
-    if (u < on) { const k = u / on; feet[s] = footAt(s, x, sweep / 2 - sweep * k, 0, -toeUp * (1 - sstep(0, 0.18, k)) + toeOff * sstep(0.68, 1, k)); }
-    else { const v = (u - on) / (1 - on), e = v * v * (3 - 2 * v); feet[s] = footAt(s, x, -sweep / 2 + sweep * e, liftH * Math.sin(Math.PI * v) ** 0.9, lerp(toeOff, -toeUp, sstep(0.05, 0.8, v))); }
+// a gait in place (the game moves him). on: the part of a round a foot is down; the foot slides back stride x on while down
+// (so it does not slip), from `front` cm ahead of the hip. Long steps: the hips turn and tip with the legs, the back foot rolls
+// up onto its toes before it leaves, the front one lands on its heel.
+function gait(t, T, o) {
+  const ph = (t / T) % 1, turn = {}, feet = {}, sweep = o.stride * 100 * o.on;
+  for (const [s, off, x] of [['l', 0, o.width], ['r', 0.5, -o.width]]) {
+    const u = (ph + off) % 1;
+    if (u < o.on) { const k = u / o.on; feet[s] = footAt(s, x, o.front - sweep * k, 0, -o.toeUp * (1 - sstep(0, 0.22, k)) + o.toeOff * sstep(0.55, 1, k)); }
+    else {
+      const v = (u - o.on) / (1 - o.on), e = v * v * (3 - 2 * v);
+      const pitch = o.toeOff * (1 - sstep(0.25, 0.7, v)) + o.kick * Math.sin(Math.PI * clamp01(v / 0.7)) - o.toeUp * sstep(0.6, 1, v);
+      feet[s] = footAt(s, x, o.front - sweep + sweep * e, o.lift * Math.sin(Math.PI * v ** o.early), pitch);
+    }
   }
-  const c2 = Math.cos(2 * TAU * (ph - bobAt)), tw = -twist * Math.cos(TAU * ph);
-  const move = { pelvis: [sway * Math.sin(TAU * (ph - 0.05)), -drop + bob * c2, -1] };
-  turn.pelvis = qMul(qAxis(Y, tw), qAxis(X, pitch));
-  upper(turn, move, { yaw: -0.3 - tw * 0.85, lean, gun: [0, gunBob * c2, 0], rArm: -arm * Math.cos(TAU * ph), rBend: bend });
+  const c2 = Math.cos(2 * TAU * (ph - o.bobAt)), late = Math.cos(2 * TAU * (ph - o.bobAt - 0.12)), tw = -o.twist * Math.cos(TAU * ph), roll = o.roll * Math.cos(TAU * (ph - o.on / 2));
+  const move = { pelvis: [o.sway * Math.cos(TAU * (ph - o.on / 2)), -o.drop + o.bob * c2, -1] };
+  turn.pelvis = qMul(qMul(qAxis(Y, tw), qAxis(X, o.pitch)), qAxis(Z, roll));
+  turn.ear_l = qAxis(Z, -o.ear * late); turn.ear_r = qAxis(Z, o.ear * late); // the ears bounce a little after the body
+  upper(turn, move, { yaw: -0.3 - tw * 0.85, lean: o.lean + o.leanBob * c2, roll, nod: 0.05 + o.nod * late, gun: [0, o.gunBob * late, 0], rArm: -o.arm * Math.cos(TAU * ph), rBend: o.bend + o.bendSwing * Math.cos(TAU * (ph - 0.08)) });
   return finish(turn, move, feet);
 }
-const walk = (t) => gait(t, WALK, { on: 0.6, sweep: STRIDE.walk * 100 * 0.6, liftH: 4.5, drop: 5.5, bob: 0.7, bobAt: 0.3, sway: 1.0, twist: 0.12, lean: 0.25, pitch: 0.08, arm: 0.3, bend: 0.85, toeOff: 0.35, toeUp: 0.22, gunBob: 0.25 });
-const run = (t) => gait(t, RUN, { on: 0.32, sweep: STRIDE.run * 100 * 0.32, liftH: 10, drop: 7, bob: -1.4, bobAt: 0.16, sway: 0.6, twist: 0.18, lean: 0.4, pitch: 0.16, arm: 0.6, bend: 1.3, toeOff: 0.6, toeUp: 0.12, gunBob: -0.6 });
+const STRIDE = { walk: 0.78, run: 2.0 }; // m gone in one round of two steps (V1 of these clips: 0.6 and 1.3 - the designer: more ground with fewer steps)
+const WALK = STRIDE.walk / 1.6, RUN = STRIDE.run / 5; // the lengths of the clips, at CONFIG.player.walk and .speed
+const walk = (t) => gait(t, WALK, { stride: STRIDE.walk, on: 0.58, front: 19, width: 10, lift: 5, early: 0.9, drop: 4, bob: 1.0, bobAt: 0.29, sway: 1.4, twist: 0.2, roll: 0.07, pitch: 0.08, lean: 0.2, leanBob: 0.015, nod: 0.02, ear: 0.07, arm: 0.42, bend: 0.75, bendSwing: 0.25, toeOff: 0.55, toeUp: 0.3, kick: 0.15, gunBob: 0.3 });
+const run = (t) => gait(t, RUN, { stride: STRIDE.run, on: 0.22, front: 19, width: 8, lift: 13, early: 0.75, drop: 6.5, bob: -2.6, bobAt: 0.11, sway: 0.8, twist: 0.3, roll: 0.09, pitch: 0.2, lean: 0.42, leanBob: -0.03, nod: 0.03, ear: 0.16, arm: 0.85, bend: 1.25, bendSwing: 0.35, toeOff: 0.75, toeUp: 0.2, kick: 0.6, gunBob: -0.7 });
 const SHOT = 1 / 7; // (CONFIG.weapon.rate: 7 shots a second)
 const shoot = (t) => { const u = (t / SHOT) % 1; return idle(0, u < 0.15 ? u / 0.15 : (1 - (u - 0.15) / 0.85) ** 2); };
 // every joint worked in turn, to judge the rig: head, neck, waist and chest, shoulders, elbows, wrists, a squat (hips, knees, ankles), a leg lifted, the ears
@@ -527,8 +537,8 @@ function death(t, hold = false) {
   }
   const step = Math.sin(Math.PI * k);
   return Object.assign(finish(turn, move, {
-    l: { ...footAt('l', 15, K(7, 7, -3), 0, K(0, 1.25, 2.75), 0.2 * (1 - f)), pole: lerp3(lerp3([0.3, 0, 1], [0.2, -0.3, 1], k), [0.3, -1, 0.2], f) },
-    r: { ...footAt('r', -15, K(-6, 6, -3), 2 * step, K(0, 1.25, 2.75), -0.3 * (1 - f)), pole: lerp3(lerp3([-0.3, 0, 1], [-0.2, -0.3, 1], k), [-0.3, -1, 0.2], f) },
+    l: { ...footAt('l', 15, K(7, 7, 0), 0, K(0, 1.25, 2.75), 0.2 * (1 - f)), pole: lerp3(lerp3([0.3, 0, 1], [0.2, -0.3, 1], k), [0.3, -1, 0.2], f) },
+    r: { ...footAt('r', -15, K(-6, 6, 0), 2 * step, K(0, 1.25, 2.75), -0.3 * (1 - f)), pole: lerp3(lerp3([-0.3, 0, 1], [-0.2, -0.3, 1], k), [-0.3, -1, 0.2], f) },
   }), { size });
 }
 const ST = idle(0);
@@ -536,8 +546,8 @@ const clips = [
   { name: 'stance', num: 0, duration: 0.2, fps: 10, pose: () => ST },
   { name: 'rig_test', num: 22, duration: RIG, fps: 30, pose: rigTest },
   { name: 'idle', num: 23, duration: IDLE, fps: 30, loop: true, pose: idle },
-  { name: 'walk', num: 24, duration: WALK, fps: 60, loop: true, pose: walk },
-  { name: 'run', num: 25, duration: RUN, fps: 60, loop: true, pose: run, slow: 3 },
+  { name: 'walk', num: 37, duration: WALK, fps: 60, loop: true, pose: walk, slow: 3 },
+  { name: 'run', num: 39, duration: RUN, fps: 60, loop: true, pose: run, slow: 3 },
   { name: 'shoot', num: 27, duration: SHOT, fps: 60, loop: true, pose: shoot, slow: 4 },
   { name: 'hit', num: 33, duration: HIT, fps: 60, pose: hit, slow: 3 },
   { name: 'death', num: 35, duration: DEATH, fps: 30, pose: death, slow: 2, back: 0.25 },
@@ -546,7 +556,7 @@ const clips = [
 // measured, not trusted (docs/character-modeling.md): the boots' lowest point through each clip, and the biggest turn of any joint in one frame
 { const bw = []; for (let i = 0; i < boots.count; i += 3) { const p = [boots.pos[i * 3], boots.pos[i * 3 + 1], boots.pos[i * 3 + 2]]; if (p[1] < 4) bw.push([p, bootW(p)]); }
   for (const c of clips) {
-    let lo = Infinity, hi = -Infinity, snapMax = 0, prev = null; const n = Math.round(c.duration * 30);
+    let lo = Infinity, hi = -Infinity, snapMax = 0, prev = null; MISS.n = 0; const n = Math.round(c.duration * 30);
     for (let k = 0; k <= n; k++) {
       const { turn, move } = c.pose((k / n) * c.duration), W = sk.world(turn, move); let low = Infinity;
       for (const [p, w] of bw) { let y = 0; for (const [j, x] of w) y += x * add(W[j].p, qRot(W[j].q, sub(p, B[j].at)))[1]; if (y < low) low = y; }
@@ -556,7 +566,7 @@ const clips = [
       if (process.env.SNAP && prev) for (const j of Object.keys(turn)) { const a = turn[j], b = prev[j] || qId, d = Math.abs(a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3]), deg = (2 * Math.acos(Math.min(1, d)) * 180) / Math.PI; if (deg > 12) console.log('  ', c.name, k, j, deg.toFixed(1)); }
       prev = turn; void low;
     }
-    console.log(`clip ${c.name}: the lower boot's lowest point ${lo.toFixed(2)} .. ${hi.toFixed(2)} cm; biggest joint turn in a frame ${((snapMax * 180) / Math.PI).toFixed(1)} deg`);
+    console.log(`clip ${c.name}: the lower boot's lowest point ${lo.toFixed(2)} .. ${hi.toFixed(2)} cm; biggest joint turn in a frame ${((snapMax * 180) / Math.PI).toFixed(1)} deg${MISS.n ? '; A FOOT OUT OF REACH OF ITS LEG in ' + MISS.n + ' poses' : ''}`);
   } }
 
 // ================================================================== the cloth picture (a small repeating weave) and the file

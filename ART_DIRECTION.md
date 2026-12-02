@@ -55,6 +55,11 @@ The designer sets it. Every decision of theirs is written here, with its date.
   got a joint of its own, `gun`). Then: "make him spit some **blue blood** on the floor from his mouth and
   make a stain on the ground where he spit" (built into the model for the study: five drops and a stain
   on joints of their own; in the game the stain could be a real mark on the ground instead).
+- **2026-12-02 (the designer):** the death with the blood: "Yes, this is very good." Next: "improving the walking
+  and running animations". Built, waiting for the designer: longer strides (0.78 m a round walking, 2.0 m
+  running, from 0.6 and 1.3: fewer steps for the same ground), the hips turning and tipping, heel-to-toe
+  feet, a real leap between the run's steps, a bigger arm swing, ears that bounce. 
+  must be set to these when he goes into the game.
 - **2026-12-02, the pistol and the first clips:** the pistol (the concept's "starter sidearm", in his LEFT hand as
   drawn) and the first clips - idle, walk, run, shoot. The programmer's own choices, not the designer's:
   the hands got finger and thumb joints so they can close on a grip; the strides (0.6 m a round walking,
