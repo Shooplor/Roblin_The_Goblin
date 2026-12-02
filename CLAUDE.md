@@ -101,7 +101,7 @@ src/
                     (heights, what stands in the way),
                     gait (walk / run), grid (who is near), paths (A* round obstacles)
   render/           model loader, static-matrix speed-up, many figures in one draw (crowd),
-                    the PS1 shader (off), the look over the picture (looks.js: Scorched, and ten mixes of it to choose from, V)
+                    the PS1 shader (off), the look over the picture (looks.js: Scorched on film, darker edges with the colours apart)
   world/            what is drawn: the map (arena.js; its rocks' and bones' shapes: props.js), Roblin (roblinView.js; playerView.js is the stand-in
                     of blocks, used only if his model does not load), the enemies, shots and swing
                     (fightView.js)
@@ -243,6 +243,16 @@ prototypes/<name>/  throwaway experiments, each with a README
 
 ## Decisions
 
+- 2026-12-02, V0.0.0.22 (the designer, on the ten mixes of V0.0.0.17: "the film one is going great with our scorched
+  one maybe tone the film down a bit. Also some vignette effect in the edges of the screen with some chromatic
+  abberation maybe?"): **the look is SCORCHED ON FILM** (`src/render/looks.js`, `CONFIG.render.looks`): over Scorched,
+  a lighter film (grain 0.06 from 0.11, the red glow round what is bright 0.6 of what it was, the frame's weave half),
+  **the edges of the picture darker** (from 0.4 of the way out, the very corner 0.6 darker) and **the colours coming
+  apart towards the edges** (red outwards, blue inwards, 3 pixels of a 720-high picture at the corner, none in the
+  middle where the fight is). The nine other mixes, the V key and the name in the corner are gone. The numbers are
+  the programmer's. Known: the menus (HTML) are not in the look; enemies coming in from the corners are darker
+  there (if they are hard to read: `edge.dark`).
+
 - 2026-12-02, V0.0.0.21 (the designer, on V0.0.0.20: "like the melee attack animation, but it can happen even
   faster"): **the whole cut takes 0.4 s** (was 0.6), the blow at 0.167 s, the mini dash between 0.03 and 0.16 s -
   the same 1.2 m (`CONFIG.melee`). The clip is the same, played faster: about five stop-motion poses. The crescent of
@@ -319,7 +329,7 @@ prototypes/<name>/  throwaway experiments, each with a README
   frame may forbid the whole screen and the key (then nothing happens: play from `npm run serve`); once left, only
   F11 or a reload brings it back.
 
-- 2026-12-02, V0.0.0.17 (the designer, on the ten looks of V0.0.0.16: "lets start with 7 - This will be our starting
+- (The mixes and the V key are GONE since V0.0.0.22 above: the film mix was chosen.) 2026-12-02, V0.0.0.17 (the designer, on the ten looks of V0.0.0.16: "lets start with 7 - This will be our starting
   point ... try adding a very light toon shader to this, and something else with pencil, but very subtle make 10 more
   choices which will be a mix of 7 with something completely new. These other shaders you can delete"):
   **SCORCHED is the game's look** (`src/render/looks.js`, look 0; the game starts with it): the air shimmering with

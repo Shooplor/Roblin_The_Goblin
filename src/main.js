@@ -111,12 +111,9 @@ composer.addPass(new RenderPass(scene, camera));
 // the glow round what is brighter than white, before the colours are squeezed onto the screen
 if (R.bloom.on && !ps1) composer.addPass(new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), R.bloom.strength, R.bloom.radius, R.bloom.threshold));
 composer.addPass(new OutputPass());
-// the LOOK over the picture: Scorched (the designer's pick), and the tryout of ten mixes of it (V) - one pass and
-// one shader for all, so going to the next never makes a shader
+// the LOOK over the picture: Scorched, on film, the edges darker and their colours apart (the designer's pick)
 const looks = createLooksPass(R.looks);
 composer.addPass(looks);
-// (the mix's number and name in the corner, so the designer can say which: gone with the rest of the UI on U)
-function showLook() { const n = looks.look(), el = document.getElementById('lookName'); el.textContent = n > 0 ? n + ' ' + R.looks.names[0] + ' + ' + R.looks.names[n] : n === 0 ? R.looks.names[0] + ' alone' : ''; }
 // the PS1 screen filter of the earlier games, on the final image (off: CONFIG.render.ps1)
 const retro = createRetroPass();
 retro.enabled = ps1;
@@ -375,7 +372,6 @@ function update(dt) {
   input.poll(); // (the controller)
   if (input.was('toggleUi')) document.body.classList.toggle('noUi');
   if (input.was('stopMotion') && playerView?.stopMotion) { playerView.stopMotion(!playerView.stopMotion()); sfx.play('ui'); }
-  if (input.was('look')) { looks.step(input.is('lookBack') ? -1 : 1); showLook(); sfx.play('ui'); }
   if (flow.state === 'playing') {
     if (input.was('pause')) { flow.go('paused'); sfx.play('pause'); }
     const [x, y] = input.stick(CONFIG.pad.dead);
@@ -547,7 +543,7 @@ if (DEBUG) {
       // the enemies: none come and none move (hold), all gone (clear), one put at (x, z) with hp
       hold(on) { hold.enemies = on; },
       giveXp(n) { giveXp(n); }, // (XP for the slot's profile now)
-      look(n) { looks.setLook(n); showLook(); }, // (the tryout: one of the looks - 0 Scorched alone, -1 nothing at all)
+      look(n) { looks.setLook(n); }, // (the look over the picture: 0 on, -1 nothing at all - to compare)
       // the weather: a storm begins now (true) or dies down now (false); stormHold: the weather's clock stands
       storm(on) { callStorm(storm, on); },
       stormHold(on) { hold.storm = on; },
@@ -557,5 +553,4 @@ if (DEBUG) {
   };
 }
 
-showLook();
 boot();

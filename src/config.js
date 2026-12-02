@@ -4,7 +4,7 @@
 export const CONFIG = {
   title: 'Roblin the Goblin', // working name, from the folder (the designer names the game)
   // the version: bumped with every build (0.0.0.N); shown on the start panel and in the pause menu
-  meta: { version: '0.0.0.21' },
+  meta: { version: '0.0.0.22' },
 
   // ---------------------------------------------------------------- the picture
   render: {
@@ -23,12 +23,16 @@ export const CONFIG = {
     // The code stays (the decals' and overlays' depth helpers live in ps1.js); nothing here is tuned.
     // The LOOK over the finished picture (src/render/looks.js): SCORCHED - the air shimmering with heat, bleached
     // orange light, teal shadows, a glare from the sun's corner (the designer, 2026-12-02: "lets start with 7 - This
-    // will be our starting point") - and a TRYOUT of ten mixes of it, each Scorched plus one thing, to choose from
-    // ("a very light toon shader ... something else with pencil, but very subtle ... 10 more choices").
-    // V: the next, Shift+V: the one before. on: the look the game starts with (0: Scorched alone); fps: how often
-    // their grain changes (stop-motion, like Roblin); names: what the corner of the picture calls each (the first
-    // is Scorched alone; the others are added to it).
-    looks: { on: 0, fps: 12, names: ['Scorched', 'Light toon', 'Pencil', 'Toon and pencil', 'Watercolour', 'Film', 'Sun shafts and dust', 'Sun-blind', 'Colour ink', 'Tabletop', 'Chiselled'] },
+    // will be our starting point") - on FILM, with darker edges where the colours come apart ("the film one is going
+    // great with our scorched one maybe tone the film down a bit. Also some vignette effect in the edges of the
+    // screen with some chromatic abberation maybe?"). The numbers are the programmer's.
+    // fps: how often the grain and the weave change (stop-motion, like Roblin).
+    // film: grain - how strong the grain (0.11 was the mix the designer saw: "tone it down"); glow - the red glow
+    //   round what is bright (1 was that mix); weave - how far the frame wanders, in pixels of a picture 720 high.
+    // edge: dark - how much darker the very corner (0..1); from - where the darkening begins, of the way from the
+    //   middle to the corner (0..1); apart - how far red and blue stand apart at the corner, in pixels of a picture
+    //   720 high (nothing in the middle; it grows with the square of the way out).
+    looks: { fps: 12, film: { grain: 0.06, glow: 0.6, weave: 0.5 }, edge: { dark: 0.6, from: 0.4, apart: 3 } },
     ps1: { on: false, fogScale: 1.0, fogColor: 0x141416, vertexSnap: 1, affine: true, lines: 320, scanlines: 0.18, aberration: { center: 0.15, edge: 0.45 } },
     hemiSky: 0xf2d9c4, hemiGround: 0x8a4a34, hemiIntensity: 1.1, // soft light from above, and off the floor
     // the main light and its shadows: from above and a little from the left of the picture, so a figure's
