@@ -101,6 +101,10 @@ await aimAt(1000, 200);
 check((await G(() => window.__game.aim)).by === 'mouse', 'the mouse moved: it aims');
 { const d = await faces(1000, 200); check(d < 0.05, `standing, it faces the cursor (${d.toFixed(3)} rad off)`); }
 await shot('aim-right');
+// Roblin's skin holds together (V0.0.0.5: in the single-file build his skin was bound to the wrong numbers
+// and he was drawn as a burst of spikes across the picture - and every other check passed)
+{ const size = await G(() => { const g = window.__game, T = g.THREE, box = new T.Box3(); let n = 0; g.scene.getObjectByName('player').traverse((o) => { if (o.isSkinnedMesh && !/blood/.test(o.name)) { o.computeBoundingBox(); box.union(o.boundingBox.clone().applyMatrix4(o.matrixWorld)); n++; } }); return n ? box.getSize(new T.Vector3()).toArray() : null; });
+  if (size) check(Math.max(...size) < 3 && size[1] > 1, `Roblin's skin holds together (he fills ${size.map((v) => v.toFixed(2)).join(' x ')} m)`); }
 await aimAt(250, 560);
 { const d = await faces(250, 560); check(d < 0.05, `the cursor moved: it turns to it (${d.toFixed(3)} rad off)`); }
 await shot('aim-left');

@@ -104,6 +104,10 @@ export function slimGlb(buf, opts = {}) {
     }
   }
 
+  // ---- the skins: each one's bind matrices as they are (Roblin, V0.0.0.5: left pointing at the OLD list of
+  // accessors, his skin was bound to some other numbers and he was drawn as a burst of spikes)
+  for (const sk of json.skins || []) if (sk.inverseBindMatrices != null) sk.inverseBindMatrices = copyAcc(sk.inverseBindMatrices);
+
   // ---- the clips
   const anims = json.animations || [];
   const tracks = anims.map((A) => A.channels.map((ch) => {
