@@ -241,6 +241,11 @@ prototypes/<name>/  throwaway experiments, each with a README
 
 ## Decisions
 
+- 2026-12-02 (the designer, on V0.0.0.10: "Robin feels great to play, and the Sandstorm feels great as
+  well"): **how Roblin plays and the sandstorms are approved as they are** - his size, the swing's timing,
+  the shot's kick, shove and jolt, and the storms' strength, timing and look. No longer waiting; change
+  them only when asked.
+
 - 2026-12-02, V0.0.0.10 (the designer: "sandstorms that are coming like in waves, which partially affect
   visibility of the player, but they also are more there for flavor, with some nice granular particular
   effects like red sand and some 2D effects of wind"): **the sandstorms.** When one blows is game state
