@@ -245,6 +245,20 @@ prototypes/<name>/  throwaway experiments, each with a README
 
 ## Decisions
 
+- 2026-12-03, V0.0.0.29 (the designer, on the toned-down placeholder: "This is better but it can start even slower and
+  progress slowly as the waves progress"): **the battle's music is in LAYERS that come in stage by stage.**
+  `tools/build-battle-music.mjs` now writes eight loops (`assets/music/battle_<layer>.ogg`, 0.76 MB together; the
+  one `battle.ogg` is gone), begun in the same instant so they stay in step (`Sfx.music`), and
+  `Sfx.musicStage(n)` says which are heard (`CONFIG.audio.music.tracks.battle.stages`, ten of them for the Story's
+  ten waves; past the last it stays): 1 a slow kick on every second beat and a dark bass, 2 soft hats, 3-4 the thin
+  line coming in, **5 the full pulse** (a kick on every beat, the quick bass), 6 the snare, 7-8 the chord stabs,
+  9 the line an octave up, 10 the swell and the roll into each round. A stage's layers come and go over 3 s.
+  **There are NO WAVES in the game yet, so a TEMPORARY stand-in drives it: one stage for every 30 s of the fight**
+  (`CONFIG.audio.music.standIn`, `battleT` in `src/main.js`) - **when waves exist, give `sfx.musicStage` the wave's
+  number and delete the stand-in.** Every battle starts at stage 1. The stages, their mix and the 30 s are the
+  programmer's; not heard by Claude (the test checks which layers sound at which stage). The tempo itself does not
+  change (128 all the way): the slow start is the half-time kick and the eighths.
+
 - 2026-12-03, V0.0.0.28 (the designer, on the placeholder battle music: "Music is good but maybe TOO tense. Can you tone
   the tension down please?"): **toned down** (`tools/build-battle-music.mjs`): 128 beats a minute (was 140; the loop
   is 30 s), **no half steps any more** - the bass and chords go D minor, B flat, F, C (were D with E flat), the line

@@ -306,15 +306,23 @@ G('door', (p) => {
   box(p, [0, SILL - 0.14, DZ - 0.05], [1.7, 0.14, 0.6], C.dark, { e: 0.3 }); // the sill
 });
 
-// ---- the ramp, on its hinge at the sill: let down to the ground
-const HINGE = [0, SILL, DZ - 0.55], RUN = 5.0, RAMP = Math.hypot(RUN, SILL), TILT = -Math.atan2(SILL, RUN);
+// ---- the ramp, on its hinge at the sill. CLOSED (the designer, 2026-12-03: "the back ramp should be closed because
+// we will be seeing the ship floating in space"): it stands up over the door, as long as the door is high, its
+// underside out; its handrails are only on the open one (--ramp-down: let down to the ground, as in the concept)
+const CLOSED = !process.argv.includes('--ramp-down');
+const HINGE = [0, SILL, DZ - 0.55], RUN = 5.0, RAMP = CLOSED ? 3.4 : Math.hypot(RUN, SILL), TILT = CLOSED ? PI / 2 - 0.02 : -Math.atan2(SILL, RUN);
 G('ramp', (p) => {
   const a = p.count;
   box(p, [0, -0.1, -RAMP / 2], [1.18, 0.1, RAMP / 2 + 0.05], C.plate, { e: 0.15 });
   for (const s of [-1, 1]) box(p, [1.18 * s, -0.02, -RAMP / 2], [0.1, 0.17, RAMP / 2 + 0.05], C.rib, { e: 0.3 });
-  for (let k = 0; k < 9; k++) box(p, [0, 0.01, -0.55 - k * 0.46], [1.05, 0.045, 0.08], C.dark, { e: 0.4, nu: 8, nv: 4 });
+  for (let k = 0; k < (CLOSED ? 6 : 9); k++) box(p, [0, 0.01, -0.55 - k * 0.46], [1.05, 0.045, 0.08], C.dark, { e: 0.4, nu: 8, nv: 4 });
   box(p, [0, -0.05, -RAMP + 0.2], [1.2, 0.12, 0.26], C.light, { e: 0.3 });
-  for (const s of [-1, 1]) pipe(p, [[1.2 * s, 0, -0.25], [1.2 * s, 0.85, -0.3], [1.2 * s, 1.0, -0.6], [1.2 * s, 1.0, -1.35], [1.2 * s, 0.85, -1.65], [1.2 * s, 0, -1.7]], 0.085, C.light, { per: 5, nu: 10 });
+  if (CLOSED) { // what is seen of it now: its underside - two beams, a riveted sheet, the latch at its top, the hinge's knuckles
+    for (const s of [-1, 1]) box(p, [0.62 * s, -0.22, -RAMP / 2], [0.1, 0.08, RAMP / 2 - 0.25], C.rib, { e: 0.3 });
+    box(p, [0, -0.21, -RAMP * 0.52], [0.36, 0.05, 0.7], C.light, { e: 0.25 }); for (const x of [-0.26, 0.26]) for (const z of [-0.6, 0.6]) ball(p, [x, -0.27, -RAMP * 0.52 + z], 0.05, C.light, { nu: 8, nv: 4 });
+    box(p, [0, -0.2, -RAMP + 0.22], [0.3, 0.1, 0.16], C.dark, { e: 0.3 });
+    for (const x of [-0.8, 0, 0.8]) cyl(p, [x - 0.2, -0.1, 0.02], 0.15, 0.4, C.dark, { M: rotZ(-PI / 2), nu: 12 });
+  } else for (const s of [-1, 1]) pipe(p, [[1.2 * s, 0, -0.25], [1.2 * s, 0.85, -0.3], [1.2 * s, 1.0, -0.6], [1.2 * s, 1.0, -1.35], [1.2 * s, 0.85, -1.65], [1.2 * s, 0, -1.7]], 0.085, C.light, { per: 5, nu: 10 });
   p.place(a, rotX(TILT), HINGE);
 }, { at: HINGE });
 
@@ -333,7 +341,7 @@ for (const [name, s, z] of [['leg_fl', 1, 3.6], ['leg_fr', -1, 3.6], ['leg_bl', 
 }
 
 // ---- for scale, the study only: a grey figure as tall as Roblin (1.8 m) at the ramp's foot
-if (!GAME) G('figure', (p) => { const x = 2.3, z = HINGE[2] - RUN - 0.2; { const fv = p.count, fi = p.idx.length; capsule(p, [x, 0.3, z], [x, 1.2, z], 0.3, C.light, { nu: 14 }); p.faceOut(fv, fi, [x, 0.75, z]); } ball(p, [x, 1.5, z], 0.3, C.light); });
+if (!GAME) G('figure', (p) => { const x = 2.3, z = HINGE[2] - 3; { const fv = p.count, fi = p.idx.length; capsule(p, [x, 0.3, z], [x, 1.2, z], 0.3, C.light, { nu: 14 }); p.faceOut(fv, fi, [x, 0.75, z]); } ball(p, [x, 1.5, z], 0.3, C.light); });
 
 // ------------------------------------------------------------------ write it
 const materials = [
@@ -350,12 +358,12 @@ if (!GAME) {
   const at = (x, y, z, more) => ({ ...lit, offset: [-x, 0, -z], camY: y, lookY: y, pitch: 0.12, dist: 16, ...more });
   const views = {
     '20_concept': { w: 1400, h: 900, views: [['1 as in the concept: front and left side', -0.72, far({ dist: 36, pitch: 0.26, offset: [0, 0, 1] })]] },
-    '21_rear': { w: 1400, h: 900, views: [['2 as in the concept: the rear and the ramp', PI - 0.62, far({ dist: 40, pitch: 0.3, offset: [0, 0, 3.5] })]] },
+    '21_rear': { w: 1400, h: 900, views: [['2 the rear, the ramp closed', PI - 0.62, far({ dist: 40, pitch: 0.3, offset: [0, 0, 3.5] })]] },
     '22_sides': { w: 900, h: 600, views: [['3 front', 0, far({ dist: 34, pitch: 0.05 })], ['4 back', PI, far({ dist: 34, pitch: 0.05 })]] },
     '23_sides': { w: 900, h: 600, views: [['5 left side (pod, cargo)', -PI / 2, far({ dist: 44, pitch: 0.03, offset: [0, 0, 3] })], ['6 right side', PI / 2, far({ dist: 44, pitch: 0.03, offset: [0, 0, 3] })]] },
     '24_above': { w: 900, h: 700, views: [['7 from above', 0, far({ pitch: 1.35, dist: 50, offset: [0, 0, 3] })], ['8 from below, front', -0.5, far({ pitch: -0.4, dist: 38 })]] },
     '25_close': { w: 800, h: 640, views: [['9 the window and the cockpit', -0.25, at(0, 4.9, 6, { dist: 15, pitch: 0.1 })], ['10 the nose', 0.45, at(0, 3.4, 6, { dist: 17, pitch: 0.05 })], ['11 pod and cargo', -1.15, at(4.2, 3.7, 0.5, { dist: 15 })]] },
-    '26_close': { w: 800, h: 640, views: [['12 the roof', -0.6, at(0, 7, 0, { dist: 17, pitch: 0.6, order: 'XYZ' })], ['13 an engine', PI - 1.0, at(3.5, 4, -6.5, { dist: 15, pitch: 0.2 })], ['14 door and ramp', PI + 0.3, at(0, 3, -8.5, { dist: 17, pitch: 0.2 })]] },
+    '26_close': { w: 800, h: 640, views: [['12 the roof', -0.6, at(0, 7, 0, { dist: 17, pitch: 0.6, order: 'XYZ' })], ['13 an engine', PI - 1.0, at(3.5, 4, -6.5, { dist: 15, pitch: 0.2 })], ['14 the ramp closed over the door', PI + 0.3, at(0, 3, -8.5, { dist: 17, pitch: 0.2 })]] },
     '27_window': { w: 1000, h: 700, views: [['15 flying in: at the window', 0, at(0, 5.1, 6.6, { dist: 9, pitch: 0.04 })], ['16 a front leg', -0.9, at(3.4, 1.5, 3.6, { dist: 11, pitch: 0.1 })]] },
     turn: { w: 900, h: 640, nums: [17, 18], more: [far({ dist: 42, pitch: 0.2, offset: [0, 0, 3] }), far({ dist: 46, pitch: 0.7, offset: [0, 0, 3] })], labels: ['turning', 'turning, from above'] },
   };

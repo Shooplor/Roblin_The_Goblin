@@ -159,11 +159,13 @@ export class Sfx {
     this.windBand.frequency.setTargetAtTime(280 + 900 * Math.min(1, level), t, 0.3);
   }
 
-  // The music: the designer's tracks (CONFIG.audio.music.tracks), each played round and round.
-  // music(name) says which one should be heard now (null: none) and how loud (level 0..1 of its own
-  // gain: the pause menu turns it down). The one playing fades out, the new one fades in from its
-  // beginning. It may be called before there is sound at all, or before the track is unpacked: what
-  // is wanted is remembered and begins as soon as it can.
+  // The music: the designer's tracks and the placeholder's layers (CONFIG.audio.music.tracks), each played
+  // round and round. music(name) says which one should be heard now (null: none) and how loud (level 0..1 of
+  // its own gain: the pause menu turns it down). The one playing fades out, the new one fades in from its
+  // beginning. It may be called before there is sound at all, or before the track is unpacked: what is wanted
+  // is remembered and begins as soon as it can.
+  // A track in LAYERS (the battle's) is several loops begun in the same instant, so they stay in step; which of
+  // them are heard is its stage (musicStage: the wave, from 1) - the rest play on silently, ready to come in.
   music(name, level = 1) {
     const M = CONFIG.audio.music;
     if (name && !M.tracks[name]) name = null;
@@ -175,31 +177,55 @@ export class Sfx {
     if (now && now.name !== name) { // the old one out, and stopped once it is silent
       now.gain.gain.cancelScheduledValues(t);
       now.gain.gain.setTargetAtTime(0, t, M.fade / 3);
-      now.src.stop(t + M.fade * 2);
+      for (const src of now.srcs) src.stop(t + M.fade * 2);
       this.musicNow = null;
     }
     if (!name) return;
-    if (this.musicNow) { this.musicNow.gain.gain.setTargetAtTime(M.tracks[name].gain * level, t, M.duck / 3); return; }
-    const buffer = this.musicBuf?.[name];
-    if (!buffer) return; // (not unpacked yet: loadMusic calls again when it is)
-    const src = this.ctx.createBufferSource(), gain = this.ctx.createGain();
-    src.buffer = buffer; src.loop = true;
+    const tr = M.tracks[name];
+    if (this.musicNow) { this.musicNow.gain.gain.setTargetAtTime(tr.gain * level, t, M.duck / 3); return; }
+    const bufs = this.musicBuf?.[name], parts = this.layersOf(tr);
+    if (!bufs || Object.keys(bufs).length < Object.keys(parts).length) return; // (not unpacked yet: loadMusic calls again when it is)
+    const gain = this.ctx.createGain(), srcs = [], layers = {}, mix = this.stageOf(tr);
     gain.gain.value = 0;
-    gain.gain.setTargetAtTime(M.tracks[name].gain * level, t, M.fade / 3);
-    src.connect(gain); gain.connect(this.musicBus);
-    src.start(t);
-    this.musicNow = { name, src, gain };
+    gain.gain.setTargetAtTime(tr.gain * level, t, M.fade / 3);
+    gain.connect(this.musicBus);
+    const at = t + 0.05; // (all layers from the same instant, a moment ahead so none is late)
+    for (const [key, part] of Object.entries(parts)) {
+      const src = this.ctx.createBufferSource(), g = this.ctx.createGain();
+      src.buffer = bufs[key]; src.loop = true;
+      if (part.loop) { src.loopStart = 0; src.loopEnd = part.loop; } // (its length said, so every layer's round is exactly as long)
+      g.gain.value = mix ? mix[key] ?? 0 : 1;
+      src.connect(g); g.connect(gain);
+      src.start(at);
+      srcs.push(src); layers[key] = g;
+    }
+    this.musicNow = { name, srcs, gain, layers };
   }
+  // which stage of a layered track is heard (n from 1: the wave; past the last stage it stays the last). The
+  // layers come and go over CONFIG.audio.music.stageFade seconds.
+  musicStage(n) {
+    n = Math.max(1, Math.floor(n) || 1);
+    if (n === this.musicStageNow) return;
+    this.musicStageNow = n;
+    const now = this.musicNow, tr = now && CONFIG.audio.music.tracks[now.name], mix = tr && this.stageOf(tr);
+    if (!mix) return;
+    for (const [key, g] of Object.entries(now.layers)) g.gain.setTargetAtTime(mix[key] ?? 0, this.ctx.currentTime, CONFIG.audio.music.stageFade / 3);
+  }
+  stageOf(tr) { return tr.stages ? tr.stages[Math.min(tr.stages.length, this.musicStageNow || 1) - 1] : null; }
+  layersOf(tr) { return tr.layers || { all: { file: tr.file } }; }
   // (every track unpacked once, off the main thread, from the first click on)
   loadMusic() {
     if (this.musicBuf || !this.ctx) return;
     this.musicBuf = {};
     for (const [name, tr] of Object.entries(CONFIG.audio.music.tracks)) {
-      if (!tr.file) continue;
-      this.bytesOf(this.urlOf(tr.file)).then((b) => this.ctx.decodeAudioData(b)).then((buf) => {
-        this.musicBuf[name] = buf;
-        if (this.musicWant === name) this.music(name, this.musicLevel);
-      }).catch((err) => console.warn('music not loaded:', name, err?.message || err));
+      this.musicBuf[name] = {};
+      for (const [key, part] of Object.entries(this.layersOf(tr))) {
+        if (!part.file) continue;
+        this.bytesOf(this.urlOf(part.file)).then((b) => this.ctx.decodeAudioData(b)).then((buf) => {
+          this.musicBuf[name][key] = buf;
+          if (this.musicWant === name) this.music(name, this.musicLevel);
+        }).catch((err) => console.warn('music not loaded:', name, key, err?.message || err));
+      }
     }
   }
 

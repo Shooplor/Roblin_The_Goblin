@@ -71,6 +71,17 @@ check((await state()) === 'playing' && (await music()).now === 'battle', 'the ba
 await sleep(M.fade * 2000 + 500);
 const full = await loud(2500);
 check(full > 0.005, `and is heard (peak ${full.toFixed(3)})`);
+// its layers: all begun together, the stage says which are heard (until there are waves, the fight's seconds do)
+{ const B = M.tracks.battle, names = Object.keys(B.layers), near = (a, b) => Math.abs(a - (b ?? 0)) < 0.05;
+  const mixIs = async (n) => { const m = await music(); return m.stage === n && names.every((k) => near(m.layers[k], B.stages[n - 1][k])); };
+  check((await music()).parts === names.length, `${names.length} layers play in step`);
+  check(await mixIs(1), 'the fight begins at stage 1: only ' + Object.keys(B.stages[0]).join(', '));
+  await G((s) => { window.__game.battleTime = s; }, M.standIn * 4.5); await sleep(M.stageFade * 2000 + 500);
+  check(await mixIs(5), 'four stages on: ' + Object.keys(B.stages[4]).join(', ') + ' - the slow beginning gone');
+  { const p = await loud(); check(p > 0.005, `heard (peak ${p.toFixed(3)})`); }
+  await G((s) => { window.__game.battleTime = s; }, M.standIn * 50); await sleep(M.stageFade * 2000 + 500);
+  check(await mixIs(B.stages.length), 'long after: the last stage, and it stays');
+  { const p = await loud(); check(p > full, `the full music is louder than the bare beginning (${p.toFixed(3)} > ${full.toFixed(3)})`); } }
 await page.keyboard.press('Escape'); await sleep(M.duck * 1000 + 800);
 { const m = await music(); check((await state()) === 'paused' && m.now === 'battle' && m.level === M.paused, 'paused: the same track, turned down'); }
 await page.keyboard.press('Escape'); await sleep(300);

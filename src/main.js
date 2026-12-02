@@ -155,6 +155,7 @@ function mouthNow() {
 const played = []; // (the tests: the sounds played)
 sfx.onPlay = (name) => { if (DEBUG) played.push(name); };
 const tunes = []; // (the tests: the music asked for, in order)
+let battleT = 0; // (TEMPORARY, until there are waves: seconds of this fight - the battle music's stage goes by it)
 sfx.onMusic = (name) => { if (DEBUG) tunes.push(name); };
 
 // ------------------------------------------------------------------ the menus, the save slots and the hub
@@ -353,6 +354,7 @@ flow.onChange((to) => {
   $('hud').hidden = !(to === 'playing' || to === 'paused');
 });
 function newRun() {
+  battleT = 0; sfx.musicStage(1); // (every battle's music starts bare)
   player = createPlayer(P); cam = newCamera(); aim.by = null; aim.yaw = null;
   combat = createCombat(); enemies = createEnemies(N); rng = createRng(N.seed);
   tally.shots = tally.swings = tally.hits = tally.kills = 0;
@@ -437,6 +439,9 @@ function update(dt) {
   const gust = gustOf(storm.t, S);
   stormView?.update(storm, cam.x, cam.z, gust, S.stop.on && stopOn);
   sun.intensity = R.sun.intensity * (1 - S.dim * storm.k);
+  // (TEMPORARY: with no waves yet, the battle's music goes one stage on for every standIn seconds of the fight;
+  // when there are waves: sfx.musicStage(the wave's number), and battleT goes)
+  if (flow.state === 'playing') { battleT += dt; sfx.musicStage(1 + Math.floor(battleT / CONFIG.audio.music.standIn)); }
   sfx.wind(flow.state === 'playing' ? storm.k * gust * S.sound : 0);
   placeCamera();
   input.endFrame();
@@ -558,7 +563,7 @@ if (DEBUG) {
     get stopMotion() { return playerView.stopMotion?.() ?? null; }, get poses() { return playerView.poses ?? null; },
     get storm() { return { ...storm, drawnAt: stormView.time }; },
     get sounds() { return played.slice(); },
-    get tunes() { return tunes.slice(); }, get music() { return { want: sfx.musicWant, now: sfx.musicNow?.name ?? null, loaded: Object.keys(sfx.musicBuf || {}), level: sfx.musicLevel, peak: sfx.musicPeak() }; },
+    get tunes() { return tunes.slice(); }, set battleTime(s) { battleT = s; }, get battleTime() { return battleT; }, // (the tests jump the music's stand-in clock) get music() { return { want: sfx.musicWant, now: sfx.musicNow?.name ?? null, loaded: Object.entries(sfx.musicBuf || {}).filter(([n, b]) => Object.keys(b).length === Object.keys(sfx.layersOf(CONFIG.audio.music.tracks[n])).length).map(([n]) => n), level: sfx.musicLevel, stage: sfx.musicStageNow ?? 1, layers: Object.fromEntries(Object.entries(sfx.musicNow?.layers || {}).map(([k, g]) => [k, g.gain.value])), parts: sfx.musicNow?.srcs.length ?? 0, peak: sfx.musicPeak() }; },
     get look() { return looks.look(); },
     // the menus: the slot played and its profile (a copy), the run's mode and numbers, the hub and the wipe
     get slot() { return slot; }, get profile() { return profile && JSON.parse(JSON.stringify(profile)); },

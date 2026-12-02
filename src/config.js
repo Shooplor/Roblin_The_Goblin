@@ -4,7 +4,7 @@
 export const CONFIG = {
   title: 'Roblin the Goblin', // working name, from the folder (the designer names the game)
   // the version: bumped with every build (0.0.0.N); shown on the start panel and in the pause menu
-  meta: { version: '0.0.0.28' },
+  meta: { version: '0.0.0.29' },
 
   // ---------------------------------------------------------------- the picture
   render: {
@@ -380,12 +380,39 @@ export const CONFIG = {
   // the splash has the hub's: the designer, 2026-12-03; it begins with the first click, as a browser allows);
   // fade: seconds for one to go and the next to come; paused: how much of it is left under the pause menu;
   // duck: seconds to get there and back.
+  // The battle's track is in LAYERS (loops begun together; loop: each one's length, s) and STAGES: which layers
+  // are heard, and how loud, at wave 1, 2, 3 ... (past the last it stays the last) - it starts slow and bare and
+  // fills up (the designer, 2026-12-03). stageFade: s for a stage's layers to come and go. standIn: TEMPORARY,
+  // until there are waves - one stage for every so many seconds of the fight (src/main.js).
   audio: {
     masterVolume: 0.7, gap: 0.05,
     music: {
-      tracks: { hub: { file: 'assets/music/hub.ogg', gain: 0.3 }, battle: { file: 'assets/music/battle.ogg', gain: 0.23 } },
+      tracks: {
+        hub: { file: 'assets/music/hub.ogg', gain: 0.3 },
+        battle: {
+          gain: 0.45,
+          layers: {
+            low: { file: 'assets/music/battle_low.ogg', loop: 15 }, tick: { file: 'assets/music/battle_tick.ogg', loop: 15 },
+            line: { file: 'assets/music/battle_line.ogg', loop: 15 }, drive: { file: 'assets/music/battle_drive.ogg', loop: 15 },
+            snare: { file: 'assets/music/battle_snare.ogg', loop: 15 }, stabs: { file: 'assets/music/battle_stabs.ogg', loop: 15 },
+            high: { file: 'assets/music/battle_high.ogg', loop: 15 }, end: { file: 'assets/music/battle_end.ogg', loop: 30 },
+          },
+          stages: [
+            { low: 1.5 },
+            { low: 1.5, tick: 1 },
+            { low: 1.4, tick: 1, line: 0.5 },
+            { low: 1.3, tick: 1, line: 0.9 },
+            { drive: 0.9, tick: 1, line: 1 },
+            { drive: 1, snare: 0.7, line: 1 },
+            { drive: 1, snare: 1, line: 1, stabs: 0.6 },
+            { drive: 1, snare: 1, line: 1, stabs: 1 },
+            { drive: 1, snare: 1, line: 1, stabs: 1, high: 0.7 },
+            { drive: 1, snare: 1, line: 1, stabs: 1, high: 1, end: 1 },
+          ],
+        },
+      },
       where: { ready: 'hub', hub: 'hub', playing: 'battle', paused: 'battle' }, // (paused in the ship: the hub's still - src/main.js)
-      fade: 1.2, paused: 0.4, duck: 0.3,
+      fade: 1.2, paused: 0.4, duck: 0.3, stageFade: 3, standIn: 30,
     },
   },
 
