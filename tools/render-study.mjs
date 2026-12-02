@@ -38,8 +38,9 @@ const SHOTS = {
   '06_patches': { w: 560, h: 520, views: [v('19 knee patch', 0.5, { dist: size * 1.3, camY: size * 0.26, lookY: size * 0.22 }), v('20 elbow patch', 2.15, { dist: size * 1.4, camY: size * 0.62, lookY: size * 0.58 }), v('33 dent and hose', Math.PI + 0.9, { dist: size * 1.25, camY: size * 0.95, lookY: size * 0.84, pitch: 0.3 }), v('34 tears and tape', 0.15, { dist: size * 1.5, camY: size * 0.42, lookY: size * 0.4 }), v('32 wrench', -1.0, { dist: size * 1.5, camY: size * 0.3, lookY: size * 0.28, lookX: size * 0.12 }), v('31 shoulder guard', 0.9, { dist: size * 1.5, camY: size * 0.78, lookY: size * 0.68 })] },
   '04_game': { w: 460, h: 520, views: [v('10 game camera', 0.5, GAME), v('11 game camera, back', Math.PI + 0.5, GAME), v('12 from above', 0, { pitch: 1.2, dist: size * 3.6 }), v('13 wire', -0.6, { wire: true, bg: 0x1c1c1e, ink: '#e8e4da', stand: 0 })] },
 };
+let OWN_TURN = null; // (views.json "turn": { w, h, nums: [a, b], labels, more: [view, view] } - a model too big for the figure's turning views, like a room, brings its own two)
 // a model may bring its own close-ups (model/views.json: { shot: { w, h, views: [[label, yaw, { dist, camY, lookY, lookX: in the figure's heights, ... }]] } }): they replace the scientist's
-{ const own = path.join(outDir, 'model', 'views.json'); if (fs.existsSync(own)) for (const [n, c] of Object.entries(JSON.parse(fs.readFileSync(own, 'utf8')))) SHOTS[n] = { w: c.w, h: c.h, views: c.views.map(([label, yaw, more]) => v(label, yaw, Object.fromEntries(Object.entries(more).map(([k, x]) => [k, ['dist', 'camY', 'lookY', 'lookX'].includes(k) ? x * size : x])))) }; }
+{ const own = path.join(outDir, 'model', 'views.json'); if (fs.existsSync(own)) for (const [n, c] of Object.entries(JSON.parse(fs.readFileSync(own, 'utf8')))) if (n === 'turn') OWN_TURN = c; else SHOTS[n] = { w: c.w, h: c.h, views: c.views.map(([label, yaw, more]) => v(label, yaw, Object.fromEntries(Object.entries(more).map(([k, x]) => [k, ['dist', 'camY', 'lookY', 'lookX'].includes(k) ? x * size : x])))) }; }
 const only = process.env.SHOTS ? process.env.SHOTS.split(',') : null;
 const gpu = process.env.SMOKE_GPU !== '0';
 const browser = await chromium.launch({ ...(gpu ? { channel: 'msedge' } : {}), args: gpu ? ['--ignore-gpu-blocklist', '--enable-gpu'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
@@ -57,11 +58,11 @@ async function shot(cfg, file) {
 for (const [n, cfg] of clipsOnly ? [] : Object.entries(SHOTS)) { if (only && !only.includes(n)) continue; await shot(cfg, path.join(outDir, `${name}_${n}.png`)); console.log('shot', n); }
 if (gif) {
   // 14: turning at eye level; 15: turning under the game's camera
-  for (const [num, label, more] of [[14, 'turn', {}], [15, 'turn, game camera', GAME]]) {
+  for (const [num, label, more] of OWN_TURN ? OWN_TURN.nums.map((n, k) => [n, OWN_TURN.labels[k], OWN_TURN.more[k]]) : [[14, 'turn', {}], [15, 'turn, game camera', GAME]]) {
     const dir = path.join(outDir, 'frames' + num); fs.mkdirSync(dir, { recursive: true });
     const N = 36;
-    for (let k = 0; k < N; k++) await shot({ w: 460, h: 520, views: [v(`${num} ${label}`, (k / N) * Math.PI * 2, more)] }, path.join(dir, String(k).padStart(3, '0') + '.png'));
-    const out = path.join(outDir, `${name}_${num}_turn.gif`);
+    for (let k = 0; k < N; k++) await shot({ w: OWN_TURN?.w || 460, h: OWN_TURN?.h || 520, views: [v(`${num} ${label}`, (k / N) * Math.PI * 2, more)] }, path.join(dir, String(k).padStart(3, '0') + '.png'));
+    const out = path.join(outDir, `${name}_${num + OFF}_turn.gif`);
     execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-framerate', '12', '-i', path.join(dir, '%03d.png'), '-vf', 'split[a][b];[a]palettegen[p];[b][p]paletteuse', out]);
     fs.rmSync(dir, { recursive: true });
     console.log('gif', out);

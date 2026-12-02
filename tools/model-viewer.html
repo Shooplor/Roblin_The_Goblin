@@ -83,7 +83,7 @@ for (const v of cfg.views || [{}]) {
       const rim = new THREE.DirectionalLight(0xffffff, 0.8); rim.position.set(-3, 3, -4); scene.add(rim);
     }
     const holder = new THREE.Group();
-    holder.rotation.set(v.pitch || 0, v.yaw || 0, 0, 'YXZ');
+    holder.rotation.set(v.pitch || 0, v.yaw || 0, 0, v.order || 'YXZ'); // (order 'XYZ': turned on the floor first, then tipped towards the camera - a room on a turntable seen from above; the default tips the turned figure, which rolls it when the tip is big)
     scene.add(holder);
     const m = { group: new THREE.Group() };
     {
