@@ -73,11 +73,11 @@ const D = (await page.evaluate(() => window.__game.cam)).d;
 const VIEWS = [[0, 0, D], [0, 0, NEAR], [-L, -M, NEAR], [L, -M, NEAR], [-L, M, NEAR], [L, M, NEAR], [-L, 0, D], [0, -M, D], [L, M, D]];
 const R = CONFIG.render, lines = R.ps1.lines / Math.max(0.25, R.ps1.vertexSnap);
 const cellPerMetre = (2 * Math.tan((R.fov * Math.PI) / 360)) / lines;
-async function pass(name, list) {
-  const views = [];
-  for (const v of list) views.push(await page.evaluate((a) => { const g = window.__game; g.debug.view(...a); return { eye: g.camera.position.toArray(), quat: g.camera.quaternion.toArray() }; }, v));
+async function pass(name, list, ready = null, cell = cellPerMetre) {
+  const views = ready || [];
+  if (!ready) for (const v of list) views.push(await page.evaluate((a) => { const g = window.__game; g.debug.view(...a); return { eye: g.camera.position.toArray(), quat: g.camera.quaternion.toArray() }; }, v));
   const t0 = Date.now();
-  const r = await page.evaluate(findFights, { views, cellPerMetre, near: R.near, minCells: 2, snapPx: 720 / lines });
+  const r = await page.evaluate(findFights, { views, cellPerMetre: cell, near: ready ? CONFIG.hub.camera.near : R.near, minCells: ready ? 2 * (HUB_LINES / lines) ** 2 : 2, snapPx: 720 / lines });
   const n = r.fights.length;
   console.log(`${n ? 'FLICKER' : 'ok:'} ${name}: ${r.faces} faces seen from ${views.length} views, ${n} pairs that would flicker (${((Date.now() - t0) / 1000).toFixed(1)} s)`);
   for (const f of r.fights.slice(0, listAll ? 1e9 : 25)) console.log(`  ${f.cells} cells (${f.cm2} cm2) at ${f.at.join(',')} (${f.z} m off; ${+(f.gap * 1000).toFixed(1)} mm apart at the closest, the worst ${+(f.gapTop * 1000).toFixed(1)} mm, needs ${+(f.need * 1000).toFixed(1)} mm; facing ${f.n.join(",")})
@@ -86,6 +86,12 @@ async function pass(name, list) {
   if (n) errors.push(`${name}: ${n} pairs of faces would flicker`);
 }
 await pass('the test floor', VIEWS);
+// (no corner of the room is snapped to PS1 cells - that filter is off, and the room was never built for it: its
+// faces can only meet within what the depth buffer and half a pixel of a 1080-line picture keep apart)
+const HUB_LINES = 2160;
+// the hub's room (a scene of its own: src/world/hubView.js), from its own camera - the one place it is seen from
+{ const view = await page.evaluate(() => { const g = window.__game; if (!g.hubScene) return null; g.scene = g.hubScene; g.hubScene.updateMatrixWorld(true); g.hubCamera.updateMatrixWorld(true); return { eye: g.hubCamera.position.toArray(), quat: g.hubCamera.quaternion.toArray() }; });
+  if (view) await pass("the hub's room", null, [view], (2 * Math.tan((CONFIG.hub.camera.fov * Math.PI) / 360)) / HUB_LINES); else errors.push("the hub's room is not there to check"); }
 
 await browser.close();
 server.close();

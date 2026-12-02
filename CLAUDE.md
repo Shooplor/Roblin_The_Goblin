@@ -104,7 +104,7 @@ src/
                     gait (walk / run), grid (who is near), paths (A* round obstacles)
   render/           model loader, static-matrix speed-up, many figures in one draw (crowd),
                     the PS1 shader (off), the look over the picture (looks.js: Scorched on film, darker edges with the colours apart)
-  world/            what is drawn: the map (arena.js; its rocks' and bones' shapes: props.js), Roblin (roblinView.js; playerView.js is the stand-in
+  world/            what is drawn: the hub's room (hubView.js; its lamps: hubLights.data.js, written by its builder), the map (arena.js; its rocks' and bones' shapes: props.js), Roblin (roblinView.js; playerView.js is the stand-in
                     of blocks, used only if his model does not load), the enemies, shots and swing
                     (fightView.js)
   fx/               the gun's shot (shotFx.js: flash, bolt, trail, where it lands); the cut's crescent of wind (slashFx.js); particles, decals and the
@@ -244,6 +244,28 @@ prototypes/<name>/  throwaway experiments, each with a README
   commit and push.
 
 ## Decisions
+
+- 2026-12-02, V0.0.0.24 (the designer, with the concept `output/environment-concepts/roblin-ship-interior-v1.png`: "I need
+  this environment built for our hub screen where we will upgrade the skills of Roblin"; approved in phases - shapes,
+  colours, painted detail and wear, lights, "why no shadows?" - then "Yes, into the hub"): **the hub's screen shows
+  Roblin's home in the wreck**, with him standing in it, in place of the map. The room is one model
+  (`tools/build-hub.mjs --game` -> `assets/models/hub.glb` and five pictures beside it, 90,924 triangles; its parts
+  by name in `assets/models/README.md`) in **a scene of its own** (`src/world/hubView.js`, `CONFIG.hub`): its own
+  camera (the concept's view), a dim light and the builder's **nine lamps, five casting shadows** - made at boot and
+  drawn once behind the loading cover with Roblin in it, so going in and out makes no shader and the battle's shaders
+  never meet the lamps. `showNow()` in `src/main.js` swaps what the picture's first pass draws, moves Roblin's
+  figure between the two scenes and sets the brightness, the glow's spill and the look (indoors: no shimmering air,
+  no sun's glare - `outdoors` in `src/render/looks.js`; the film, the grade and the dark edges stay). The lamps'
+  shadows are drawn again 12 times a second (the room stands still, he moves in poses). The hub's menus (the plate,
+  the upgrades, NEW BATTLE, BACK) are unchanged over it. The programmer's, NOT the designer's: every number in
+  `CONFIG.hub` (the camera's place and lens, the picture slid right past the upgrades' box, where he stands and
+  faces, how bright), and that the modes' screen still shows the map. To change the room: its builder, then
+  `--game` (it also writes `src/world/hubLights.data.js`). Tests: `tools/smoke-hub.mjs`; the room is in the
+  flicker test, judged by real pixels (it was never built for PS1 snapping). Known / not built: the upgrades are
+  still the menu's tiles, not things in the room (to agree: which thing in the room stands for which upgrade); no
+  steam from the pot, no drip at the engine, nothing in the room moves but him; he only stands (no walking in the
+  room); the upgrades' box covers the left end of the workbench's wall; on a window narrower than about 16:10 the
+  room steps back and gets smaller; without the room's model the old map picture is the fallback.
 
 - 2026-12-02, V0.0.0.23 (the designer, with Hub_Music.mp3 and In_Battle_Music.mp3: "You will take care of our music
   and sound effects. I know these are too big, take care of that please"): **the game has its music.** The two

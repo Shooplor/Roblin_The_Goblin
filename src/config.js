@@ -4,7 +4,7 @@
 export const CONFIG = {
   title: 'Roblin the Goblin', // working name, from the folder (the designer names the game)
   // the version: bumped with every build (0.0.0.N); shown on the start panel and in the pause menu
-  meta: { version: '0.0.0.23' },
+  meta: { version: '0.0.0.24' },
 
   // ---------------------------------------------------------------- the picture
   render: {
@@ -232,7 +232,36 @@ export const CONFIG = {
   // ---------------------------------------------------------------- the models
   // .glb models loaded at boot (src/render/models.js): { name: { glb, texture, textures: {...} } }.
   // Each is built by a script in tools/ (assets/models/README.md).
-  models: { roblin: { glb: 'assets/models/roblin.glb', texture: 'assets/models/roblin_cloth.png' } },
+  models: {
+    roblin: { glb: 'assets/models/roblin.glb', texture: 'assets/models/roblin_cloth.png' },
+    // the hub's room (tools/build-hub.mjs --game): its sheet of colours and painted pictures, and beside it the cloth's
+    // weave, the metal's grain, how rough the metal is, and what glows
+    hub: { glb: 'assets/models/hub.glb', texture: 'assets/models/hub_texture.png', textures: { cloth: 'assets/models/hub_cloth.png', metal: 'assets/models/hub_metal.png', rough: 'assets/models/hub_metal_rough.png', glow: 'assets/models/hub_glow.png' } },
+  },
+
+  // ---------------------------------------------------------------- the hub's room
+  // Roblin's home in the wreck, behind the hub's screen (the designer's concept, 2026-12-02; src/world/hubView.js).
+  // The room itself and its nine lamps are the builder's (tools/build-hub.mjs). Every number here is the
+  // programmer's. camera: it looks at `target` [x, y, z] from `distance` m, `pitch` degrees down, with a lens of
+  // `fov` degrees - the concept's view; a window narrower than `aspect` (width / height) steps back so the room's
+  // width stays in; shift / drop: the picture slid right / down by so much of the window (clear of the upgrades'
+  // column in the top left). stand: where Roblin stands [x, z]; face: which way (radians; 0 = at the camera).
+  // background: what is seen past the hull. ambient, key: the dim light from everywhere and from the front.
+  // lamps: the lamps' strength, times the builder's; glow: how strongly screens, lamps and the window shine;
+  // metal: how metallic the metal is drawn (there is nothing in here to mirror). exposure, bloom: the picture's
+  // brightness and the spill round what glows, while the room is shown (the battle's: render.exposure, .bloom).
+  // shadow: from five of the lamps - size: their pictures' side (pixels), radius: how soft, fps: how often they
+  // are drawn again (the room stands still, and he moves in poses).
+  hub: {
+    camera: { fov: 26, near: 1, far: 120, pitch: 33.2, distance: 27, target: [0.4, 1.0, -0.4], aspect: 1.7, shift: 0.11, drop: 0.012 },
+    stand: [0.6, 1.5], face: 0.3,
+    background: 0x0d0b10,
+    ambient: { sky: 0x8088b8, ground: 0x30242a, intensity: 0.9 },
+    key: { color: 0xb8c0ff, intensity: 0.7, from: [2, 4, 5] },
+    lamps: 1.1, glow: 1.5, metal: 0.6, exposure: 1.25,
+    bloom: { strength: 0.34, radius: 0.55, threshold: 0.9 },
+    shadow: { on: true, size: 1024, bias: -0.003, normalBias: 0.025, radius: 4, fps: 12 },
+  },
 
   // ---------------------------------------------------------------- letters and the cursor
   letters: { line: 9, lineSmall: 8, family: 'Jersey 10', wait: 4 }, // (src/core/pixelfont.js)

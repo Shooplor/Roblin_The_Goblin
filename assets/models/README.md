@@ -33,6 +33,29 @@ pictures and materials, its parts (joints) as a tree, its clips (looped or once,
   `gun` and `knife` joints are carried by code (their tracks in the clips are not used, except - later -
   in `death`). `hit` and `death` are not wired: nothing can hurt him yet.
 
+## The hub's room: `hub.glb` (`tools/build-hub.mjs --game`)
+
+Roblin's home in the wreck (the designer's concept, "Home among the scrap"), shown behind the hub's screen by
+`src/world/hubView.js`. Built in the game's metres: x right, y up, z towards the camera; the floor near y = 0;
+about 14.5 m wide and 11.7 m deep; 90,924 triangles. Nothing moves: no joints of its own, no clips.
+
+- **Parts, by name** (each a node under the root `hub`, standing at the origin, its corners in the room's
+  metres): `base`, `floor`, `marks` (boot prints, puddles, the worn line), `hull`, `cables`, `cockpit`, `chair`,
+  `workbench`, `cable_drum`, `wall_lamp`, `engine`, `hammock`, `locker`, `camp` (the stove, the pot, the rug),
+  `door`, `crates`, `scrap_bin`. The game finds them by these names (an upgrade may one day live on one).
+- **Four materials, by name** - the model holds no pictures, the game gives each its own:
+  the first (cloth and painted walls: corner colours over `hub_cloth.png`, a repeating weave), `plain` (corner
+  colours only), `metal` (corner colours over `hub_metal.png`, a repeating grain; `hub_metal_rough.png` says how
+  rough - green - and how metallic - blue), `decal` (the painted pictures in the lower half of `hub_texture.png`:
+  hazard stripes, drawings, screens, the window's sky, the rug; what glows is in `hub_glow.png`, the same sheet,
+  black where nothing shines).
+- **The lamps** are not in the model: the builder writes them to `src/world/hubLights.data.js` (name, where,
+  colour, how strong, how far, whether it casts shadows): `bench_lamp`, `wall_lamp`, `door_lamp`, `engine_vent`,
+  `engine_lamp`, `stove`, `screens`, `window`, `room`.
+- Without `--game` the builder writes a study (at Roblin's built size, pictures inside the model) to
+  `tests/screens/hub/model/`; its pictures: `NUM=156 SHOTS=10_whole,11_cameras,12_left_back,13_right_front node
+  tools/render-study.mjs hub 1 --gif`.
+
 ## What the game asked of the main character (kept for the record; the model above answers it)
 
 A PROPOSAL from how the prototype moves him (`src/game/player.js`, the stand-in in

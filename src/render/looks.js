@@ -27,6 +27,7 @@ const LooksShader = {
     look: { value: 0 },                      // 0: the look; -1: nothing
     film: { value: new THREE.Vector3(0.06, 0.6, 0.5) }, // grain, the red glow, the weave (pixels)
     rim: { value: new THREE.Vector3(0.6, 0.4, 3) },     // how dark the corners, from how far out, the colours apart at the corner (pixels)
+    outdoors: { value: 1 },                  // 1: under the sun (the air shimmers, the sun glares); 0: indoors (the hub's room)
   },
   vertexShader: /* glsl */`
     varying vec2 vUv;
@@ -34,7 +35,7 @@ const LooksShader = {
   fragmentShader: /* glsl */`
     uniform sampler2D tDiffuse;
     uniform vec2 res;
-    uniform float time, fps;
+    uniform float time, fps, outdoors;
     uniform int look;
     uniform vec3 film, rim;
     varying vec2 vUv;
@@ -71,7 +72,7 @@ const LooksShader = {
       float tick = floor(time * fps);     // the stop-motion clock
       // ---- SCORCHED: the air shimmers, more further off (up the picture)
       float far = 0.35 + 0.65 * uv.y;
-      heat = (vec2(vnoise(vec2(px.x / 22.0, px.y / 9.0 - time * 5.0)), vnoise(vec2(px.x / 18.0 + 9.0, px.y / 11.0 - time * 4.0))) - 0.5) * far * 2.6 * u / res;
+      heat = (vec2(vnoise(vec2(px.x / 22.0, px.y / 9.0 - time * 5.0)), vnoise(vec2(px.x / 18.0 + 9.0, px.y / 11.0 - time * 4.0))) - 0.5) * far * 2.6 * u / res * outdoors;
       // ---- how far out this is: 0 in the middle, 1 at the very corner
       vec2 d = uv - 0.5;
       float r = length(d) / 0.7071;
@@ -86,7 +87,7 @@ const LooksShader = {
       c += (hash(floor(px / 1.3) + tick * 17.0) - 0.5) * film.x * (1.0 - 0.6 * lum(c));
       c = contrast(c, 1.03);
       // ---- SCORCHED: a glare from the sun's corner
-      c += vec3(1.0, 0.72, 0.4) * 0.3 * pow(max(0.0, 1.0 - length((vUv - vec2(0.0, 1.0)) * vec2(0.8, 1.0))), 2.5);
+      c += outdoors * vec3(1.0, 0.72, 0.4) * 0.3 * pow(max(0.0, 1.0 - length((vUv - vec2(0.0, 1.0)) * vec2(0.8, 1.0))), 2.5);
       // ---- THE EDGES: darker, from rim.y of the way out to the corner
       c *= 1.0 - rim.x * smoothstep(rim.y, 1.0, r);
       gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0);
@@ -102,6 +103,8 @@ export function createLooksPass({ fps, film, edge }) {
   pass.setSize = (w, h) => pass.uniforms.res.value.set(w, h);
   // 0: the look; -1: nothing (the tests', to compare)
   pass.look = () => pass.uniforms.look.value;
+  // (the hub's room is indoors: no shimmering air, no sun in the corner - the same shader, a number given to it)
+  pass.setOutdoors = (k) => { pass.uniforms.outdoors.value = k; };
   pass.setLook = (n) => { pass.uniforms.look.value = n < 0 ? -1 : 0; return pass.look(); };
   return pass;
 }

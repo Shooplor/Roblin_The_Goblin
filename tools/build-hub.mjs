@@ -11,7 +11,8 @@
 // what colour, how strong, how far) that whoever shows the room turns into lights.
 // Usage: node tools/build-hub.mjs           a study -> tests/screens/hub/model/ (built at Roblin's
 //                                           built size, so his model stands in it for scale)
-//        node tools/build-hub.mjs --game    -> assets/models/ (in the game's metres)
+//        node tools/build-hub.mjs --game    -> assets/models/ (in the game's metres; its pictures as files beside it,
+//                                           its lamps into src/world/hubLights.data.js)
 // Then: NUM=112 node tools/render-study.mjs hub 1 --gif
 // Measures are the game's metres (Roblin stands 1.8 m): x right, y up, z towards the camera.
 // Every thing is its own named part (the game will find the workbench, the chair ... by name).
@@ -258,7 +259,7 @@ G('floor', [0, 0, 0], 0, (p) => {
   }
 });
 G('marks', [0, 0, 0], 0, (p) => { // what the floor has seen: boot prints, puddles of oil, a worn yellow line
-  const flat = (x, z, rx, rz, yaw, col) => { for (const [dx, dz, k] of [[0, 0, 1], [rx * 0.55, rz * 0.35, 0.6], [-rx * 0.45, rz * 0.5, 0.5], [rx * 0.2, -rz * 0.6, 0.45]]) ball(p, [x + dx, floorY(x, z), z + dz], 1, col, { nu: 20, nv: 4, sq: [rx * k, 0.006, rz * k] }); }; // (a puddle: a few rounds run together)
+  const flat = (x, z, rx, rz, yaw, col) => { [[0, 0, 1], [rx * 0.55, rz * 0.35, 0.6], [-rx * 0.45, rz * 0.5, 0.5], [rx * 0.2, -rz * 0.6, 0.45]].forEach(([dx, dz, k], i) => ball(p, [x + dx, floorY(x, z), z + dz], 1, col, { nu: 20, nv: 4, sq: [rx * k, 0.006 + i * 0.005, rz * k] })); }; // (each round its own thickness: two tops in one plane would flicker) // (a puddle: a few rounds run together)
   const print = (x, z, yaw, col) => { const M = rotY(yaw), y = floorY(x, z), fv = p.count; ball(p, [0, 0, 0.06], 1, col, { nu: 12, nv: 4, sq: [0.1, 0.008, 0.15] }); ball(p, [0, 0, -0.16], 1, col, { nu: 10, nv: 4, sq: [0.075, 0.008, 0.07] }); p.place(fv, M, [x, y, z]); };
   // two walks: from the door to the middle, and from the cockpit's steps to the hammock
   for (const [line, col] of [[smooth([[-2.6, 3.6], [-1.9, 2.4], [-0.6, 1.3], [0.4, 0.2], [0.3, -1.4]], 8), C.board], [smooth([[0.5, -1.9], [1.6, -0.9], [2.4, 0.6], [2.9, 1.9]], 8), C.rustDark]]) {
@@ -466,9 +467,13 @@ const LIGHTS = [
 ];
 const GRAIN = 0.8; // how many times the grain repeats in a metre
 const isIn = (set) => (u, v) => { const k = Object.keys(C0).find((q) => C0[q][0] === u && C0[q][1] === v); return set.has(k); };
-saveSoft({ name: 'hub', script: 'build-hub.mjs', joints, materials, palette: pal, scale: SCALE, outDir, detail: { png: clothTile.png(), metalColor: metalTile.png(), metalRough: roughTile.png(), density: GRAIN / SCALE, tint: wear, cloth: (u, v) => !isIn(GLOW)(u, v), metal: isIn(METALS) } });
+saveSoft({ name: 'hub', script: 'build-hub.mjs', joints, materials, palette: pal, scale: SCALE, outDir, detail: { png: clothTile.png(), metalColor: metalTile.png(), metalRough: roughTile.png(), density: GRAIN / SCALE, tint: wear, cloth: (u, v) => !isIn(GLOW)(u, v), metal: isIn(METALS) }, external: GAME });
 // the glowing picture goes into the model after it is written: the pictures' material shines with it
-{ fs.writeFileSync(path.join(outDir, 'hub_glow.png'), glow.png()); fs.writeFileSync(path.join(outDir, 'hub_lights.json'), JSON.stringify(LIGHTS, null, 1));
+{ fs.writeFileSync(path.join(outDir, 'hub_glow.png'), glow.png()); if (!GAME) fs.writeFileSync(path.join(outDir, 'hub_lights.json'), JSON.stringify(LIGHTS, null, 1)); }
+// (the game takes every picture from the files beside the model and gives the materials theirs by name:
+// src/world/hubView.js; its lamps are written as a module the game reads)
+if (GAME) fs.writeFileSync(path.join(root, 'src', 'world', 'hubLights.data.js'), ["// Written by tools/build-hub.mjs --game: the lamps of the hub's room (game metres; at: where the light comes from,", '// intensity in candela, distance: how far it reaches, shadow: it casts shadows). Change them in the builder.', 'export const HUB_LIGHTS = ' + JSON.stringify(LIGHTS, null, 1) + ';', ''].join(String.fromCharCode(10)));
+else {
   const file = path.join(outDir, 'hub.glb'), g = fs.readFileSync(file), jl = g.readUInt32LE(12), json = JSON.parse(g.subarray(20, 20 + jl).toString('utf8')), bin = g.subarray(20 + jl);
   json.images.push({ name: 'hub_glow', uri: 'hub_glow.png' }); json.textures.push({ sampler: 0, source: json.images.length - 1 });
   const m = json.materials.find((q) => q.name === 'decal'); m.emissiveTexture = { index: json.textures.length - 1 }; m.emissiveFactor = [1, 1, 1]; m.extensions = { KHR_materials_emissive_strength: { emissiveStrength: 2.2 } }; json.extensionsUsed = ['KHR_materials_emissive_strength'];

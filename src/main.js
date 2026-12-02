@@ -36,6 +36,7 @@ import { Sfx } from './audio/sfx.js';
 import { buildArena } from './world/arena.js';
 import { buildPlayer } from './world/playerView.js';
 import { buildRoblin } from './world/roblinView.js';
+import { buildHub } from './world/hubView.js';
 import { buildShotFx } from './fx/shotFx.js';
 import { buildSlashFx } from './fx/slashFx.js';
 import { buildFight } from './world/fightView.js';
@@ -46,7 +47,7 @@ installPs1(); // patch mesh shaders for the PS1 filter (off: CONFIG.render.ps1),
 installStaticMatrices(); // objects that don't move aren't recomputed every frame
 
 const DEBUG = location.hash === '#' + CONFIG.debug.allowHash;
-const R = CONFIG.render, CAM = CONFIG.camera, P = CONFIG.player, A = CONFIG.arena, W = CONFIG.weapon, M = CONFIG.melee, N = CONFIG.enemies, S = CONFIG.storm;
+const R = CONFIG.render, CAM = CONFIG.camera, H = CONFIG.hub, P = CONFIG.player, A = CONFIG.arena, W = CONFIG.weapon, M = CONFIG.melee, N = CONFIG.enemies, S = CONFIG.storm;
 
 // the game's own mouse cursor, everywhere on the page: an arrow, and a hand over what can be worked
 const CURSOR = pixelCursors(CONFIG.cursor);
@@ -107,9 +108,11 @@ function castShadows(root) {
 
 // (the picture is drawn into the composer's buffer: its smooth edges - R.samples - are asked for there, not on the canvas)
 const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(window.innerWidth, window.innerHeight, { type: THREE.HalfFloatType, samples: ps1 ? 0 : R.samples }));
-composer.addPass(new RenderPass(scene, camera));
+const worldPass = new RenderPass(scene, camera); // (the map, or the hub's room: showNow())
+composer.addPass(worldPass);
 // the glow round what is brighter than white, before the colours are squeezed onto the screen
-if (R.bloom.on && !ps1) composer.addPass(new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), R.bloom.strength, R.bloom.radius, R.bloom.threshold));
+const bloom = R.bloom.on && !ps1 ? new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), R.bloom.strength, R.bloom.radius, R.bloom.threshold) : null;
+if (bloom) composer.addPass(bloom);
 composer.addPass(new OutputPass());
 // the LOOK over the picture: Scorched, on film, the edges darker and their colours apart (the designer's pick)
 const looks = createLooksPass(R.looks);
@@ -141,6 +144,7 @@ const aim = { by: null, yaw: null };
 let shotFx = null; // (the gun's shot as drawn: src/fx/shotFx.js)
 let slashFx = null, slashT = -1; // (the cut's crescent of wind: src/fx/slashFx.js; slashT: s since the last swing began)
 let arena = null, playerView = null, fight = null, stormView = null; // built in boot()
+let hubView = null; // (the hub's room, a scene of its own: src/world/hubView.js; null if its model did not load - then the map is the hub's picture)
 // where the pistol's mouth is DRAWN now (shots and their flash start there): on his model
 const mouth = new THREE.Vector3();
 function mouthNow() {
@@ -252,9 +256,10 @@ const hub = new Hub({
   onBack: () => { hub.hide(); profile = null; slot = null; flow.go('ready'); },
   onBuySkill: (id) => { if (!buySkill(CONFIG, profile, id)) { sfx.play('deny'); return false; } writeProfile(); sfx.play('success'); return true; },
 });
-// The hub: the map as at a game's start, Roblin standing on it, his plate and upgrades beside him
+// The hub: Roblin standing in his room in the wreck, his plate and upgrades over it
 function goHub() {
   newRun();
+  if (hubView) { player.x = H.stand[0]; player.z = H.stand[1]; player.yaw = player.legYaw = H.face; }
   if (flow.state !== 'hub') flow.go('hub');
   $('start').hidden = true;
   hub.show(profile);
@@ -314,10 +319,25 @@ for (const e of ['fullscreenchange', 'webkitfullscreenchange']) document.addEven
 window.addEventListener('pointerdown', () => sfx.unlock(), { once: true, capture: true });
 menus.fullscreenState(isFull());
 
-// in the hub the picture is slid to the right, so Roblin stands clear of the column on the left
+// What is drawn: the hub's room while the hub's screen is up (its own scene, camera, brightness and glow, and no
+// sun's shimmer over it), the map otherwise. Roblin's figure goes with it - he stands in the room. Nothing is
+// made here: both were drawn once behind the loading cover.
+let roomOn = false;
+function showNow(room = !!hubView && flow.state === 'hub' && hub.on) {
+  if (room === roomOn) return;
+  roomOn = room;
+  worldPass.scene = room ? hubView.scene : scene; worldPass.camera = room ? hubView.camera : camera;
+  (room ? hubView.scene : scene).add(playerView.group);
+  renderer.toneMappingExposure = room ? H.exposure : R.exposure;
+  if (bloom) Object.assign(bloom, room ? H.bloom : { strength: R.bloom.strength, radius: R.bloom.radius, threshold: R.bloom.threshold });
+  looks.setOutdoors(room ? 0 : 1);
+}
+const viewCamera = () => (roomOn ? hubView.camera : camera);
+// in the hub the picture is slid to the right, so Roblin stands clear of the column on the left (without the
+// room's model: the map's picture; the room's camera slides its own - CONFIG.hub.camera.shift)
 let slid = false;
 function slidePicture() {
-  const want = flow.state === 'hub' && hub.on;
+  const want = !hubView && flow.state === 'hub' && hub.on;
   if (want === slid) return;
   slid = want;
   const w = window.innerWidth, h = window.innerHeight;
@@ -404,8 +424,10 @@ function update(dt) {
   } else if (flow.state === 'paused' && input.was('pause')) flow.go('playing');
   else if ((flow.state === 'ready' || (flow.state === 'hub' && hub.on)) && !wipe.on && input.was('padPlay')) padStart();
   slidePicture();
+  showNow();
   const vdt = flow.state === 'playing' || flow.state === 'hub' ? dt : 0; // (in the hub he stands and breathes)
-  playerView?.update(player, combat, vdt, ground.heightAt(player.x, player.z));
+  playerView?.update(player, combat, vdt, roomOn ? hubView.floorY : ground.heightAt(player.x, player.z));
+  if (roomOn) hubView.update(dt);
   fight?.update(enemies, combat, player, vdt);
   if (slashT >= 0) slashT += vdt; // (the crescent goes by the time since the swing began: it outlives the swing)
   slashFx?.set(slashT >= 0 ? slashT / M.time : -1, player.x, ground.heightAt(player.x, player.z), player.z, player.yaw);
@@ -428,6 +450,7 @@ function resize() {
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
   stormView?.setSize(w, h);
+  hubView?.setSize(w, h);
   if (CAM.still) cam = newCamera(); // (the whole map in the picture, for this window's shape)
   if (slid) { slid = false; camera.clearViewOffset(); slidePicture(); } // (the hub's slid picture, for the new size)
   placeCamera();
@@ -479,6 +502,7 @@ async function boot() {
   stormView = buildStorm(S); // (the sandstorm's haze and grains: there from the start, see-through in the calm)
   stormView.setSize(window.innerWidth, window.innerHeight);
   scene.add(stormView.group);
+  if (model('hub')) { hubView = buildHub(model('hub'), H); hubView.setSize(window.innerWidth, window.innerHeight); }
   playerView.update(player, combat, 0, ground.heightAt(player.x, player.z));
   fight.update(enemies, combat, player, 0);
   shotFx.update(combat, 0, null, camera);
@@ -490,6 +514,18 @@ async function boot() {
   renderer.setRenderTarget(composer.readBuffer);
   try { await (renderer.compileAsync ? renderer.compileAsync(scene, camera) : renderer.compile(scene, camera)); } catch { /* they compile on first draw instead */ }
   composer.render(); // (and drawn once: some programs are only finished on first use)
+  // the hub's room the same way, with Roblin standing in it: its lamps make shaders of their own for it and for him
+  if (hubView) {
+    castShadows(hubView.scene);
+    showNow(true);
+    playerView.update({ ...player, x: H.stand[0], z: H.stand[1] }, combat, 0, hubView.floorY);
+    castShadows(hubView.scene);
+    renderer.setRenderTarget(composer.readBuffer);
+    try { await (renderer.compileAsync ? renderer.compileAsync(hubView.scene, hubView.camera) : renderer.compile(hubView.scene, hubView.camera)); } catch { /* on first draw instead */ }
+    composer.render();
+    showNow(false);
+    playerView.update(player, combat, 0, ground.heightAt(player.x, player.z));
+  }
   renderer.setRenderTarget(null);
   await step(0.9);
   flow.go('ready');
@@ -527,7 +563,10 @@ if (DEBUG) {
     // the menus: the slot played and its profile (a copy), the run's mode and numbers, the hub and the wipe
     get slot() { return slot; }, get profile() { return profile && JSON.parse(JSON.stringify(profile)); },
     get run() { return { mode: runMode, gun: Wrun.damage, melee: Mrun.damage }; },
-    get hubOn() { return hub.on; }, get wipe() { return wipe.state; }, get slidPicture() { return slid; },
+    get hubOn() { return hub.on; }, get wipe() { return wipe.state; }, get slidPicture() { return slid || (roomOn && hubView.slid); },
+    // the hub's room: is it what is drawn, its parts and lamps by name, where its floor is under him
+    get room() { return hubView && { on: roomOn, roblinIn: playerView.group.parent === hubView.scene, parts: (() => { const n = []; hubView.room.traverse((o) => { if (o.name) n.push(o.name); }); return n; })(), lamps: hubView.lamps.map((l) => ({ name: l.name, shadow: l.castShadow, intensity: l.intensity })), floorY: hubView.floorY }; },
+    get hubScene() { return hubView?.scene; }, get hubCamera() { return hubView?.camera; },
     get screen() { return screenState ? { ...screenState } : null; },
     camera, renderer, THREE, composer, // (the flicker test reads the scene's faces with these: tools/lib/find-fights.mjs)
     scene,
@@ -537,7 +576,7 @@ if (DEBUG) {
     groundOnPage(x, z) { return toPage(new THREE.Vector3(x, ground.heightAt(x, z), z).project(camera)); },
     get land() { return { solids: ground.solids.map((s) => ({ ...s })), craters: ground.craters.map((c) => ({ ...c })), drawn: arena.count }; },
     heightAt: (x, z) => ground.heightAt(x, z),
-    pointOnPage(x, y, z) { return toPage(new THREE.Vector3(x, y, z).project(camera)); },
+    pointOnPage(x, y, z) { return toPage(new THREE.Vector3(x, y, z).project(viewCamera())); },
     debug: {
       // the camera looking at (x, z) from d m, at once (the flicker test's views)
       view(x, z, d = cam.d) { cam.x = x; cam.z = z; cam.d = d; placeCamera(); },
