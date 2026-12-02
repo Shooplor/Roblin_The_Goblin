@@ -4,7 +4,7 @@
 export const CONFIG = {
   title: 'Roblin the Goblin', // working name, from the folder (the designer names the game)
   // the version: bumped with every build (0.0.0.N); shown on the start panel and in the pause menu
-  meta: { version: '0.0.0.3' },
+  meta: { version: '0.0.0.4' },
 
   // ---------------------------------------------------------------- the picture
   render: {
@@ -44,9 +44,10 @@ export const CONFIG = {
   // headroom: how tall a thing on the far edge may be and still show whole (m).
   // With still: false it follows the player instead: distance: metres from the point it looks at;
   // follow: how quickly it goes after him (bigger = quicker).
-  // (distance 44 with the long lens, render.fov 16: about 12 m of floor from the picture's top to its
-  // bottom, he about a seventh of its height. Bigger = further off.)
-  camera: { yaw: 45, pitch: 45, still: false, around: 1.5, headroom: 2.4, distance: 44, follow: 5 },
+  // (distance 54 with the long lens, render.fov 16: about 15 m of floor from the picture's top to its
+  // bottom, he about a ninth of its height. Bigger = further off. V0.0.0.3 had 44: the designer asked
+  // for "a little bit more zoomed out".)
+  camera: { yaw: 45, pitch: 45, still: false, around: 1.5, headroom: 2.4, distance: 54, follow: 5 },
 
   // ---------------------------------------------------------------- the map (a STAND-IN, made in code)
   // One static map on a desolate red planet (the designer, 2026-12-02): rocks round its edges stop the

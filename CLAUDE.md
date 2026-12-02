@@ -252,8 +252,8 @@ prototypes/<name>/  throwaway experiments, each with a README
   characters like Kostarium's.
 - 2026-12-02, V0.0.0.3 (the designer, on pictures 1-3): the map is **picture 1: a diamond, 32 m**, but
   "zoomed in a lot more ... much more close and personal". So close the whole map cannot fit, so the
-  camera **goes with Roblin again** (`CONFIG.camera.still: false`, `distance` 44 with the long lens:
-  the programmer's reading and number - confirm by playing). "Otherwise the prototype is great."
+  camera **goes with Roblin again** (`CONFIG.camera.still: false`; `distance` 44 with the long lens,
+  then 54 in V0.0.0.4 on "a little bit more zoomed out": the programmer's numbers). "Otherwise the prototype is great."
 - 2026-12-02, V0.0.0.2 (the designer; replaced by V0.0.0.3): **the camera stands still** over the whole map, it does not
   follow Roblin. `frameMap` in `src/game/camera.js` stands it as near as it can with the whole map in
   the picture, for any window shape (`CONFIG.camera.still`; `false` brings the following camera
