@@ -7,7 +7,8 @@
 //   - the LOWER joints (pelvis, hips, knees, ankles) play the gait: idle, walk, run, and the two
 //     backwards ones, mixed by his speed and stepped by p.phase, so the feet keep up with the floor;
 //   - the UPPER joints (spine up, the arms, the head) play the same gait's upper part - the pistol held
-//     out, the free arm swinging - or, over it, a shot's kick or the machete's cut;
+//     out, the free arm swinging - or, over it, a shot's kick or the machete's cut (the cut takes the legs as
+//     well: he plunges forward onto his front foot; its clip also grows and bends the blade, joints knife_1..3);
 //   - then the spine and the chest are turned round by what the aim is off the legs (half each).
 // The pistol and the machete are joints of their own (so they can fall, or leave the sheath): here they
 // are carried by code - the pistol by the left wrist, the machete by the pelvis (sheathed) or by the
@@ -71,7 +72,7 @@ export function buildRoblin(m, P, W, M) {
 
   const lower = {}, upper = {};
   for (const g of GAITS) { lower[g] = act(half(m.clips[g], true)); upper[g] = act(half(m.clips[g], false)); }
-  const shoot = act(half(m.clips.shoot, false)), cut = act(half(m.clips.melee, false));
+  const shoot = act(half(m.clips.shoot, false)), cut = act(half(m.clips.melee, false)), cutLegs = act(half(m.clips.melee, true)); // (the cut takes the legs too: its plunge forward, while the rules launch him)
   const DUR = Object.fromEntries(Object.entries(m.clips).map(([k, c]) => [k, c.duration]));
 
   let idleT = 0, back = 0, firing = 0, cutting = 0, cutT = 0;
@@ -125,11 +126,11 @@ export function buildRoblin(m, P, W, M) {
       group.rotation.y = p.legYaw;
       for (const g of GAITS) {
         const t = g === 'idle' ? idleT : p.phase * DUR[g];
-        lower[g].time = t; lower[g].setEffectiveWeight(G[g]);
+        lower[g].time = t; lower[g].setEffectiveWeight(G[g] * (1 - kc));
         upper[g].time = t; upper[g].setEffectiveWeight(G[g] * kg);
       }
       shoot.time = shot ? (1 - c.wait * W.rate) * DUR.shoot : 0; shoot.setEffectiveWeight(ks);
-      cut.time = cutT * DUR.melee; cut.setEffectiveWeight(kc);
+      cut.time = cutLegs.time = cutT * DUR.melee; cut.setEffectiveWeight(kc); cutLegs.setEffectiveWeight(kc);
       mixer.update(0);
       // the upper body turned to the aim: half at the spine, half at the chest
       const twist = angleDelta(p.legYaw, p.yaw) / 2;

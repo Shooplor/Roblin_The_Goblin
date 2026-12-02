@@ -5,7 +5,7 @@
 // his right round to his left (the way the cut goes).
 // ONE mesh made at boot, never hidden (shrunk to nothing: what is hidden at boot is compiled when first
 // shown - a hitch). Which picture shows depends only on how far the swing has got, so it is the same
-// every time and holds still between the stop-motion's poses. View only: it owns no rule.
+// every time and holds still between the stop-motion's poses; it stays where it was cut. View only: it owns no rule.
 import * as THREE from 'three';
 
 const CELL = 256, COLS = 3, ROWS = 2, FRAMES = 5;
@@ -72,18 +72,19 @@ export function buildSlashFx(M) {
   mesh.scale.setScalar(0);
   let showing = -1;
   return {
-    mesh,
+    mesh, sheet: mat.uniforms.map.value,
     // k: how far the swing has got (0 .. 1), or -1: no swing; x, y, z: where he stands (y: the ground
     // under him); yaw: the way he aims
     set(k, x = 0, y = 0, z = 0, yaw = 0) {
       const f = k < F.from ? -1 : Math.floor((k - F.from) / F.step);
-      showing = f >= 0 && f < FRAMES ? f : -1;
+      const was = showing; showing = f >= 0 && f < FRAMES ? f : -1;
       if (showing < 0) { mesh.scale.setScalar(0); mat.uniforms.alpha.value = 0; return; }
       mat.uniforms.cell.value = showing; mat.uniforms.alpha.value = F.alpha;
+      if (was >= 0 && showing >= was) return; // (it stays in the air where it was cut: he may walk on out of it)
       mesh.scale.setScalar(F.size);
       mesh.position.set(x + Math.sin(yaw) * F.ahead, y + F.height, z + Math.cos(yaw) * F.ahead);
       mesh.rotation.y = yaw;
     },
-    get state() { return { frame: showing }; }, // (the tests)
+    get state() { return { frame: showing, at: mesh.position.toArray() }; }, // (the tests)
   };
 }

@@ -82,12 +82,28 @@ test('melee_pressWithNobodyNear_swingsAllTheSame', () => {
 
 test('melee_enemiesInTheArc_allStruckOnce_thoseBehindNot', () => {
   const c = createCombat(), p = createPlayer(P, [0, 0]);
-  const front = foe(0, 1.5, 99), side = foe(1.2, 1.2, 99), behind = foe(0, -1.5, 99), far = foe(0, M.range + N.radius + 0.5, 99);
+  const L = M.lunge.dist; // (the cut launches him forward first: they stand round where he lands)
+  const front = foe(0, L + 1.5, 99), side = foe(1.2, L + 1.2, 99), behind = foe(0, L - 1.5, 99), far = foe(0, L + M.range + N.radius + 0.5, 99);
   const ev = fight(c, p, [front, side, behind, far], false, true, 0.5);
   assert.equal(ev.find((e) => e.what === 'strike').n, 2);
   assert.equal(front.hp, 99 - M.damage); assert.equal(side.hp, 99 - M.damage);
   assert.equal(behind.hp, 99); assert.equal(far.hp, 99);
   assert.ok(front.vz > 0, 'struck away from him');
+});
+
+test('melee_launchesHimForward_theWayHeAimed_whateverTheFramesLength', () => {
+  for (const dt of [1 / 30, 1 / 60, 1 / 144]) {
+    const c = createCombat(), p = createPlayer(P, [1, 2]); p.yaw = 0.7;
+    let at = null;
+    for (const e of fight(c, p, [], false, true, 1, dt)) if (e.what === 'strike') at = 1;
+    assert.ok(at, 'the blow came');
+    assert.ok(Math.abs(p.x - (1 + Math.sin(0.7) * M.lunge.dist)) < 1e-6 && Math.abs(p.z - (2 + Math.cos(0.7) * M.lunge.dist)) < 1e-6, 'M.lunge.dist metres along his aim');
+  }
+  // he has arrived by the time the blow lands, and turning during it does not turn the launch
+  const c = createCombat(), p = createPlayer(P, [0, 0]);
+  stepCombat(c, p, [], false, true, 1 / 60, W, M, N); p.yaw = 2;
+  while (!c.struck) stepCombat(c, p, [], false, false, 1 / 60, W, M, N);
+  assert.ok(Math.abs(p.z - M.lunge.dist) < 1e-6 && Math.abs(p.x) < 1e-6);
 });
 
 test('melee_takesOverFromTheGun_whileItLasts', () => {

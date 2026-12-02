@@ -5,14 +5,15 @@
 // A swing takes over from the gun while it lasts. Pure and tested (tests/combat.test.js): no DOM, no
 // three.js.
 //   c: { shots: [s], wait (s until the gun can fire again), swing (s into the melee swing, or -1),
-//        struck (the swing's blow has landed), rest (s until the next swing may start) }
+//        struck (the swing's blow has landed), rest (s until the next swing may start),
+//        lunge ([x, z]: the way the swing that is on launches him) }
 //   s: { x, z, dx, dz (unit), left (m still to fly) }
 //   W: CONFIG.weapon, M: CONFIG.melee, N: CONFIG.enemies; solids: what stands on the ground (./ground.js)
 import { angleDelta } from '../core/math.js';
 import { hurtEnemy } from './enemies.js';
 
 export function createCombat() {
-  return { shots: [], wait: 0, swing: -1, struck: false, rest: 0 };
+  return { shots: [], wait: 0, swing: -1, struck: false, rest: 0, lunge: [0, 1] };
 }
 
 // where a shot leaves the gun: the pistol's mouth - W.muzzle metres in front of the player, the way he
@@ -32,6 +33,13 @@ export function shotMeets(x, z, dx, dz, len, cx, cz, r) {
   return Math.max(0, t);
 }
 
+// how much of the cut's launch forward is done t seconds into the swing (0 .. 1): quick off the mark, easing to a stop
+// L: { dist (m), from, to (s into the swing) }
+export function lungeGone(t, L) {
+  const u = Math.min(1, Math.max(0, (t - L.from) / (L.to - L.from)));
+  return 1 - (1 - u) * (1 - u);
+}
+
 // is the enemy inside the swing: within M.range of the player (to its edge) and within half M.arc of
 // where he faces
 export function inSwing(p, e, M, N) {
@@ -49,8 +57,11 @@ export function stepCombat(c, p, enemies, fire, melee, dt, W, M, N, solids = [])
   c.wait = Math.max(0, c.wait - dt);
   c.rest = Math.max(0, c.rest - dt);
   // the melee swing
-  if (melee && c.swing < 0 && c.rest <= 0) { c.swing = 0; c.struck = false; events.push({ what: 'swing' }); }
+  if (melee && c.swing < 0 && c.rest <= 0) { c.swing = 0; c.struck = false; c.lunge = [Math.sin(p.yaw), Math.cos(p.yaw)]; events.push({ what: 'swing' }); }
   if (c.swing >= 0) {
+    // the cut launches him forward (M.lunge), the way he aimed as it began: the same way gone whatever the frames' length
+    const d = M.lunge ? M.lunge.dist * (lungeGone(c.swing + dt, M.lunge) - lungeGone(c.swing, M.lunge)) : 0;
+    if (d > 0) { p.x += c.lunge[0] * d; p.z += c.lunge[1] * d; }
     c.swing += dt;
     if (!c.struck && c.swing >= M.hitAt) {
       c.struck = true;

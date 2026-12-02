@@ -48,6 +48,8 @@ const M = CONFIG.melee, V = CONFIG.player.view, R2 = 7, R1 = 5;
 const run = async (s) => { for (let i = 0; i < Math.round(s * 60); i++) await G(() => window.__game.debug.tick(1 / 60)); };
 // how far apart two joints are (m), and how high the lowest boot joint is
 const apart = (a, b) => G(([a, b]) => { const g = window.__game, T = g.THREE, s = g.scene, pa = s.getObjectByName(a).getWorldPosition(new T.Vector3()), pb = s.getObjectByName(b).getWorldPosition(new T.Vector3()); return pa.distanceTo(pb); }, [a, b]);
+// the machete's blade: how big it is drawn, and how far it is bent from the guard to the point (degrees)
+const blade = () => G(() => { const g = window.__game, T = g.THREE, s = g.scene, q = new T.Quaternion(); for (const n of ['knife_1', 'knife_2', 'knife_3']) q.multiply(s.getObjectByName(n).quaternion); return { big: s.getObjectByName('knife_1').scale.x, bent: (2 * Math.acos(Math.min(1, Math.abs(q.w))) * 180) / Math.PI }; });
 const near = async () => { const p = await G(() => window.__game.player); await G(([x, z]) => window.__game.debug.view(x, z, 20), [p.x, p.z]); await G(() => window.__game.debug.tick(0)); };
 
 await page.goto(`http://localhost:${server.address().port}/#debug`);
@@ -81,10 +83,15 @@ await hold(R2, false); await leftTo(0, 0); await run(0.4);
 
 // ---- the cut: the machete leaves the sheath, is in his hand at the blow, and goes back
 await hold(R1, true); await run(1 / 60); await hold(R1, false);
+const feet0 = await apart('ankle_l', 'ankle_r');
 await run(M.time * V.cutAt - 1 / 60); await near(); await shot('the-cut');
+{ const b = await blade(), feet = await apart('ankle_l', 'ankle_r');
+  check(b.big > 1.1 && b.bent > 5, `in the cut the blade is bigger and bent (${b.big.toFixed(2)} times, ${b.bent.toFixed(0)} degrees)`);
+  check(feet > feet0 + 0.15, `and he has plunged onto his front foot (the feet ${feet0.toFixed(2)} -> ${feet.toFixed(2)} m apart)`); }
 { const d = await apart('knife', 'pelvis'), h = await apart('knife', 'wrist_r'); check(d > sheathAt + 0.15 && h < 0.2, `at the blow the machete is out of its sheath and in his right hand (${d.toFixed(2)} m from the hip, ${h.toFixed(2)} m from the wrist)`); }
 await run(M.time * (1 - V.cutAt) + 0.3); await near(); await shot('after-the-cut');
 check((await apart('knife', 'pelvis')) < sheathAt + 0.02, 'after it: back in the sheath');
+check(Math.abs((await blade()).big - 1) < 0.01 && (await blade()).bent < 0.5, 'and the blade its own size and straight again');
 
 // ---- the cut while he runs
 await leftTo(1, 0); await rightTo(1, 0); await run(0.5);

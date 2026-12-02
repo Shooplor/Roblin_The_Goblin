@@ -19,7 +19,7 @@ import { lettersReady } from './core/pixelfont.js';
 import { createFlow } from './game/flow.js';
 import { newProfile, readProfile, addXp, buySkill, modsOf } from './game/progress.js';
 import { createCamera, cameraPose, screenAxes, followCamera, frameMap, kickCamera, settleCamera } from './game/camera.js';
-import { createPlayer, movePlayer, pushPlayer, onFloor, yawAlong, yawTo } from './game/player.js';
+import { createPlayer, movePlayer, pushPlayer, keepInArena, onFloor, yawAlong, yawTo } from './game/player.js';
 import { createCombat, stepCombat } from './game/combat.js';
 import { createEnemies, stepEnemies } from './game/enemies.js';
 import { createRng } from './core/rng.js';
@@ -37,9 +37,8 @@ import { buildArena } from './world/arena.js';
 import { buildPlayer } from './world/playerView.js';
 import { buildRoblin } from './world/roblinView.js';
 import { buildShotFx } from './fx/shotFx.js';
+import { buildSlashFx } from './fx/slashFx.js';
 import { buildFight } from './world/fightView.js';
-import { loadRoblinSprites, buildRoblinSprites } from './world/roblinSprites.js';
-import { ROBLIN_SPRITES } from './world/roblinSprites.data.js';
 import { createStorm, stepStorm, gustOf, callStorm } from './game/storm.js';
 import { buildStorm } from './world/stormView.js';
 
@@ -143,25 +142,13 @@ const tally = { shots: 0, swings: 0, hits: 0, kills: 0 }; // (the tests: what ha
 // facing there when the stick is let go)
 const aim = { by: null, yaw: null };
 let shotFx = null; // (the gun's shot as drawn: src/fx/shotFx.js)
+let slashFx = null; // (the cut's crescent of wind: src/fx/slashFx.js)
 let arena = null, playerView = null, fight = null, stormView = null; // built in boot()
-// A TRYOUT (CONFIG.player.sprites): Roblin as 2D pictures rendered from his model. Both are there from boot; the
-// one not wanted is not seen (the pictures shrunk to nothing; the model drawn into nothing - it still throws his shadow)
-let spriteView = null, rigMats = [];
-function showSprites(on) {
-  if (!spriteView) return;
-  spriteView.show(on);
-  for (const m of rigMats) { m.colorWrite = !on; m.depthWrite = !on; }
-}
-// where the pistol's mouth is DRAWN now (shots and their flash start there): on his model; with his pictures on, the
-// model's mouth turned round him to the facing the upper body's picture shows (one of CONFIG.player.sprites.dirs)
+// where the pistol's mouth is DRAWN now (shots and their flash start there): on his model
 const mouth = new THREE.Vector3();
 function mouthNow() {
   if (!playerView?.muzzle) return null; // (the stand-in of blocks: where the rules have it)
   playerView.muzzle(mouth);
-  if (spriteView?.state.on) {
-    const a = (spriteView.state.dirU * Math.PI * 2) / P.sprites.dirs - player.yaw, s = Math.sin(a), c = Math.cos(a), dx = mouth.x - player.x, dz = mouth.z - player.z;
-    mouth.x = player.x + dx * c + dz * s; mouth.z = player.z - dx * s + dz * c;
-  }
   return mouth;
 }
 const played = []; // (the tests: the sounds played)
@@ -389,7 +376,6 @@ function update(dt) {
   if (input.was('toggleUi')) document.body.classList.toggle('noUi');
   if (input.was('stopMotion') && playerView?.stopMotion) { playerView.stopMotion(!playerView.stopMotion()); sfx.play('ui'); }
   if (input.was('look')) { looks.step(input.is('lookBack') ? -1 : 1); showLook(); sfx.play('ui'); }
-  if (input.was('sprites') && spriteView) { showSprites(!spriteView.state.on); sfx.play('ui'); }
   if (flow.state === 'playing') {
     if (input.was('pause')) { flow.go('paused'); sfx.play('pause'); }
     const [x, y] = input.stick(CONFIG.pad.dead);
@@ -411,6 +397,7 @@ function update(dt) {
       else if (e.what === 'hit') { tally.hits++; if (e.by === 'shot') sfx.play('hit'); }
       else if (e.what === 'kill') { tally.hits++; tally.kills++; sfx.play('kill'); }
     }
+    if (combat.swing >= 0) { keepInArena(player, P, A); keepOff(player, P.radius, ground.solids); } // (the cut launches him forward: not out of the map, not into a rock)
     if (!hold.storm) stepStorm(storm, dt, S, stormRng); // (it only blows: no rule of the fight changes)
     if (!CAM.still) followCamera(cam, [player.x, player.z], CAM, dt);
     settleCamera(cam, CAM, dt);
@@ -419,8 +406,8 @@ function update(dt) {
   slidePicture();
   const vdt = flow.state === 'playing' || flow.state === 'hub' ? dt : 0; // (in the hub he stands and breathes)
   playerView?.update(player, combat, vdt, ground.heightAt(player.x, player.z));
-  spriteView?.update(player, combat, vdt, ground.heightAt(player.x, player.z));
   fight?.update(enemies, combat, player, vdt);
+  slashFx?.set(combat.swing >= 0 ? Math.min(1, combat.swing / M.time) : -1, player.x, ground.heightAt(player.x, player.z), player.z, player.yaw);
   const stopOn = playerView?.stopMotion?.() ?? true; // (the shots and the sand are in stop-motion with him: the same switch)
   shotFx?.update(combat, vdt, mouthNow(), camera, W.fx.stop.on && stopOn);
   // the storm: its sand over the picture, the sun dimmed by it, the wind heard (not in the menus)
@@ -480,21 +467,14 @@ async function boot() {
   // (Roblin's model; the stand-in of blocks only if it did not load)
   playerView = model('roblin') ? buildRoblin(model('roblin'), P, W, M) : buildPlayer(P.coat, M, W);
   scene.add(playerView.group);
-  // (the tryout: his pictures, if they loaded and the graphics card takes sheets that big)
-  const pics = model('roblin') ? await loadRoblinSprites(ROBLIN_SPRITES, P.sprites) : null;
-  if (pics && Object.values(ROBLIN_SPRITES.sheets).every((s) => Math.max(s.w, s.h) <= renderer.capabilities.maxTextureSize)) {
-    for (const t of Object.values(pics)) renderer.initTexture(t); // (onto the graphics card now, not when first shown)
-    spriteView = buildRoblinSprites(ROBLIN_SPRITES, pics, P, W, M, CAM);
-    scene.add(spriteView.group);
-    playerView.group.traverse((o) => { if (o.isMesh) rigMats.push(o.material); });
-    spriteView.update(player, combat, 0, ground.heightAt(player.x, player.z));
-    showSprites(P.sprites.on);
-  }
   fight = buildFight(N, W, M, ground.heightAt); // (the enemies, the shots, the swing: all made now)
   scene.add(fight.group);
   shotFx = buildShotFx(W, ground.heightAt); // (the gun's shot: its flash, bolt, trail and where it lands - all made now)
   renderer.initTexture(shotFx.sheet);
   scene.add(shotFx.mesh);
+  slashFx = buildSlashFx(M); // (the cut's crescent of wind: made now, shrunk to nothing until a cut)
+  renderer.initTexture(slashFx.sheet);
+  scene.add(slashFx.mesh);
   stormView = buildStorm(S); // (the sandstorm's haze and grains: there from the start, see-through in the calm)
   stormView.setSize(window.innerWidth, window.innerHeight);
   scene.add(stormView.group);
@@ -535,11 +515,10 @@ if (DEBUG) {
     get combat() { return { shots: combat.shots.length, swing: combat.swing, wait: combat.wait }; },
     get enemies() { return enemies.list.map((e) => ({ ...e })); },
     get tally() { return { ...tally }; },
-    get fx() { return { ...fight.state, ...shotFx.state }; },
+    get fx() { return { ...fight.state, ...shotFx.state, slash: slashFx.state.frame, slashAt: slashFx.state.at, sweep: slashFx.state.frame >= 0 }; },
     get cam() { return { ...cam }; },
     get muzzle() { const v = mouthNow(); return v ? [v.x, v.y, v.z] : null; }, // (the pistol's mouth as drawn)
     get stopMotion() { return playerView.stopMotion?.() ?? null; }, get poses() { return playerView.poses ?? null; },
-    get sprites() { return spriteView ? { ...spriteView.state } : null; },
     get storm() { return { ...storm, drawnAt: stormView.time }; },
     get sounds() { return played.slice(); },
     get look() { return looks.look(); },
@@ -568,7 +547,6 @@ if (DEBUG) {
       hold(on) { hold.enemies = on; },
       giveXp(n) { giveXp(n); }, // (XP for the slot's profile now)
       look(n) { looks.setLook(n); showLook(); }, // (the tryout: one of the looks - 0 Scorched alone, -1 nothing at all)
-      sprites(on) { showSprites(on); }, // (the tryout: his pictures or his model)
       // the weather: a storm begins now (true) or dies down now (false); stormHold: the weather's clock stands
       storm(on) { callStorm(storm, on); },
       stormHold(on) { hold.storm = on; },

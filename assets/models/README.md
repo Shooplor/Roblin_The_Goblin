@@ -17,17 +17,19 @@ pictures and materials, its parts (joints) as a tree, its clips (looped or once,
 - **Picture:** `roblin_cloth.png` (the vest's weave; material `cloth`). Everything else is painted on the
   corners. One mesh per material, named `roblin_<material>`: skin, cloth, leather, metal, eye, glow, blood,
   knife, knifegrip, gun, gungrip, guncell.
-- **Joints** (38): `root` > `pelvis` > `spine` > `chest` > `neck` > `head` > `ear_l`, `ear_r`; `chest` >
+- **Joints** (41): `root` > `pelvis` > `spine` > `chest` > `neck` > `head` > `ear_l`, `ear_r`; `chest` >
   `shoulder_l` > `elbow_l` > `wrist_l` > `grip_l`, `fingers_l` > `fingertips_l`, `thumb_l` > `thumbtip_l`
   (and `_r`); `pelvis` > `hip_l` > `knee_l` > `ankle_l` (and `_r`). **On `root`, so they can leave the
-  body:** `gun` (the pistol, in his LEFT hand), `knife` (the machete, in its sheath on his right hip),
+  body:** `gun` (the pistol, in his LEFT hand), `knife` (the machete, in its sheath on his right hip) > `knife_1` > `knife_2` > `knife_3` (the blade's own, from the
+  guard to the point: the cut's clip grows the blade at `knife_1` and bends it along all three),
   `stain` and `blood_1..5` (the blue blood of his death, shrunk to nothing until then).
 - **Clips** (whole body, 30 keys a second): `idle` (loop), `walk` (loop, 0.78 m a round of two steps),
   `run` (loop, 2.0 m), `walk_back` (0.62 m), `run_back` (1.4 m), `shoot` (one shot, 1/7 s), `melee`
-  (0.95 s: he draws the machete, cuts once across his front, sheathes it), `hit` (0.4 s), `death` (2 s: to
+  (0.95 s: he plunges forward onto his front foot as he draws the machete, cuts once across his front - the blade
+  bigger and bent back behind its movement - comes back and sheathes it), `hit` (0.4 s), `death` (2 s: to
   his knees, on his face, the pistol falls, he spits blood); `stance` and `rig_test` are for the study.
 - **How the game plays them** (`src/world/roblinView.js`): the leg joints take the gait, the rest take the
-  gait's upper part or a shot or the cut over it, then the spine and chest are turned to the aim; the
+  gait's upper part or a shot or the cut over it (the cut takes the legs too), then the spine and chest are turned to the aim; the
   `gun` and `knife` joints are carried by code (their tracks in the clips are not used, except - later -
   in `death`). `hit` and `death` are not wired: nothing can hurt him yet.
 

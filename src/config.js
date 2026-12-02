@@ -4,7 +4,7 @@
 export const CONFIG = {
   title: 'Roblin the Goblin', // working name, from the folder (the designer names the game)
   // the version: bumped with every build (0.0.0.N); shown on the start panel and in the pause menu
-  meta: { version: '0.0.0.19' },
+  meta: { version: '0.0.0.20' },
 
   // ---------------------------------------------------------------- the picture
   render: {
@@ -131,22 +131,6 @@ export const CONFIG = {
       // only fps times a second and held between (24 = a film, 12 = a puppet film, 8 = very jerky);
       // on: it starts that way; T switches it while playing. The number is the programmer's.
       stop: { on: true, fps: 12 } },
-    // A TRYOUT (the designer, 2026-12-02: "rendered 2D images of our goblin in all 12 directions ... as 2D
-    // sprites ... this Diablo 1 looking style"): Roblin drawn as flat pictures rendered from his model
-    // (tools/bake-sprites.mjs -> assets/sprites; shown by src/world/roblinSprites.js). The game's rules and
-    // his movement are untouched; R (or the controller's up arrow) switches between the pictures and the
-    // model. EVERY number is the programmer's. on: the pictures show from the start; dirs: how many ways
-    // he can face; px: picture dots per metre of the game (72 = about one dot per screen dot on a 1080
-    // line screen: bigger = finer, and four times the memory for twice the number); frames: pictures in
-    // one round of standing / of two steps / of a shot's kick / of the whole machete cut (the stop-motion:
-    // fewer = jerkier); smooth: false = hard dots, true = smoothed; light: how bright the pictures are
-    // rendered (under 1 so bright spots keep their shape; the game multiplies it back); cut: how see-through
-    // a dot may be and still show (0..1); stick: degrees past the half-way line before he flips to the
-    // next facing (so he does not flicker between two); slope: how steeply the part of a picture below his
-    // feet rises towards the camera (it must not sink into the ground); over: metres the upper body's
-    // picture stands nearer the camera than the legs'.
-    // The designer, later that day: the game is played with the MODEL, "not the directional sprites": on is false.
-    sprites: { on: false, dirs: 12, px: 72, frames: { idle: 8, gait: 8, shoot: 3, melee: 9 }, smooth: false, light: 0.5, cut: 0.5, stick: 4, slope: 0.3, over: 0.03 },
   },
   // the controller (a PS5 DualSense or any other). dead: how much of the stick's way does not count (a
   // stick never rests at exactly 0); aimDead: the same for the right stick, which aims.
@@ -185,12 +169,15 @@ export const CONFIG = {
   // (m); arc: how wide, degrees; damage; time: how long the swing lasts (s); hitAt: when in it the blow
   // lands (s) - 0.6 and 0.25 since V0.0.0.5: the whole of Roblin's draw, cut and sheathe, the blow in the middle of
   // the cut (0.32 and 0.1 before; the programmer's numbers); rest: seconds before the next may start; knock: how hard it throws what it hits (m/s).
-  // fx: the crescent of wind the cut leaves (src/fx/slashFx.js; a study, not in the game yet) - height: m above
+  // fx: the crescent of wind the cut leaves (src/fx/slashFx.js) - height: m above
   // the ground; ahead: m its middle is in front of him; size: m, half the picture (the crescent's own radius
   // goes from about half of it to 0.8 as it drifts out); from: the part of the swing (0..1) at which its first
   // picture shows; step: the part of the swing each picture lasts (0.139 = one pose of the stop-motion's 12 a
   // second in a swing of 0.6 s); alpha: how solid; add: how much it adds light rather than covers; tint
-  melee: { range: 2.4, arc: 130, damage: 3, time: 0.6, hitAt: 0.25, rest: 0.08, knock: 9, color: 0xfff1c2,
+  // lunge: the cut launches him forward, a mini dash (the designer, 2026-12-02: "like the attack launched him a bit
+  // forward. Not as long as a dash") - dist: m; from / to: s into the swing between which he goes (quick at first,
+  // done just before the blow; the programmer's numbers)
+  melee: { range: 2.4, arc: 130, damage: 3, time: 0.6, hitAt: 0.25, rest: 0.08, knock: 9, color: 0xfff1c2, lunge: { dist: 1.2, from: 0.05, to: 0.24 },
     fx: { height: 0.98, ahead: 0.35, size: 2.5, from: 0.4, step: 0.139, alpha: 0.85, add: 0.25, tint: 0xfff4e2 } },
 
   // ---------------------------------------------------------------- the enemies (STAND-INS: src/game/enemies.js)

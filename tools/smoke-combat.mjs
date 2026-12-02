@@ -93,21 +93,16 @@ check((await sounds()).includes('shot'), 'a shot has its sound');
 {
   const off = () => G(() => { const g = window.__game, p = g.player, m = g.muzzle, f = g.fx.flashAt, h = g.heightAt(p.x, p.z), s = Math.sin(p.yaw), c = Math.cos(p.yaw);
     const rel = (v) => v && [(v[0] - p.x) * s + (v[2] - p.z) * c, (v[0] - p.x) * c - (v[2] - p.z) * s, v[1] - h];
-    return { mouth: rel(m), flash: rel(f), sprites: !!g.sprites?.on }; });
-  const had = (await off()).sprites;
-  await G(() => window.__game.debug.sprites(false)); await sleep(300);
+    return { mouth: rel(m), flash: rel(f) }; });
   const m = (await off()).mouth;
   if (m) {
     check(Math.abs(m[0] - W.muzzle) < 0.04 && Math.abs(m[1] - W.side) < 0.04 && Math.abs(m[2] - W.height) < 0.04, `the pistol's mouth on his model (${m.map((v) => v.toFixed(2)).join(' / ')} m ahead / left / up) is where shots leave by the rules (${W.muzzle} / ${W.side} / ${W.height})`);
-    for (const pics of [false, true]) {
-      if (pics && !had) continue;
-      await G((on) => window.__game.debug.sprites(on), pics); await sleep(200);
+    {
       await page.mouse.down(); await sleep(160); const o = await off(); await page.mouse.up(); await sleep(500);
       const d = Math.hypot(o.flash[0] - o.mouth[0], o.flash[1] - o.mouth[1], o.flash[2] - o.mouth[2]);
-      check(d < 0.2, `${pics ? 'his pictures' : 'his model'}: the flash is at the pistol's mouth (${d.toFixed(2)} m off, the kick between them)`);
+      check(d < 0.2, `the flash is at the pistol's mouth (${d.toFixed(2)} m off, the kick between them)`);
     }
   }
-  await G((on) => window.__game.debug.sprites(on), had);
 }
 
 // ---- stop-motion: the shots (flash, bolt, trail, sparks) are moved only so many times a second and held between
@@ -138,18 +133,25 @@ check((await sounds()).includes('shot'), 'a shot has its sound');
 // ---- the melee swing: on a press, with nobody near too
 {
   const t0 = await tally();
+  const p0 = await G(() => window.__game.player);
   await page.mouse.click(900, 300, { button: 'right' }); await sleep(60);
   check((await G(() => window.__game.combat)).swing >= 0, 'the right button: a swing, with nobody near');
-  check((await G(() => window.__game.fx)).sweep, 'its arc shows');
+  await page.waitForFunction(() => window.__game.fx.slash >= 1, null, { timeout: 2000 }).catch(() => {});
+  { const fx = await G(() => window.__game.fx), p = await G(() => window.__game.player);
+    check(fx.sweep && fx.slash >= 1, `the cut's crescent of wind shows (picture ${fx.slash})`);
+    check(Math.hypot(fx.slashAt[0] - p.x, fx.slashAt[2] - p.z) < M.fx.ahead + 0.3, 'in front of him, where he cut'); }
   await shot('swing');
   await sleep(M.time * 1000 + 250);
+  { const p = await G(() => window.__game.player), gone = (p.x - p0.x) * Math.sin(p0.yaw) + (p.z - p0.z) * Math.cos(p0.yaw);
+    check(Math.abs(gone - M.lunge.dist) < 0.1, `the cut launched him ${gone.toFixed(2)} m forward (a mini dash of ${M.lunge.dist})`);
+    check((await G(() => window.__game.fx)).slash === -1, 'the crescent is gone after the swing'); }
   const t1 = await tally();
   check(t1.swings === t0.swings + 1 && t1.hits === t0.hits, 'it swung and struck nothing');
   check((await G(() => window.__game.combat)).swing < 0, 'and ended');
   check((await sounds()).includes('swing'), 'the swing has its sound');
   // two in front and one behind: the two are struck
   const p = await G(() => window.__game.player), f = [Math.sin(p.yaw), Math.cos(p.yaw)], s = [Math.cos(p.yaw), -Math.sin(p.yaw)];
-  await G(([p, f, s]) => { const g = window.__game.debug; g.enemy(p.x + f[0] * 1.5 + s[0] * 0.6, p.z + f[1] * 1.5 + s[1] * 0.6, 99); g.enemy(p.x + f[0] * 1.5 - s[0] * 0.6, p.z + f[1] * 1.5 - s[1] * 0.6, 99); g.enemy(p.x - f[0] * 1.6, p.z - f[1] * 1.6, 99); }, [p, f, s]);
+  await G(([p, f, s, L]) => { const g = window.__game.debug; const d = 1.5 + L; g.enemy(p.x + f[0] * d + s[0] * 0.6, p.z + f[1] * d + s[1] * 0.6, 99); g.enemy(p.x + f[0] * d - s[0] * 0.6, p.z + f[1] * d - s[1] * 0.6, 99); g.enemy(p.x - f[0] * 1.6, p.z - f[1] * 1.6, 99); }, [p, f, s, M.lunge.dist]); // (ahead of where the cut lands him)
   await page.keyboard.press('Space'); await sleep(M.time * 1000 + 250);
   const L = await G(() => window.__game.enemies);
   check(L.filter((e) => e.hp === 99 - M.damage).length === 2 && L.filter((e) => e.hp === 99).length === 1, `Space: the two in front are struck, the one behind is not (${L.map((e) => e.hp).join(', ')})`);

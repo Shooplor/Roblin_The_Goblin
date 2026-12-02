@@ -105,7 +105,7 @@ src/
   world/            what is drawn: the map (arena.js; its rocks' and bones' shapes: props.js), Roblin (roblinView.js; playerView.js is the stand-in
                     of blocks, used only if his model does not load), the enemies, shots and swing
                     (fightView.js)
-  fx/               the gun's shot (shotFx.js: flash, bolt, trail, where it lands); particles, decals and the
+  fx/               the gun's shot (shotFx.js: flash, bolt, trail, where it lands); the cut's crescent of wind (slashFx.js); particles, decals and the
                     earlier games' combat effects (not wired)
   input/            keyboard, mouse, controller -> abstract actions
   ui/               the pixel cursor; the splash and its save slots, the hub, the settings and pause menu, the
@@ -243,6 +243,29 @@ prototypes/<name>/  throwaway experiments, each with a README
 
 ## Decisions
 
+- 2026-12-02, V0.0.0.20 (the designer: "we need a new melee attack animation. Roblin should plunge a bit forward and
+  pull his knife out and a 2D semi circular effect of the wind where he hit should be visible. Also the 3D model of
+  the knife should slightly scale in size and bend when the attack happens ... with that cartoony style"; on GIFs
+  110-112: "Yes but he should plunge forward a bit like the attack launched him a bit forward. Not as long as a dash
+  but just a mini dash forward"): **the new cut.** (1) **A mini dash**: a rule (`stepCombat`, `CONFIG.melee.lunge`:
+  1.2 m along the aim he had as the swing began, between 0.05 and 0.24 s of it, quick at first, done just before the
+  blow; kept in the map and off the rocks in `src/main.js`). The blow is struck from where he lands. (2) **The clip**
+  (`melee` in `tools/build-roblin.mjs`, the old one's timing): he sinks back, throws himself onto his front foot as
+  the machete comes out, cuts, comes back, sheathes it; in the game **the cut takes his legs too**
+  (`src/world/roblinView.js`), over the gait. (3) **The blade** has three joints of its own (`knife_1..3`, from the
+  guard to the point): the clip grows it to 1.25 times through the cut (from the guard: the handle keeps the hand's
+  size) and bends it back behind its own movement (0.62 rad), past straight as the cut stops. (4) **The crescent of
+  wind** (`src/fx/slashFx.js`, `CONFIG.melee.fx`): a flat 2D picture, five of them painted in code at boot, one per
+  stop-motion pose, level at the blade's height from his right round to his left; it stays in the air where it was
+  cut. The stand-in arc is gone from `fightView.js`. Every number is the programmer's. Its study: `node
+  tools/render-cut.mjs` (GIFs 110-112, `tests/screens/cut/`). Known: the dash does not stop at an enemy (he may end
+  inside one); cutting while he runs, his legs leave the gait for the plunge; from straight in front the blade is
+  edge-on; one fast arm turn at the sheath (about 70 degrees in a frame).
+  **The same day (the designer: "we will not use anything with the sprites so you may delete all sprites that you
+  have created, that was only a test"): the sprite tryout is REMOVED** - `assets/sprites/`, `roblinSprites*.js`,
+  `tools/bake-sprites.*`, `tools/smoke-sprites.mjs`, `CONFIG.player.sprites`, the R key and the controller's up
+  arrow. Roblin is his 3D model only. (The last commit with it: 11a3b49.)
+
 - 2026-12-02, V0.0.0.19 (the designer: "You will be our UI UX guy ... go to RTS starter and copy stuff from there
   ... the splash screen and some buttons there, the save slots and how they work, the hub area ... just the style of
   the buttons will be different, but the UX will be the same"): **the menus, the save slots and the hub of Gaia's
@@ -334,8 +357,8 @@ prototypes/<name>/  throwaway experiments, each with a README
   **the game starts with Roblin's 3D model, in stop-motion.** He is posed `CONFIG.player.view.stop.fps` (12)
   times a second and held between (`src/world/roblinView.js`): his joints and the way he faces. Where he
   stands is NOT held (he would stutter over the floor), and a shot or a cut is posed in the frame it begins.
-  **R** switches the model and the sprite sheets (the tryout; also the controller's up arrow); **T** switches
-  the stop-motion (the model's only: the sprites have their own few pictures per move). The sheets go into
+  (The sprite sheets and their R key: removed in V0.0.0.20.) **T** switches
+  the stop-motion. The sheets went into
   the build as WebP at quality 80 (`tools/build-artifact.mjs`: 6.7 -> 1.5 MB, the build 14.2 -> 7.4 MB; 75
   dulled his eye; their see-through outline stays exact). The programmer's choices, NOT the designer's: 12 a
   second, T for the stop-motion, quality 80. Known: his feet slide a little between poses; neither switch is
@@ -351,7 +374,7 @@ prototypes/<name>/  throwaway experiments, each with a README
   ball of plasma (look 3). Open: the flash does not light Roblin himself (no light may be added in play; one
   made at boot and dimmed would do it), the shot's sound is the old one, never seen in a sandstorm.
 
-- 2026-12-02 (the designer: "just a tryout, if we can make rendered 2D images of our goblin character in all
+- (REMOVED in V0.0.0.20: "that was only a test"; nothing of it is in the repo any more.) 2026-12-02 (the designer: "just a tryout, if we can make rendered 2D images of our goblin character in all
   12 directions, and you put them in the game as 2D sprites from those 3D renders ... this Diablo 1 looking
   style ... keep the movement that we have now"; later that day: the game is played with the model, "not the
   directional sprites"): **Roblin as 2D pictures is a TRYOUT behind a switch** - **T** (the controller's up
@@ -377,9 +400,7 @@ prototypes/<name>/  throwaway experiments, each with a README
   `tools/smoke-combat.mjs` checks the model and the numbers still agree (rebuild the model: run it). The
   flash and each shot are DRAWN from the mouth as drawn that frame (`roblinView.muzzle`, `mouthNow` in
   `src/main.js`; a shot comes onto its true line over `weapon.merge` metres), and a streak is never
-  longer than the way it has flown (its tail reached back through him). Not covered: with his PICTURES
-  on (the sprites tryout) the first picture of a shot is already the kick, so the flash stands ahead of
-  the drawn pistol: the tryout's `shotAt` needs a picture of the moment of firing.
+  longer than the way it has flown (its tail reached back through him).
 
 - 2026-12-02, V0.0.0.10 (the designer: "sandstorms that are coming like in waves, which partially affect
   visibility of the player, but they also are more there for flavor, with some nice granular particular
