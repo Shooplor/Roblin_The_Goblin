@@ -241,6 +241,20 @@ prototypes/<name>/  throwaway experiments, each with a README
 
 ## Decisions
 
+- 2026-12-02, V0.0.0.10 (the designer: "sandstorms that are coming like in waves, which partially affect
+  visibility of the player, but they also are more there for flavor, with some nice granular particular
+  effects like red sand and some 2D effects of wind"): **the sandstorms.** When one blows is game state
+  (`src/game/storm.js`: calm -> rising -> full -> falling -> calm, its own seeded dice so the weather never
+  changes who comes when); how it looks is `src/world/stormView.js`: a **haze** (a sheet over the picture,
+  fixed to the world: banks of sand rolling with the wind, wisps and thin wind lines - the 2D wind) and
+  **grains** (6000 short streaks flying among the things of the world), all moved on the graphics card,
+  always drawn and see-through in the calm (no shader made when the first storm comes). The sun dims with
+  it; the wind is one long sound turned up and down (`Sfx.wind`). **A storm changes no rule**: enemies
+  see him as before. The programmer's choices, NOT the designer's: every number in `CONFIG.storm` (the
+  first after 8-12 s of play, then 24-40 s of calm between, 6 s to come, 10-16 s at its height, 7 s to
+  go; how much it hides: never more than 0.66 anywhere: `most`), the wind from a new side each storm, it coming from
+  the side the wind comes from. Open: whether storms should be tied to the waves once there are waves.
+
 - 2026-12-02 (the designer, on V0.0.0.9: "Keep them solid"): **the larger rocks and the great rib cages
   stay in the way** - he and the enemies go round them, rocks stop shots. Agreed, no longer only the
   programmer's choice. Their number, size and places are still the programmer's.

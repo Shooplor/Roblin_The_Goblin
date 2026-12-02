@@ -51,8 +51,14 @@ guess (`src/config.js`):
 - Stand-in enemies walk in from every side and gather round him. **They cannot hurt him**: there is no
   health, no death, no waves, no hub yet.
 
+**The weather** (the designer, 2026-12-02; in the game since V0.0.0.10): sandstorms that come in waves,
+partly hide the fight and are mostly flavour: grains of red sand, 2D wind. They change no rule.
+
 ## Open (ask, propose, then build)
 
+- **The sandstorms:** how often, how long, how much they hide (all first guesses: `CONFIG.storm`); whether
+  they should come with certain waves, and whether they should ever change the fight (enemies that lose
+  him, shots blown off).
 - **How big the map is and how it lies in the picture** (across its corner as a diamond, or straight
   on, shaped like the screen: the bigger the map, the smaller Roblin), and whether enemies climb in over the rocks, come through gaps, or drop in.
 - **Health and dying:** how much he can take, how it is shown (no HUD is designed).

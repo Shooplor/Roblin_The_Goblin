@@ -118,6 +118,27 @@ export class Sfx {
     }
   }
 
+  // The wind of a sandstorm: one long sound, made the first time it is asked for and then only turned up
+  // and down (level 0..1; called every frame). Noise through a low band (the wind's body, which rises
+  // in pitch as it blows harder) and a high one (the hiss of the sand).
+  wind(level) {
+    if (!this.ctx) return;
+    if (!this.windOut) {
+      if (level <= 0) return;
+      const src = this.ctx.createBufferSource(), low = this.ctx.createBiquadFilter(), high = this.ctx.createBiquadFilter(), hiss = this.ctx.createGain(), out = this.ctx.createGain();
+      src.buffer = this.noiseBuf; src.loop = true;
+      low.type = 'bandpass'; low.frequency.value = 320; low.Q.value = 0.6;
+      high.type = 'highpass'; high.frequency.value = 3800;
+      hiss.gain.value = 0.18; out.gain.value = 0;
+      src.connect(low); low.connect(out); src.connect(high); high.connect(hiss); hiss.connect(out); out.connect(this.master);
+      src.start();
+      this.windOut = out; this.windBand = low;
+    }
+    const t = this.ctx.currentTime;
+    this.windOut.gain.setTargetAtTime(Math.max(0, level), t, 0.12);
+    this.windBand.frequency.setTargetAtTime(280 + 900 * Math.min(1, level), t, 0.3);
+  }
+
   // The background music: loaded once, then played round and round. Call after unlock().
   async startMusic() {
     if (!this.ctx || this.music || !CONFIG.audio.music?.file) return;

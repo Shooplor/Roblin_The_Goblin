@@ -29,12 +29,14 @@ import { buildArena } from './world/arena.js';
 import { buildPlayer } from './world/playerView.js';
 import { buildRoblin } from './world/roblinView.js';
 import { buildFight } from './world/fightView.js';
+import { createStorm, stepStorm, gustOf, callStorm } from './game/storm.js';
+import { buildStorm } from './world/stormView.js';
 
 installPs1(); // patch mesh shaders for the PS1 filter (off: CONFIG.render.ps1), before any material compiles
 installStaticMatrices(); // objects that don't move aren't recomputed every frame
 
 const DEBUG = location.hash === '#' + CONFIG.debug.allowHash;
-const R = CONFIG.render, CAM = CONFIG.camera, P = CONFIG.player, A = CONFIG.arena, W = CONFIG.weapon, M = CONFIG.melee, N = CONFIG.enemies;
+const R = CONFIG.render, CAM = CONFIG.camera, P = CONFIG.player, A = CONFIG.arena, W = CONFIG.weapon, M = CONFIG.melee, N = CONFIG.enemies, S = CONFIG.storm;
 
 // the game's own mouse cursor, everywhere on the page: an arrow, and a hand over what can be worked
 const CURSOR = pixelCursors(CONFIG.cursor);
@@ -116,12 +118,14 @@ let player = createPlayer(P);
 const newCamera = () => (CAM.still ? frameMap(CAM, A.size, R.fov, camera.aspect) : createCamera(CAM, [player.x, player.z]));
 let cam = newCamera();
 let combat = createCombat(), enemies = createEnemies(N), rng = createRng(N.seed);
+// the sandstorms: when one blows and how strongly (its own dice: the weather must not change who comes when)
+let stormRng = createRng(S.seed), storm = createStorm(S, stormRng);
 const tally = { shots: 0, swings: 0, hits: 0, kills: 0 }; // (the tests: what has happened since Play)
 // the aim: the yaw the player should face (null: where it goes), and what gave it last - the mouse
 // (it faces the point under the cursor) or the right stick (it faces along the stick, and keeps
 // facing there when the stick is let go)
 const aim = { by: null, yaw: null };
-let arena = null, playerView = null, fight = null; // built in boot()
+let arena = null, playerView = null, fight = null, stormView = null; // built in boot()
 const played = []; // (the tests: the sounds played)
 sfx.onPlay = (name) => { if (DEBUG) played.push(name); };
 
@@ -144,6 +148,7 @@ function newRun() {
   player = createPlayer(P); cam = newCamera(); aim.by = null; aim.yaw = null;
   combat = createCombat(); enemies = createEnemies(N); rng = createRng(N.seed);
   tally.shots = tally.swings = tally.hits = tally.kills = 0;
+  stormRng = createRng(S.seed); storm = createStorm(S, stormRng);
 }
 
 // ------------------------------------------------------------------ the frame
@@ -203,6 +208,7 @@ function update(dt) {
       else if (e.what === 'hit') { tally.hits++; if (e.by === 'shot') sfx.play('hit'); }
       else if (e.what === 'kill') { tally.hits++; tally.kills++; sfx.play('kill'); }
     }
+    if (!hold.storm) stepStorm(storm, dt, S, stormRng); // (it only blows: no rule of the fight changes)
     if (!CAM.still) followCamera(cam, [player.x, player.z], CAM, dt);
     settleCamera(cam, CAM, dt);
   } else if (flow.state === 'paused' && input.was('pause')) flow.go('playing');
@@ -210,6 +216,11 @@ function update(dt) {
   const vdt = flow.state === 'playing' ? dt : 0;
   playerView?.update(player, combat, vdt, ground.heightAt(player.x, player.z));
   fight?.update(enemies, combat, player, vdt);
+  // the storm: its sand over the picture, the sun dimmed by it, the wind heard (not in the menus)
+  const gust = gustOf(storm.t, S);
+  stormView?.update(storm, cam.x, cam.z, gust);
+  sun.intensity = R.sun.intensity * (1 - S.dim * storm.k);
+  sfx.wind(flow.state === 'playing' ? storm.k * gust * S.sound : 0);
   placeCamera();
   input.endFrame();
 }
@@ -221,6 +232,7 @@ function resize() {
   setPs1Resolution(w, h, renderer.getPixelRatio());
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
+  stormView?.setSize(w, h);
   if (CAM.still) cam = newCamera(); // (the whole map in the picture, for this window's shape)
   placeCamera();
 }
@@ -231,7 +243,7 @@ let last = performance.now();
 // (the tests' film clock, only with #debug: while on, each frame moves the game on by what tick() asks
 // and nothing else - frames on exact game time, however slow the pictures are taken)
 const film = { on: false, dt: 0, drawn: null };
-const hold = { enemies: false }, STILL = { ...N, speed: 0 }; // (the tests: no more enemies come, and those there stand still)
+const hold = { enemies: false, storm: false }, STILL = { ...N, speed: 0 }; // (the tests: no more enemies come, and those there stand still)
 function frame(now) {
   requestAnimationFrame(frame);
   // seconds since the last frame, clamped: a background tab must not cause a huge jump
@@ -260,6 +272,9 @@ async function boot() {
   scene.add(playerView.group);
   fight = buildFight(N, W, M, ground.heightAt); // (the enemies, the shots, the swing: all made now)
   scene.add(fight.group);
+  stormView = buildStorm(S); // (the sandstorm's haze and grains: there from the start, see-through in the calm)
+  stormView.setSize(window.innerWidth, window.innerHeight);
+  scene.add(stormView.group);
   playerView.update(player, combat, 0, ground.heightAt(player.x, player.z));
   fight.update(enemies, combat, player, 0);
   placeCamera();
@@ -298,6 +313,7 @@ if (DEBUG) {
     get tally() { return { ...tally }; },
     get fx() { return fight.state; },
     get cam() { return { ...cam }; },
+    get storm() { return { ...storm }; },
     get sounds() { return played.slice(); },
     camera, renderer, THREE, composer, // (the flicker test reads the scene's faces with these: tools/lib/find-fights.mjs)
     scene,
@@ -317,6 +333,9 @@ if (DEBUG) {
       put(x, z) { player.x = x; player.z = z; if (!CAM.still) { cam.x = x; cam.z = z; } },
       // the enemies: none come and none move (hold), all gone (clear), one put at (x, z) with hp
       hold(on) { hold.enemies = on; },
+      // the weather: a storm begins now (true) or dies down now (false); stormHold: the weather's clock stands
+      storm(on) { callStorm(storm, on); },
+      stormHold(on) { hold.storm = on; },
       clear() { enemies.list.length = 0; },
       enemy(x, z, hp = N.hp) { const e = { id: enemies.id++, x, z, yaw: 0, hp, flash: 0, vx: 0, vz: 0, dead: -1, phase: 0 }; enemies.list.push(e); return e.id; },
     },

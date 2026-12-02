@@ -4,7 +4,7 @@
 export const CONFIG = {
   title: 'Roblin the Goblin', // working name, from the folder (the designer names the game)
   // the version: bumped with every build (0.0.0.N); shown on the start panel and in the pause menu
-  meta: { version: '0.0.0.9' },
+  meta: { version: '0.0.0.10' },
 
   // ---------------------------------------------------------------- the picture
   render: {
@@ -149,6 +149,29 @@ export const CONFIG = {
   // frame a crowd is pushed apart (more = less squeezing together); skirt: how near a rock (m) they
   // begin to go round it.
   enemies: { max: 28, first: 1.5, every: 0.9, speed: 2.6, radius: 0.5, stop: 0.55, hp: 3, turn: 8, steps: 1.8, outside: 9, flash: 0.1, knockStop: 7, fall: 0.3, rounds: 4, skirt: 0.3, seed: 12, colors: { body: 0x6b4a78, head: 0xd8c8a0, flash: 0xffffff } },
+
+  // ---------------------------------------------------------------- the sandstorms (src/game/storm.js, src/world/stormView.js)
+  // The designer, 2026-12-02: storms that come in waves, partly hide the fight, mostly flavour; grains of
+  // red sand and 2D wind. EVERY number is the programmer's. A storm changes no rule: it is only seen and heard.
+  // WHEN: first: seconds of play before the first [from, to]; calm: seconds between two; rise / fall:
+  // seconds it takes to come and to go; full: seconds at its height; seed picks them and the wind's way.
+  // THE WIND: speed m/s; gust: how much stronger and weaker it blows, each way (0..1).
+  // THE HAZE (a sheet of blown sand over the whole picture, "height" m up, moving with the wind): haze:
+  // how much it hides [in its thin places, in its thick banks] at a storm's height (0 nothing .. 1 all);
+  // most: the most any place may ever be hidden, gusts and wisps and all (he must never be lost);
+  // wisps / lines: the long wisps and the thin wind lines on top, how strongly; bright: its colours times
+  // this (it is not lit); spread: how much sooner the storm is there on the side the wind comes from
+  // (0 = everywhere at once); dim: how much of the sun it takes (0..1).
+  // THE GRAINS: grains: how many; box: metres round the camera they fill; tall: up to how high (m);
+  // streak: seconds of its flight each is drawn as (longer = longer streaks); width: [from, to] pixels;
+  // flutter: metres they bob up and down.
+  // sound: how loud the wind is at a storm's height.
+  storm: { seed: 33, first: [8, 12], calm: [24, 40], rise: 6, full: [10, 16], fall: 7,
+    speed: 13, gust: 0.25,
+    haze: [0.1, 0.52], most: 0.66, wisps: 0.22, lines: 0.07, height: 5, bright: 1.2, spread: 1.2, dim: 0.3,
+    grains: 6000, box: 46, tall: 3.4, streak: 0.017, width: [1.3, 3.2], flutter: 0.12,
+    colors: { pale: 0xd08a5c, dark: 0x9a4630, grain: 0xe9ae84, grainDark: 0x8f3f2c },
+    sound: 0.22 },
 
   // ---------------------------------------------------------------- the models
   // .glb models loaded at boot (src/render/models.js): { name: { glb, texture, textures: {...} } }.
