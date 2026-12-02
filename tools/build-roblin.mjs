@@ -314,41 +314,57 @@ const belt = new Part(), loops = new Part(), metal = new Part(), glow = new Part
 // window on each side, three vent slots, a big trigger guard, a grip bound in cloth. Built in the left hand's own
 // space [along the forearm (the barrel), across the hand (up, thumb side), out of the palm], where it lies in the grip.
 const GN = 4.0, shear = (g) => [g[0] + 0.18 * (6.5 - g[1]), g[1], g[2]]; // (the grip leans back towards its butt)
-const gHandle = sBox([7.6, 0.2, GN], [1.8, 7.0, 1.3], 0.7), gButt = sBox([7.6, -7.1, GN], [2.3, 0.9, 1.7], 0.6), gWrap = sBox([7.6, -0.3, GN], [2.1, 4.7, 1.6], 0.9);
-const gBody = sBox([9.5, 10.4, GN], [8.5, 3.85, 2.2], 1.1), gBack = sEll([2.2, 10.2, GN], [2.4, 3.3, 2.1]);
-const gRail = sBox([6.5, 14.0, GN], [3.5, 0.55, 1.5], 0.4), gSight = sBox([15.4, 14.0, GN], [1.6, 0.6, 1.5], 0.4);
-const gMuz = sCap([16, 10.6, GN], [27, 10.6, GN], 2.7), gRing = sCap([16, 10.6, GN], [27, 10.6, GN], 3.2), gBore = sCap([19.6, 10.6, GN], [27, 10.6, GN], 1.6);
-const gGuardO = sBox([12.3, 4.6, GN], [3.4, 3.2, 0.85], 1.3), gGuardI = sBox([12.3, 4.9, GN], [2.3, 2.1, 3], 0.9), gTrig = sCap([10.6, 6.4, GN], [11.3, 4.3, GN], 0.5, 0.4);
-const gRecess = sBox([8.5, 10.2, GN], [3.4, 2.2, 9], 0.6), gVents = [13.0, 14.3, 15.6].map((a) => sBox([a, 10.2, GN], [0.32, 1.5, 9], 0.25));
-const gBolts = [[2.9, 10.3], [16.4, 12.7], [16.4, 7.8], [8.5, 7.3]].flatMap(([a, u]) => [sSphere([a, u, GN + 2.15], 0.55), sSphere([a, u, GN - 2.15], 0.55)]);
-const gCut = (g) => { const side = Math.abs(g[2] - GN); let d = Math.max(gRecess(g), 1.45 - side); for (const v of gVents) d = Math.min(d, Math.max(v(g), 1.75 - side)); return Math.min(d, gBore(g)); }; // < 0 in what is cut out of it
+// After the designer's sheet output/character-concepts/roblin-starter-sidearm-views-v1.png: short and chunky, a box of a body with
+// bevelled edges, a dark rounded cap behind, a fat blunt muzzle, two lugs on top; on its LEFT a yellow capsule in a window and three
+// slanted slits, on its RIGHT a bolted plate; a square guard, a brown trigger, cloth round the grip, the butt bare with a bolt.
+const GL = GN - 3.0, GR = GN + 3.0; // its left and right faces (its left is the back of his hand's side)
+const gHandle = sBox([7.6, 0.2, GN], [1.8, 7.0, 1.3], 0.7), gButt = sBox([7.6, -6.2, GN], [2.45, 1.9, 1.8], 0.7), gWrap = sBox([7.6, 0.7, GN], [2.1, 4.9, 1.6], 0.9);
+const gBody = sBox([15.6, 10.25, GN], [6.2, 3.75, 3.0], 0.6), gBack = sBox([7.6, 9.9, GN], [2.8, 3.5, 2.75], 1.7), gNeck = sBox([9.2, 6.6, GN], [2.6, 1.4, 1.5], 0.6);
+const gLugs = [11.7, 19.3].map((a) => sBox([a, 14.1, GN], [1.5, 0.6, 1.7], 0.3));
+const gMuz = sCap([18, 10.4, GN], [30, 10.4, GN], 3.15), gBore = sCap([21.6, 10.4, GN], [30, 10.4, GN], 2.0);
+const gGuardO = sBox([13.0, 4.5, GN], [3.7, 2.6, 0.8], 0.7), gGuardI = sBox([13.0, 4.75, GN], [2.75, 1.75, 3], 0.5), gTrig = sCap([11.0, 6.7, GN], [11.9, 4.6, GN], 0.6, 0.42);
+const gRecess = sBox([13.7, 9.65, GL], [2.7, 1.65, 0.8], 0.35), slant = (g) => [g[0] - 0.35 * (g[1] - 9.9), g[1], g[2]];
+const gVents = [17.9, 18.95, 20.0].map((a) => sBox([a, 9.9, GL], [0.27, 1.25, 0.7], 0.2));
+const gPlate = sBox([15.2, 10.3, GR], [3.3, 1.65, 0.3], 0.3);
+const gDiscs = [sCap([7.3, 10.1, GL + 0.1], [7.3, 10.1, GR - 0.1], 1.15), sCap([7.6, -6.2, GN - 1.95], [7.6, -6.2, GN + 1.95], 0.62)]; // the round bosses on the cap, the bolt through the butt
+const gRivets = [[12.5, 11.4], [17.9, 11.4], [12.5, 9.2], [17.9, 9.2]].map(([a, u]) => sSphere([a, u, GR + 0.3], 0.34)).concat([sSphere([20.6, 12.6, GR], 0.5), sSphere([7.3, 10.1, GR + 0.2], 0.45), sSphere([7.3, 10.1, GL - 0.2], 0.45), sSphere([10.9, 12.4, GL], 0.4)]);
+const gCut = (g) => { let d = gRecess(g); const h = slant(g); for (const v of gVents) d = Math.min(d, v(h)); return Math.min(d, gBore(g)); }; // < 0 in what is cut out of it
 const gunL = (g) => {
   const h = shear(g);
-  let d = smin(gBody(g), gBack(g), 1.2);
-  d = smin(d, Math.min(gRail(g), gSight(g)), 0.5);
-  d = smin(d, smax(gMuz(g), g[0] - 21.2, 0.4), 0.8);
-  d = smin(d, Math.max(gRing(g), Math.abs(g[0] - 20.4) - 1.0), 0.3);
-  d = smax(d, -gCut(g), 0.3);
-  d = smin(d, smin(gHandle(h), gButt(h), 0.6), 0.8);
-  d = smin(d, Math.max(gGuardO(g), -gGuardI(g)), 0.4);
+  let d = smin(gBody(g), gBack(g), 0.5);
+  for (const l of gLugs) d = smin(d, l(g), 0.2);
+  d = smin(d, smax(gMuz(g), g[0] - 24.4, 0.5), 0.25);
+  d = smin(d, gPlate(g), 0.12);
+  d = smax(d, -gCut(g), 0.2);
+  d = smin(d, smin(smin(gHandle(h), gButt(h), 0.5), gNeck(g), 0.6), 0.6);
+  d = smin(d, Math.max(gGuardO(g), -gGuardI(g)), 0.3);
   d = Math.min(d, gTrig(g));
-  for (const b of gBolts) d = smin(d, b(g), 0.15);
+  for (const b of gDiscs) d = smin(d, b(b === gDiscs[1] ? h : g), 0.15);
+  for (const b of gRivets) d = smin(d, b(g), 0.1);
   return d;
 };
-const wrapBand = (g) => 0.5 + 0.5 * Math.sin((g[1] + 0.4 * g[0] + 0.6 * g[2]) * 2.8);
-const gunF = (p) => gunL(toH(p)), wrapF = (p) => { const g = toH(p); return gWrap(shear(g)) - 0.14 * wrapBand(g); }, cellF = (p) => sCap([6.2, 10.2, GN], [10.8, 10.2, GN], 1.95)(toH(p));
+// the cloth: strips laid over one another, each a step proud of the one under it
+const wrapBand = (g) => { const x = (g[1] + 0.38 * g[0] + 0.5 * (g[2] - GN)) / 1.55, fr = x - Math.floor(x); return 1 - fr; };
+const gunF = (p) => gunL(toH(p)), wrapF = (p) => { const g = toH(p); return gWrap(shear(g)) - 0.2 * wrapBand(g); }, cellF = (p) => sCap([12.0, 9.65, GL + 0.6], [15.4, 9.65, GL + 0.6], 1.25)(toH(p));
 const gun = new Part(), gunGrip = new Part(), gunCell = new Part();
 { const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
-  for (const a of [-2, 25]) for (const u of [-9.5, 16.5]) for (const n of [0, 8]) { const w = HP(a, u, n); for (let c = 0; c < 3; c++) { lo[c] = Math.min(lo[c], w[c] - 1); hi[c] = Math.max(hi[c], w[c] + 1); } }
-  sculptBand(gun, gunF, lo, hi, 0.4, C('metal')); sculptBand(gunGrip, wrapF, lo, hi, 0.45, C('fray')); sculptBand(gunCell, cellF, lo, hi, 0.45, C('eye')); tick('pistol: ' + (gun.tris + gunGrip.tris + gunCell.tris)); }
-const paintGun = (p, n) => { const g = toH(p);
-  let c = mix3([112, 114, 116], [66, 68, 72], sstep(0.4, 0.7, fbm3(p, 0.5, 3, 71)));
-  c = mix3(c, rgb('rust'), sstep(0.56, 0.68, fbm3(p, 0.33, 3, 73)) * (0.35 + 0.5 * sstep(9, 13, g[1])));
-  if (g[1] < 6.3) c = mix3(c, [46, 46, 50], 0.75); // the grip, the guard: darker
-  c = mix3(c, [15, 14, 14], sstep(0.3, -0.1, gCut(g) - 0.15)); // inside the muzzle, the slots, the cell's window
-  return lit(c, p, n, gunF, 0.4); };
-const paintWrap = (p, n) => { const g = toH(p), k = 0.8 + 0.2 * wrapBand(g); let c = mix3([190, 164, 122], [142, 114, 80], sstep(0.35, 0.7, fbm3(p, 0.6, 3, 75))); c = mix3(c, rgb('dirt'), sstep(0.55, 0.75, fbm3(p, 0.4, 2, 77)) * 0.5); return [c[0] * k, c[1] * k, c[2] * k]; };
-const paintCell = (p) => (Math.abs(toH(p)[0] - 8.5) > 1.75 ? [58, 56, 52] : [255, 190, 64]);
+  for (const a of [3, 26]) for (const u of [-9.5, 16.5]) for (const n of [-0.5, 8.5]) { const w = HP(a, u, n); for (let c = 0; c < 3; c++) { lo[c] = Math.min(lo[c], w[c] - 1); hi[c] = Math.max(hi[c], w[c] + 1); } }
+  sculptBand(gun, gunF, lo, hi, 0.3, C('metal')); sculptBand(gunGrip, wrapF, lo, hi, 0.32, C('fray')); sculptBand(gunCell, cellF, lo, hi, 0.3, C('eye')); tick('pistol: ' + (gun.tris + gunGrip.tris + gunCell.tris)); }
+const paintGun = (p, n) => { const g = toH(p), h = shear(g);
+  if (gTrig(g) < 0.12) return lit(mix3([176, 104, 46], [128, 72, 34], fbm3(p, 0.9, 2, 79)), p, n, gunF, 0.3); // the trigger: brown
+  let c = mix3([158, 154, 146], [132, 128, 122], sstep(0.35, 0.65, fbm3(p, 0.45, 3, 71))); // the body: a worn warm grey
+  const dark = Math.max(sstep(10.4, 9.4, g[0]), sstep(6.9, 6.2, g[1])); // the cap behind, the grip and the guard: darker
+  c = mix3(c, mix3([74, 70, 68], [56, 54, 54], fbm3(p, 0.5, 2, 72)), dark);
+  if (g[0] > 21.9) c = mix3(c, [124, 120, 114], 0.8); // the muzzle
+  if (Math.min(gPlate(g), gLugs[0](g), gLugs[1](g)) < 0.1) c = mix3(c, [128, 124, 118], 0.6);
+  const rust = sstep(0.6, 0.66, fbm3(p, 0.26, 3, 73)) * (0.8 - 0.45 * dark);
+  c = mix3(c, mix3([140, 86, 50], [104, 64, 42], fbm3(p, 1.1, 2, 74)), rust); // patches of rust
+  c = mix3(c, [196, 190, 178], sstep(0.72, 0.78, fbm3(p, 1.6, 2, 76)) * 0.35); // chips down to bright metal
+  let bolt = Math.min(gDiscs[0](g), gDiscs[1](h)); for (const b of gRivets) bolt = Math.min(bolt, b(g)); if (bolt < 0.08) c = mix3(c, [118, 112, 104], 0.7);
+  c = mix3(c, [15, 14, 14], sstep(0.12, -0.15, gCut(g))); // inside the muzzle, the slits, the capsule's window
+  return lit(c, p, n, gunF, 0.32); };
+const paintWrap = (p, n) => { const g = toH(p), k = 0.8 + 0.2 * sstep(0, 0.7, 1 - wrapBand(g)); let c = mix3([206, 184, 140], [160, 134, 96], sstep(0.35, 0.7, fbm3(p, 0.6, 3, 75))); c = mix3(c, rgb('dirt'), sstep(0.55, 0.75, fbm3(p, 0.4, 2, 77)) * 0.45); return [c[0] * k, c[1] * k, c[2] * k]; };
+const paintCell = (p) => (Math.abs(toH(p)[0] - 13.7) > 1.15 ? [92, 88, 82] : [255, 196, 40]);
 
 // the knife and its leather sheath, on his right hip towards the back (the designer): the handle up and leaning forward, the
 // edge to the front. Its own space: [along the blade from the guard, across it (the back of the blade +), out from the hip].
@@ -686,7 +702,7 @@ if (!game) {
   const st = { clip: 'stance', time: 0 }, gunV = { ...st, dist: 0.6, camY: 0.6, lookY: 0.58, offset: [-0.04, 0, -0.56] }, face = { dist: 0.86, camY: 0.86, lookY: 0.83, pitch: 0.04 };
   fs.writeFileSync(path.join(outDir, 'views.json'), JSON.stringify({
     '01_turn': { w: 460, h: 520, views: [['1 front', 0, st], ['2 side', Math.PI / 2, st], ['3 back', Math.PI, st], ['4 three-quarter', -0.6, st]] },
-    '07_pistol': { w: 560, h: 520, views: [['30 pistol, his left side', Math.PI / 2, gunV], ['31 pistol, the other side', -Math.PI / 2, gunV], ['32 pistol, from the front', -0.6, { ...gunV, dist: 0.7 }]] },
+    '07_pistol': { w: 560, h: 520, views: [['30 pistol, the plate side', Math.PI / 2, { ...gunV, dist: 0.78 }], ['31 pistol, the capsule side', -Math.PI / 2, { ...gunV, dist: 0.78 }], ['32 pistol, from the front', -0.6, { ...gunV, dist: 0.7 }], ['52 pistol, front, plate side', 0.6, { ...gunV, dist: 0.7 }], ['53 pistol, from above', Math.PI / 2, { ...gunV, dist: 0.6, camY: 1.05 }]] },
     '08_knife': { w: 560, h: 520, views: [['47 knife in its sheath', 2.0, { ...st, dist: 0.95, camY: 0.45, lookY: 0.34 }], ['48 knife, from behind', Math.PI, { ...st, dist: 1.5, camY: 0.6, lookY: 0.5 }], ['49 knife drawn', 0.7, { clip: 'melee', time: 0.33, dist: 2.5, camY: 0.7, lookY: 0.56 }], ['50 the cut', 0.2, { clip: 'melee', time: 0.43, dist: 1.9, camY: 0.7, lookY: 0.56 }], ['51 the cut, game camera', 0.5, { ...GAMECAM, clip: 'melee', time: 0.43 }]] },
     '02_tpose': { w: 560, h: 520, views: [['5 stance, front', 0, st], ['6 stance, three-quarter', -0.7, st], ['7 stance, side', 1.2, st]] },
     '03_close': { w: 560, h: 520, views: [['8 face', 0, face], ['9 face, three-quarter', -0.65, face], ['14 face, side', Math.PI / 2, face]] },

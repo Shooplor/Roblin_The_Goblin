@@ -75,6 +75,13 @@ The designer sets it. Every decision of theirs is written here, with its date.
   widens to a belly, in a sheath that reaches down behind his thigh. Approved: "Yes, go on". After it (the
   programmer's fix, waiting for the designer): the sheath tilted further back, about halfway between
   hanging and lying flat, because hanging down it went through his back leg in the run.
+- **2026-12-02 (the designer), the pistol again:** "Before we put him in, let's focus on making a better gun
+  3D model with this art direction": `output/character-concepts/roblin-starter-sidearm-views-v1.png`.
+  Built after the sheet, waiting for the designer: short and chunky, a box of a body with bevelled edges,
+  a dark rounded cap behind, a fat blunt muzzle, two lugs on top, the yellow capsule in a window and three
+  slanted slits on its left, a bolted plate on its right, a square guard, a brown trigger, cloth round the
+  grip, a bare butt with a bolt. The sheet's top view shows yellow on both sides; built as its side views
+  show (capsule on one side, plate on the other). The grip is longer than drawn, to fill his fist.
 - **2026-12-02, the pistol and the first clips:** the pistol (the concept's "starter sidearm", in his LEFT hand as
   drawn) and the first clips - idle, walk, run, shoot. The programmer's own choices, not the designer's:
   the hands got finger and thumb joints so they can close on a grip; the strides (0.6 m a round walking,
