@@ -353,7 +353,7 @@ const paintCell = (p) => (Math.abs(toH(p)[0] - 8.5) > 1.75 ? [58, 56, 52] : [255
 // the knife and its leather sheath, on his right hip towards the back (the designer): the handle up and leaning forward, the
 // edge to the front. Its own space: [along the blade from the guard, across it (the back of the blade +), out from the hip].
 const KA = -2.0, kR = [Math.sin(KA), 0, Math.cos(KA)], kBack = [-Math.cos(KA), 0, Math.sin(KA)];
-const kD = unit(add(add([0, -1, 0], mul(kBack, 0.45)), mul(kR, 0.22))), kN = unit(sub(kR, mul(kD, dot(kR, kD)))), kV = cross(kD, kN), K0 = beltAt(KA, 2.5, -0.4);
+const kD = unit(add(add([0, -1, 0], mul(kBack, 0.95)), mul(kR, 0.3))), kN = unit(sub(kR, mul(kD, dot(kR, kD)))), kV = cross(kD, kN), K0 = beltAt(KA, 2.5, -0.4);
 const KP = (u, v, n) => add(K0, add(mul(kD, u), add(mul(kV, v), mul(kN, n)))), toK = (p) => { const e = sub(p, K0); return [dot(e, kD), dot(e, kV), dot(e, kN)]; };
 const KN_AT = KP(-4.8, 0, 0); { joints.find((j) => j.name === 'knife').at = KN_AT; } // (the middle of the handle)
 const kBlade = sBox([15.6, 0, 0], [15.4, 3.0, 0.4], 0.2), kGuard = sBox([0, 0, 0], [0.55, 3.0, 0.9], 0.3), kPommel = sSphere([-9.4, 0, 0], 1.5), kHandle = sCap([-0.8, 0, 0], [-8.6, 0, 0], 1.3, 1.4);

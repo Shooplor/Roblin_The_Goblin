@@ -72,7 +72,9 @@ The designer sets it. Every decision of theirs is written here, with its date.
   0.95 s (the game's swing is 0.32 s now: to settle when he goes into the game).
 - **2026-12-02 (the designer), the knife and the melee:** "Yes this is great just make the knife a lot
   larger almost like a small machete." Built, waiting for the designer: a blade of 31 cm (from 18) that
-  widens to a belly, in a sheath that reaches down behind his thigh.
+  widens to a belly, in a sheath that reaches down behind his thigh. Approved: "Yes, go on". After it (the
+  programmer's fix, waiting for the designer): the sheath tilted further back, about halfway between
+  hanging and lying flat, because hanging down it went through his back leg in the run.
 - **2026-12-02, the pistol and the first clips:** the pistol (the concept's "starter sidearm", in his LEFT hand as
   drawn) and the first clips - idle, walk, run, shoot. The programmer's own choices, not the designer's:
   the hands got finger and thumb joints so they can close on a grip; the strides (0.6 m a round walking,
