@@ -240,6 +240,11 @@ prototypes/<name>/  throwaway experiments, each with a README
 
 ## Decisions
 
+- 2026-12-02, V0.0.0.8 (the designer, on V0.0.0.7: "feels good, but it should be toned down ... much less
+  ... I was thinking that the animation should be good, not that the camera should shake and things like
+  that"): the shove is 0.45 m/s (about 3 cm a shot) and the camera's jolt 0.05 m, never past 0.1. **A shot
+  is felt in his animation first**; the camera and the floor only hint at it. The clip's kick is unchanged.
+
 - 2026-12-02, V0.0.0.7 (the designer: "Yes, add both"): **each shot shoves him back on the floor and
   jolts the camera.** The shove is game state (`pushPlayer` in `src/game/player.js`, `CONFIG.weapon.recoil`
   1.2 m/s dying at `CONFIG.player.pushStop` 14: about 9 cm a shot, 0.6 m/s while the gun is held); the

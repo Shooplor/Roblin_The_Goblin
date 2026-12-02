@@ -78,7 +78,7 @@ check((await tally()).shots === b.shots, 'let go: it stops');
 {
   const back = (p0.x - p1.x) * Math.sin(p1.yaw) + (p0.z - p1.z) * Math.cos(p1.yaw), want = (a.shots * W.recoil) / CONFIG.player.pushStop;
   check(back > want * 0.5 && back < want * 1.3, `a second of fire pushed him back ${back.toFixed(2)} m (about ${want.toFixed(2)})`);
-  check(Math.hypot(c1.kx, c1.kz) > 0.01 && Math.hypot(c1.kx, c1.kz) <= CONFIG.camera.kickMost + 1e-6, `the picture is jolted while he fires (${Math.hypot(c1.kx, c1.kz).toFixed(3)} m)`);
+  check(Math.hypot(c1.kx, c1.kz) > 0.002 && Math.hypot(c1.kx, c1.kz) <= CONFIG.camera.kickMost + 1e-6, `the picture is jolted while he fires (${Math.hypot(c1.kx, c1.kz).toFixed(3)} m)`);
   const p2 = await G(() => window.__game.player), c2 = await G(() => window.__game.cam);
   check(Math.hypot(c2.kx, c2.kz) < 0.002, 'and back in its place a second after');
   check(p2.push[0] === 0 && p2.push[1] === 0 && p2.speed === 0, 'he stands again');
