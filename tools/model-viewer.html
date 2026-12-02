@@ -63,6 +63,7 @@ for (const v of cfg.views || [{}]) {
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = ps1 ? CONFIG.render.exposure : v.exposure ?? 1; // (exposure: a view's own)
   renderer.localClippingEnabled = true;
+  if (v.shadows) { renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; } // (shadows: the model's lamps marked `shadow` cast them)
 
   let scene, camera;
   {
@@ -116,7 +117,8 @@ for (const v of cfg.views || [{}]) {
     }
     holder.add(m.group);
     // lights: [{ at, color, intensity, distance }] - the model's own lamps (a room's), in the model's space
-    for (const L of v.lights || []) { const pl = new THREE.PointLight(L.color, L.intensity, L.distance, 2); pl.position.set(...L.at); m.group.add(pl); }
+    for (const L of v.lights || []) { const pl = new THREE.PointLight(L.color, L.intensity, L.distance, 2); pl.position.set(...L.at); if (v.shadows && L.shadow) { pl.castShadow = true; pl.shadow.mapSize.set(1024, 1024); pl.shadow.camera.near = 0.04; pl.shadow.camera.far = L.distance; pl.shadow.bias = -0.003; pl.shadow.normalBias = 0.025; pl.shadow.radius = 4; } m.group.add(pl); }
+    if (v.shadows) m.group.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
     // metal parts need something to reflect: a plain lit room, for them only (the rest keeps the studio's lights)
     { let any = false; m.group.traverse((o) => { if (o.isMesh) { const mt = o.material; if (mt.metalness > 0.5) { any = true; if (v.env != null) mt.envMapIntensity = v.env; } else mt.envMapIntensity = 0; /* (env: how much the metal mirrors the studio's room) */ } }); if (any && !ps1) scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture; }
     if (v.stand) { const d = new THREE.Mesh(new THREE.CylinderGeometry(v.stand, v.stand, 0.02, 48), new THREE.MeshStandardMaterial({ color: v.standColor ?? 0xcfc6b2, roughness: 1, envMapIntensity: 0 })); d.position.y = -0.011; holder.add(d); } // (stand: a disc of that radius under the model, so a tilted view reads as a camera looking down)

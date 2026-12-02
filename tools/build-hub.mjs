@@ -450,18 +450,19 @@ G('scrap_bin', [0.55, -0.04, 5.65], 0.08, (p) => {
 const materials = [{ name: 'matte', pbrMetallicRoughness: { baseColorTexture: { index: 0 }, metallicFactor: 0, roughnessFactor: 0.95 } }]; // (saveSoft adds: plain - the colours that will glow; metal - with its grain, kept low: there is no sky to mirror; decal - the pictures)
 // ------------------------------------------------------------------ the room's lamps
 // where each lamp's light comes from (game metres), its colour, how strong (candela) and how far it reaches (m).
-// Every number is the programmer's first guess.
+// Every number is the programmer's first guess. shadow: this lamp casts shadows (five of the nine: each costs six
+// more drawings of the room, so the small fill lights do without).
 const from = (at, yaw, local) => add(at, mv(rotY(yaw), local));
 const LIGHTS = [
-  { name: 'bench_lamp', at: from([-4.5, 0, -3.05], 0.22, [-0.6, 1.5, 0.05]), color: 0xffb060, intensity: 7, distance: 6 },
+  { name: 'bench_lamp', at: from([-4.5, 0, -3.05], 0.22, [-0.6, 1.5, 0.05]), color: 0xffb060, intensity: 7, distance: 6, shadow: true },
   { name: 'wall_lamp', at: [-6.0, 2.4, -2.5], color: 0xffa040, intensity: 9, distance: 7 },
-  { name: 'door_lamp', at: [-2.75, 2.45, 5.5], color: 0xffa848, intensity: 12, distance: 6 },
-  { name: 'engine_vent', at: [4.95, 1.2, -3.3], color: 0xff7a28, intensity: 10, distance: 5.5 },
+  { name: 'door_lamp', at: [-2.75, 2.45, 5.5], color: 0xffa848, intensity: 12, distance: 6, shadow: true },
+  { name: 'engine_vent', at: [4.95, 1.2, -3.3], color: 0xff7a28, intensity: 10, distance: 5.5, shadow: true },
   { name: 'engine_lamp', at: [3.7, 2.5, -5.0], color: 0xffa040, intensity: 10, distance: 5 },
-  { name: 'stove', at: [5.0, 0.35, 3.3], color: 0xff6a20, intensity: 5, distance: 3.5 },
+  { name: 'stove', at: [5.0, 0.35, 3.3], color: 0xff6a20, intensity: 5, distance: 3.5, shadow: true },
   { name: 'screens', at: [0, 2.3, -5.0], color: 0x48e0d0, intensity: 12, distance: 6 },
   { name: 'window', at: [0, 3.0, -5.9], color: 0x7868d8, intensity: 12, distance: 8 },
-  { name: 'room', at: [0.5, 4.2, 0.5], color: 0xffd8b0, intensity: 38, distance: 14 }, // one soft lamp high over the middle, so the floor and he are seen
+  { name: 'room', at: [0.5, 4.2, 0.5], color: 0xffd8b0, intensity: 38, distance: 14, shadow: true }, // one soft lamp high over the middle, so the floor and he are seen
 ];
 const GRAIN = 0.8; // how many times the grain repeats in a metre
 const isIn = (set) => (u, v) => { const k = Object.keys(C0).find((q) => C0[q][0] === u && C0[q][1] === v); return set.has(k); };
@@ -479,7 +480,7 @@ saveSoft({ name: 'hub', script: 'build-hub.mjs', joints, materials, palette: pal
 if (!GAME) {
   const K = SCALE, glbs = ['tests/screens/hub/model/hub.glb', 'assets/models/roblin.glb'];
   // the study shows it as it is meant to be seen: the studio's lights almost out, the room's own lamps on, a little bloom
-  const lit = { studio: 0.2, sky: 0x8088b8, ground: 0x30242a, keyColor: 0xb8c0ff, env: 0.25, exposure: 1.15, bg: 0x0d0b10, ink: '#e8e0cc', bloom: { strength: 0.45, radius: 0.6, threshold: 0.82 }, lights: LIGHTS.map((L) => ({ at: mul(L.at, K), color: L.color, intensity: L.intensity * K * K, distance: L.distance * K })) };
+  const lit = { studio: 0.2, sky: 0x8088b8, ground: 0x30242a, keyColor: 0xb8c0ff, env: 0.25, exposure: 1.15, bg: 0x0d0b10, ink: '#e8e0cc', bloom: { strength: 0.45, radius: 0.6, threshold: 0.82 }, shadows: true, lights: LIGHTS.map((L) => ({ at: mul(L.at, K), color: L.color, intensity: L.intensity * K * K, distance: L.distance * K, shadow: !!L.shadow })) };
   const room = { glbs, stand: 0, order: 'XYZ', camY: 1.0, lookY: 1.0, offset: [0, 0, 0.3 * K], ...lit };
   const at = (x, z, more) => ({ ...lit, glbs, stand: 0, order: 'XYZ', offset: [-x * K, 0, -z * K], pitch: 0.5, dist: 9, camY: 1.0, lookY: 1.0, ...more });
   const views = {
