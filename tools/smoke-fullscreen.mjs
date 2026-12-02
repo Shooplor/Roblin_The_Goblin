@@ -5,6 +5,7 @@
 // fight pauses; a click after that does not take the whole screen again (it is asked for once).
 // Not tested here, a real browser's own doing: HOLDING Escape leaves the whole screen.
 // Usage: node tools/smoke-fullscreen.mjs   (SMOKE_GPU=1: the graphics card. Needs playwright, see smoke.mjs)
+import { startGame } from './lib/play.mjs';
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -43,9 +44,13 @@ const scr = () => G(() => window.__game.screen);
 await page.goto(`http://localhost:${server.address().port}/${process.env.PAGE || ''}?fullscreen#debug`);
 await page.waitForFunction(() => window.__game?.ready, null, { timeout: 60000 });
 check(!(await full()) && !(await scr()).asked, 'before any click: in its window, nothing asked');
-await page.click('#btnPlay'); await sleep(600);
-check(await full(), 'the first click (the start button) takes the game to the whole screen');
-check((await state()) === 'playing', 'and the same click starts the game');
+await page.click('#btnSurvive'); await sleep(600);
+check(await full(), 'the first click (a button of the splash) takes the game to the whole screen');
+check(await page.isVisible('#start .card[data-slot="0"]'), 'and the same click does its own work: the save slots are up');
+await page.click('#start .card[data-slot="0"]'); await sleep(300);
+await page.click('#hubNewBattle'); await sleep(200);
+await page.click('#btnStart'); await sleep(400);
+check((await state()) === 'playing' && (await full()), 'through the hub into the battle, still on the whole screen');
 const s = await scr();
 console.log('the screen:', JSON.stringify(s));
 check(s.on && s.escapeKept, 'the browser gave the Escape key to the game (Chrome and Edge)');
@@ -66,7 +71,7 @@ check(!(await full()) && (await state()) === 'playing', 'a later click does not 
 await page.goto(`http://localhost:${server.address().port}/${process.env.PAGE || ''}#debug`);
 await page.reload();
 await page.waitForFunction(() => window.__game?.ready, null, { timeout: 60000 });
-await page.click('#btnPlay'); await sleep(400);
+await startGame(page); await sleep(400);
 check(!(await full()) && (await scr()) === null, 'the other tests (no ?fullscreen) keep their window');
 
 await browser.close(); server.close();

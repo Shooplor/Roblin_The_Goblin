@@ -18,21 +18,31 @@
     <div id="lookName"></div>
   </div>
 
-  <!-- the start panel: a PLACEHOLDER (the designer designs the menus) -->
-  <div id="start" class="modal" hidden>
-    <div class="menu-panel">
-      <h1 id="title"></h1>
-      <button id="btnPlay" class="mbtn">Play</button>
-      <p class="note version"></p>
-    </div>
-  </div>
+  <!-- the splash and its save slots: filled by src/ui/splash.js (the make of Gaia's Stand's, brought over
+       2026-12-02 as the base the designer restyles) -->
+  <div id="start" class="modal splash2" hidden></div>
 
   <div id="pause" class="modal" hidden>
-    <div class="menu-panel">
+    <div class="menu-panel" id="pauseMain">
       <h2>Paused</h2>
       <button id="btnResume" class="mbtn">Resume</button>
-      <button id="btnQuit" class="mbtn">Quit</button>
+      <button id="btnSettings" class="mbtn">Settings</button>
+      <button id="btnQuit" class="mbtn">Quit to menu</button>
+      <!-- the run given up, back to the hub; a second click to be sure -->
+      <button id="btnAbandonRun" class="mbtn abandon">Return to hub</button>
       <p class="note version"></p>
+    </div>
+    <!-- the settings: the hazard band, a column of rows under small amber group heads; a slider in blocks,
+         its value in amber; a choice as OFF | ON -->
+    <div class="sett" id="settingsPanel" hidden>
+      <div class="band"></div>
+      <h2>SETTINGS</h2>
+      <h3>SOUND</h3>
+      <label class="srow" for="setMusic"><span class="lab">Music volume</span><input id="setMusic" type="range" min="0" max="1" step="0.05"><output id="outMusic"></output></label>
+      <label class="srow" for="setSfx"><span class="lab">SFX volume</span><input id="setSfx" type="range" min="0" max="1" step="0.05"><output id="outSfx"></output></label>
+      <h3>SCREEN</h3>
+      <label class="srow" for="setFull"><span class="lab">Full screen <span class="note" id="fullNote"></span></span><input id="setFull" type="checkbox"><span class="sw"><i>OFF</i><i>ON</i></span><output></output></label>
+      <button id="btnSettingsBack" class="sbtn">BACK</button>
     </div>
   </div>
 

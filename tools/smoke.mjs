@@ -7,6 +7,7 @@
 // Usage: node tools/smoke.mjs [outDir] [--page artifact.html --root dist]
 //   SMOKE_GPU=1: the installed Microsoft Edge on the graphics card (as tools/run-tests.mjs runs it);
 //   without it a software renderer (slow, but runs anywhere). Needs: npm i --no-save playwright@1.56.1
+import { startGame } from './lib/play.mjs';
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -55,7 +56,7 @@ await sleep(500);
 await shot('start');
 const programs = await G(() => window.__game.programs);
 
-await page.click('#btnPlay'); await sleep(300);
+await startGame(page); await sleep(300);
 check((await G(() => window.__game.state)) === 'playing', 'Play: the game is on');
 check((await G(() => window.__game.sounds)).includes('ui'), 'the button has its sound');
 await shot('floor');

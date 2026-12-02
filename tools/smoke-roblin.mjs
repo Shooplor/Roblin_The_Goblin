@@ -3,6 +3,7 @@
 // until the cut, is in his right hand at the blow and goes back; no shader is made in play.
 // Pictures: tests/screens/roblin-game (01-...): look at them.
 // Usage: node tools/smoke-roblin.mjs   (SMOKE_GPU=1: the graphics card. Needs playwright, see smoke.mjs)
+import { startGame } from './lib/play.mjs';
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -54,7 +55,7 @@ await page.waitForFunction(() => window.__game?.ready, null, { timeout: 60000 })
 const programs = await G(() => window.__game.programs);
 { const n = await G(() => { let n = 0; window.__game.scene.getObjectByName('player').traverse((o) => { if (o.isSkinnedMesh) n++; }); return n; });
   check(n >= 10, `the player is Roblin's model, not the stand-in (${n} skinned parts)`); }
-await page.click('#btnPlay'); await sleep(200);
+await startGame(page); await sleep(200);
 await G(() => { const g = window.__game.debug; g.hold(true); g.clear(); g.film(true); });
 const gunAt = await apart('gun', 'wrist_l'), sheathAt = await apart('knife', 'pelvis');
 

@@ -4,6 +4,7 @@
 // stand in the corner, and going through them makes no shader.
 // Pictures: tests/screens/looks (00-scorched, 01-..., and all.jpg: every look on one sheet - needs ffmpeg): look at them.
 // Usage: node tools/smoke-looks.mjs   (SMOKE_GPU=1: the graphics card. Needs playwright, see smoke.mjs)
+import { startGame } from './lib/play.mjs';
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -55,7 +56,7 @@ await page.waitForFunction(() => window.__game?.ready, null, { timeout: 60000 })
 const programs = await G(() => window.__game.programs);
 check((await G(() => window.__game.look)) === L.on, `the game starts with look ${L.on} (${L.names[L.on]}), as CONFIG.render.looks.on says`);
 const nameOf = (n) => (n ? n + ' ' + L.names[0] + ' + ' + L.names[n] : L.names[0] + ' alone');
-await page.click('#btnPlay'); await sleep(200);
+await startGame(page); await sleep(200);
 // a moment of the fight to look at: he fires at enemies close by, no storm
 await G(() => { const g = window.__game.debug; g.look(0); g.hold(true); g.clear(); g.film(true); g.stormHold(true); g.storm(false); });
 await G(() => { const g = window.__game.debug; g.put(0, 0); g.enemy(4.5, 1.5); g.enemy(5.5, -2.5); g.enemy(-3.5, 4); g.enemy(2, -5.5); g.enemy(-5, -2); });

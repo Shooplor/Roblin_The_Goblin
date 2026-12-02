@@ -4,6 +4,7 @@
 // makes a shader in play. It also takes the numbered pictures for the designer (a number and a name
 // burnt into each): tests/screens/land/.
 // Usage: node tools/smoke-land.mjs [outDir] [--page artifact.html --root dist]   (SMOKE_GPU=1: see smoke.mjs)
+import { startGame } from './lib/play.mjs';
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -53,7 +54,7 @@ const shot = async (name) => {
 
 await page.goto(`http://localhost:${server.address().port}/#debug`);
 await page.waitForFunction(() => window.__game?.ready, null, { timeout: 60000 });
-await page.click('#btnPlay'); await sleep(300);
+await startGame(page); await sleep(300);
 await page.keyboard.press('KeyU'); // (the stand-in HUD off the pictures)
 await G(() => window.__game.debug.hold(true));
 const programs = await G(() => window.__game.programs);

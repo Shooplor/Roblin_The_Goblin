@@ -1,3 +1,4 @@
+import { startGame } from './lib/play.mjs';
 import { findFights } from './lib/find-fights.mjs';
 // Browser test: no flickering textures (the designer, Enabled 072, 2026-11-22: "so I don't need to
 // tell you every time"). A texture flickers where two faces lie in one plane, or so close to each other that
@@ -66,7 +67,7 @@ const sleep = (ms) => page.waitForTimeout(ms);
 const NEAR = 12, L = CONFIG.arena.size[0] / 2 - 1.2, M = CONFIG.arena.size[1] / 2 - 1.2;
 await page.goto(`http://localhost:${server.address().port}/#debug`);
 await page.waitForFunction(() => window.__game?.ready, null, { timeout: 60000 });
-await page.click('#btnPlay');
+await startGame(page);
 await sleep(500);
 const D = (await page.evaluate(() => window.__game.cam)).d;
 const VIEWS = [[0, 0, D], [0, 0, NEAR], [-L, -M, NEAR], [L, -M, NEAR], [-L, M, NEAR], [L, M, NEAR], [-L, 0, D], [0, -M, D], [L, M, D]];

@@ -108,7 +108,8 @@ src/
   fx/               the gun's shot (shotFx.js: flash, bolt, trail, where it lands); particles, decals and the
                     earlier games' combat effects (not wired)
   input/            keyboard, mouse, controller -> abstract actions
-  ui/               the pixel cursor (menus are stand-ins in index.html + styles.css)
+  ui/               the pixel cursor; the splash and its save slots, the hub, the settings and pause menu, the
+                    screen transition, the mouse's back button (the make of Gaia's Stand's: the base to restyle)
   audio/            sound (Web Audio API)
 assets/             models, images, sounds - lowercase_with_underscores names
 docs/               concept.md, engine.md and short design notes
@@ -129,7 +130,7 @@ prototypes/<name>/  throwaway experiments, each with a README
 - **Determinism:** game logic takes a seeded RNG (`src/core/rng.js`), never `Math.random()`.
 - **Input goes through actions:** keys map to actions in `src/input/input.js`. Read mouse press /
   release positions from `input.downAt` / `input.upAt`, not from the cursor at frame time.
-- **Explicit state machines** for game flow (`src/game/flow.js`) and for complex things (enemy states,
+- **Explicit state machines** for game flow (`src/game/flow.js`: loading -> ready -> hub -> playing <-> paused) and for complex things (enemy states,
   a run, the hub). List the states and allowed transitions.
 - **Clean up Three.js resources** (dispose geometries, materials, textures) when removing objects or
   restarting. Pool what comes and goes often (shots, enemies, effects): nothing made during play.
@@ -241,6 +242,31 @@ prototypes/<name>/  throwaway experiments, each with a README
   commit and push.
 
 ## Decisions
+
+- 2026-12-02, V0.0.0.19 (the designer: "You will be our UI UX guy ... go to RTS starter and copy stuff from there
+  ... the splash screen and some buttons there, the save slots and how they work, the hub area ... just the style of
+  the buttons will be different, but the UX will be the same"): **the menus, the save slots and the hub of Gaia's
+  Stand are in this game, as the base the designer restyles.** The splash (`src/ui/splash.js`: Survive / Continue /
+  New survival / Settings / Leave; three save slots as cards with a picture, a level and a date; START HERE on an
+  empty one, an overwrite popup on a taken one, a right click to delete; the popups roll down while everything behind
+  them breaks into blocks; Esc and Enter are the safe answer), the settings (`src/ui/settings.js`: music and sound
+  sliders in blocks, full screen OFF | ON; from the splash and from the pause menu; kept), the pause menu (Resume,
+  Settings, Quit to menu, Return to hub - which asks with a second click), the hub (`src/ui/hub.js`: the plate with
+  level, XP bar and skill points, upgrades as tiles with a box beside them, NEW BATTLE, BACK; the XP rising with a
+  sound and a flash per level), the two modes' windows (Story, Endless locked until the Story is won), the screen
+  transition in blocks (`src/ui/blocksWipe.js`), the mouse's back button (`src/ui/backButton.js`). The flow is now
+  **splash -> slot -> hub -> New Battle -> mode -> battle -> hub** (`src/game/flow.js`); a slot holds one profile
+  (`src/game/progress.js`, the browser's storage: `roblin-slot-N`). **Stand-ins, the programmer's, NOT the
+  designer's:** every word on these screens; the title in Black Ops One; the five upgrades (+3% gun / cut damage,
+  which do count in the run) and the XP numbers (`CONFIG.progress`); Roblin on the map as the hub's picture, slid
+  right. **TEMPORARY testing keys:** X in the hub gives 120 XP (nothing in the game gives XP yet: no death, no
+  waves), L on the modes' screen locks / unlocks Endless (`CONFIG.splash`). **Left in Gaia's Stand** (that game's
+  own): the title's lettering and glitch, the factions' screen, the cards and their draft, the level rewards, the
+  3D padlock's show, the worn look of the boxes (`wear.js`), the menus' music, saving a battle mid-run, the won /
+  lost screens. Known: both modes start the same fight (no waves yet); a controller cannot work the menus (X goes
+  straight into a Story battle); the world behind a popup and the transition is put into blocks by a CSS filter on
+  the picture (the old game did it in its shader) - not measured on a slow PC; in a frame that forbids storage the
+  slots last only as long as the page.
 
 - 2026-12-02, V0.0.0.18 (the designer: "apply the stop motion effect also on the plasma bullet and muzzle flash"):
   **the shot is in stop-motion** - the flash, the bolt, its trail, the sparks and where it lands are moved and their

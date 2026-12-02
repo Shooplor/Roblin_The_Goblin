@@ -1,0 +1,131 @@
+// Roblin's HUB: the make of Gaia's Stand's (src/ui/hub.js there, the designer's of 2026-11-27, laid out
+// after StarCraft 2's co-op screen), brought over 2026-12-02 as the base the designer restyles. The world
+// in focus on the right (Roblin standing on the map); on the left, everything at once - nothing behind a
+// click:
+//
+//   the plate (top left): his name, LEVEL N, the XP bar, the skill points to spend
+//   UPGRADES: every upgrade as a tile (bought for points, kept for good) - a click buys it
+//   a tile under the cursor: its name and text in a box beside the column
+//   NEW BATTLE (lower right): then the modes' windows (the splash's); BACK (bottom left): the splash
+// Sizes at 2000 x 1125 (--u), as the splash's.
+// Left in Gaia's Stand, being that game's own: the cards and their draft, the level rewards' diamonds
+// over the HQ, the upgrades' portraits.
+import { CONFIG } from '../config.js';
+import { levelNeed, skillProblem } from '../game/progress.js';
+
+const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
+// an upgrade's number in a few letters
+const WHAT = { gun: 'GUN', melee: 'CUT' };
+function skillTag(S) {
+  const [k, v] = Object.entries(S.mods || {})[0] || [];
+  return k ? `+${Math.round(v * 100)}% ${WHAT[k] || k.toUpperCase()}` : '';
+}
+
+export class Hub {
+  // h: { onNewBattle(), onBack(), onBuySkill(id) -> true if bought, onClick(), onDeny(), onHover(),
+  //      onRise() / onLevel() (the XP show's sounds) }
+  constructor(h) {
+    this.h = h;
+    this.root = el('div', 'hub');
+    this.root.id = 'hubUi';
+    this.root.hidden = true;
+    this.side = el('div', 'hub-side');
+    this.plate = el('div', 'hub-plate');
+    this.ups = el('div', 'hub-sec ups');
+    this.side.append(this.plate, this.ups);
+    this.tip = el('div', 'hub-tip');
+    this.tip.hidden = true;
+    this.battle = this.btn('NEW BATTLE', 'hub-battle', () => h.onNewBattle(), 'hubNewBattle');
+    this.back = this.btn('BACK', 'hub-back', () => h.onBack(), 'hubBack');
+    for (const b of [this.battle, this.back]) b.addEventListener('pointerenter', () => this.h.onHover?.());
+    this.root.append(this.side, this.tip, this.battle, this.back);
+    document.getElementById('game').append(this.root);
+  }
+  btn(label, cls, fn, id) {
+    const b = el('button', cls, label);
+    b.type = 'button'; if (id) b.id = id;
+    b.addEventListener('click', (e) => { this.h.onClick?.(); e.currentTarget.blur(); fn(); });
+    return b;
+  }
+  get on() { return !this.root.hidden; }
+  show(profile) { this.p = profile; this.root.hidden = false; this.tip.hidden = true; this.fill(); }
+  hide() { this.root.hidden = true; this.tip.hidden = true; cancelAnimationFrame(this.anim); }
+  // a tile under the cursor: its box beside the column, level with it
+  hover(tile, name, text, foot) {
+    tile.addEventListener('pointerenter', () => {
+      this.h.onHover?.();
+      this.tip.innerHTML = `<div class="nm">${name}</div><div class="tx">${text}</div><div class="ft">${foot()}</div>`;
+      this.tip.hidden = false;
+      const r = tile.getBoundingClientRect(), s = this.side.getBoundingClientRect(), g = this.root.getBoundingClientRect();
+      this.tip.style.left = Math.round(s.right - g.left + 14) + 'px';
+      this.tip.style.top = Math.round(r.top - g.top) + 'px';
+    });
+    tile.addEventListener('pointerleave', () => { this.tip.hidden = true; });
+  }
+  // the plate: his name, level, XP bar and skill points (each a yellow shard: .sp-ic) - from `v` (the
+  // profile, or the numbers the XP show is passing through)
+  plateOf(v) {
+    const need = levelNeed(CONFIG, v.level), xp = Math.floor(v.xp);
+    this.plate.innerHTML = `<div class="nm">ROBLIN</div><div class="lv">LEVEL <b>${v.level}</b></div>`
+      + `<div class="xp"><i style="width:${Math.min(100, (v.xp / need) * 100).toFixed(1)}%"></i><span>${xp} / ${need} XP</span></div>`
+      + `<div class="pts${v.points ? ' on' : ''}"><i class="sp-ic"></i>SKILL POINTS <b>${v.points}</b></div>`;
+  }
+  // XP gained: the XP bar fills from where it was (from: { level, xp, points }) to the profile's now, a
+  // level at a time - the rising sound with each fill, the level-up's flash and sound at each level, its
+  // skill point added with a flash. h.onRise() / h.onLevel() play the sounds. Times: CONFIG.look.hub.gain.
+  celebrate(from) {
+    const p = this.p, T = CONFIG.look.hub.gain, cur = { ...from };
+    if (!from || (from.level === p.level && from.xp === p.xp)) return;
+    cancelAnimationFrame(this.anim);
+    const steps = [];
+    for (let lv = from.level; lv < p.level; lv++) steps.push({ to: levelNeed(CONFIG, lv), up: true });
+    steps.push({ to: p.xp, up: false });
+    let i = 0, t0 = null, start = cur.xp;
+    this.plateOf(cur);
+    const tick = (ms) => {
+      const now = ms / 1000;
+      if (t0 == null) { t0 = now + T.delay; }
+      if (now < t0) { this.anim = requestAnimationFrame(tick); return; }
+      const st = steps[i];
+      if (!st) { this.fill(); return; }
+      if (st.started == null) { this.plate.classList.remove('flash'); st.started = now; if (st.to > start) this.h.onRise?.(); }
+      const k = Math.min(1, (now - st.started) / T.fill);
+      cur.xp = start + (st.to - start) * (1 - Math.pow(1 - k, 2));
+      this.plateOf(cur);
+      if (k >= 1) {
+        if (st.up) {
+          cur.level++; cur.points += CONFIG.progress.xp.points; cur.xp = 0; start = 0;
+          this.plateOf(cur);
+          this.h.onLevel?.();
+          for (const q of ['.lv', '.pts', '.xp']) { const e = this.plate.querySelector(q); e?.classList.add('up'); }
+          this.plate.classList.remove('flash'); void this.plate.offsetWidth; this.plate.classList.add('flash');
+          t0 = now + T.pause;
+        } else start = cur.xp;
+        i++;
+      }
+      this.anim = requestAnimationFrame(tick);
+    };
+    this.anim = requestAnimationFrame(tick);
+  }
+  // the whole column from the profile
+  fill() {
+    const p = this.p;
+    this.plateOf(p);
+    const U = this.ups;
+    U.replaceChildren(el('h3', '', 'UPGRADES<span>One skill point a level. Kept for good.</span>'));
+    const grid = el('div', 'skills');
+    for (const [sid, S] of Object.entries(CONFIG.progress.skills)) {
+      const why = skillProblem(CONFIG, p, sid), b = el('button', 'skill' + (why === 'owned' ? ' owned' : why ? ' off' : ' can'));
+      b.type = 'button'; b.id = 'skill-' + sid;
+      // (its picture: an empty frame until the designer paints the upgrades' icons)
+      b.append(el('div', 'pic'), el('span', 'tag', skillTag(S)), el('span', 'cost', why === 'owned' ? '' : '<i></i>'.repeat(S.cost)), el('span', 'nm', S.name.toUpperCase()));
+      const needs = (S.needs || []).map((n) => CONFIG.progress.skills[n].name).join(', ');
+      this.hover(b, S.name.toUpperCase(), S.text + (needs ? ` <i>Needs: ${needs}.</i>` : ''), () => (skillProblem(CONFIG, this.p, sid) === 'owned' ? '<b class="ok">OWNED</b>' : `<b>${S.cost} SKILL ${S.cost > 1 ? 'POINTS' : 'POINT'}</b>`));
+      b.addEventListener('click', (e) => { e.currentTarget.blur(); if (skillProblem(CONFIG, this.p, sid)) { this.h.onDeny?.(); return; } if (this.h.onBuySkill(sid)) { this.fill(); this.flash('skill-' + sid); } });
+      grid.append(b);
+    }
+    U.append(grid);
+  }
+  // a bought upgrade flashes
+  flash(id) { const e = document.getElementById(id); if (!e) return; e.classList.remove('flash'); void e.offsetWidth; e.classList.add('flash'); }
+}

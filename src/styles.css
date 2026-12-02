@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Jersey+10&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Jersey+10&family=Black+Ops+One&display=swap');
 /* A PLACEHOLDER look (the designer designs the UI): ivory on charcoal. The picture fills the window;
    menus are HTML over it. */
 :root {
@@ -50,3 +50,267 @@ body.noUi #hud { visibility: hidden; }
 /* the game's own pixel cursor (src/ui/cursor.js) */
 html, body, #game, #view, .modal, .menu-panel { cursor: var(--cursor, default); }
 button { cursor: var(--cursor-hand, pointer); }
+
+/* ==================================================================================================
+   The splash, the save slots, the popups, the settings, the hub and the screen transition: the make of
+   Gaia's Stand's (src/styles.css there), brought over 2026-12-02 as the base the designer restyles.
+   ================================================================================================== */
+/* ---------- the splash and the save slots (the designer's design, 2026-11-24: tests/screens/splash-ui) ---------- */
+/* every size at the designer's 2000 x 1125 screen, scaled with it: --u is one of its pixels */
+.splash2 { --u: min(calc(100vw / 2000), calc(100vh / 1125)); --amber: #f0a832; --rust: #8e2c1f; --cream: #ece7da; background: none; display: block; padding: 0; }
+.splash2 .sp-main { position: absolute; inset: 0; }
+/* the title: the designer's lettering, 480 wide at y 240, on a canvas with room round it for its glitches (CONFIG.splash.glitch.pad) */
+.sp-title { position: absolute; left: 50%; top: calc(224 * var(--u)); width: calc(632 * var(--u)); transform: translateX(-50%); margin: 0; line-height: 0; pointer-events: none; }
+.sp-title-cv { display: block; width: 100%; height: auto; filter: drop-shadow(0 calc(4 * var(--u)) 0 rgba(0, 0, 0, 0.35)); }
+.vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.sp-menu { position: absolute; left: 50%; top: calc(548 * var(--u)); transform: translateX(-50%); width: calc(451 * var(--u)); display: flex; flex-direction: column; gap: calc(20 * var(--u)); }
+.sp-btn { height: calc(78 * var(--u)); font: inherit; font-size: calc(34 * var(--u)); letter-spacing: 0.16em; color: var(--cream); background: rgba(14, 14, 14, 0.9); border: 2px solid #8d8d8d; cursor: var(--cursor-hand, pointer); transition: transform 0.08s steps(2); }
+.sp-btn:hover, .sp-btn:focus-visible { background: #e9e5db; color: #0b0b0c; border-color: #e9e5db; transform: translateY(calc(-3 * var(--u))); outline: none; }
+/* Continue, drawn stronger (the designer's option 2: amber; not chosen yet - option 1 would be ivory) */
+.mbtn.done, .mbtn.done:hover, .mbtn.done:focus-visible { border-color: var(--ui-good); color: var(--ui-good); background: var(--ui-panel); }
+.sp-btn.cont { color: var(--amber); background: rgba(42, 29, 11, 0.95); border-color: var(--amber); }
+.sp-btn.cont:hover, .sp-btn.cont:focus-visible { background: var(--amber); color: #0b0b0c; border-color: #ffd08a; }
+.sp-foot { position: absolute; left: 0; right: 0; top: calc(1058 * var(--u)); margin: 0; text-align: center; font-size: calc(28 * var(--u)); letter-spacing: 0.14em; color: #c9c4b8; text-shadow: 0 2px 0 rgba(0, 0, 0, 0.6); }
+/* the slot panel: charcoal glass at the menu's place */
+.sp-panel { position: absolute; left: 50%; top: calc(548 * var(--u)); transform: translateX(-50%); width: calc(450 * var(--u)); box-sizing: border-box; padding: calc(22 * var(--u)) calc(16 * var(--u)) calc(16 * var(--u)) calc(14 * var(--u)); background: rgba(18, 18, 18, 0.86); border: 2px solid #555; display: flex; flex-direction: column; gap: calc(20 * var(--u)); }
+.sp-panel h2 { margin: 0 0 calc(-2 * var(--u)); text-align: center; font-weight: 400; font-size: calc(36 * var(--u)); line-height: 1; letter-spacing: 0.14em; color: var(--cream); }
+.sp-panel p { margin: 0; text-align: center; font-size: calc(26 * var(--u)); letter-spacing: 0.1em; color: #9d998f; }
+.sp-panel .cards { display: flex; flex-direction: column; gap: calc(20 * var(--u)); }
+.sp-back { height: calc(47 * var(--u)); font: inherit; font-size: calc(32 * var(--u)); letter-spacing: 0.16em; color: var(--cream); background: #000; border: 2px solid #cfcfcf; cursor: var(--cursor-hand, pointer); transition: transform 0.08s steps(2); }
+.sp-back:hover, .sp-back:focus-visible { background: var(--cream); color: #0b0b0c; transform: translateY(calc(-3 * var(--u))); outline: none; }
+/* a slot's card */
+.card { position: relative; width: calc(414 * var(--u)); height: calc(95 * var(--u)); box-sizing: border-box; padding: 0; font: inherit; color: var(--cream); text-align: left; border: 2px solid #7c7c7c; background: rgba(20, 20, 20, 0.6); background-size: cover; background-position: center; cursor: var(--cursor-hand, pointer); transition: transform 0.08s steps(2), filter 0.08s steps(2); }
+.card .t { position: absolute; left: calc(9 * var(--u)); top: calc(7 * var(--u)); font-size: calc(30 * var(--u)); letter-spacing: 0.1em; line-height: 1; text-shadow: 0 2px 0 rgba(0, 0, 0, 0.8); }
+.card .l { position: absolute; left: calc(9 * var(--u)); font-size: calc(24 * var(--u)); letter-spacing: 0.1em; line-height: 1; text-shadow: 0 2px 0 rgba(0, 0, 0, 0.8); }
+.card .l1 { top: calc(45 * var(--u)); }
+.card .l2 { top: calc(68 * var(--u)); }
+.card .l b { font-weight: 400; color: var(--amber); }
+.card .sk { position: absolute; right: calc(10 * var(--u)); top: calc(8 * var(--u)); display: flex; gap: calc(8 * var(--u)); }
+.card .sk canvas { width: calc(30 * var(--u)); height: calc(30 * var(--u)); image-rendering: pixelated; }
+.card .tag { position: absolute; right: -2px; bottom: -2px; font-size: calc(20 * var(--u)); letter-spacing: 0.12em; color: #0b0b0c; background: var(--amber); padding: calc(2 * var(--u)) calc(8 * var(--u)) calc(3 * var(--u)); line-height: 1; }
+/* a saved slot's picture of the base, always dimmed (darker on the left, under the letters) */
+.card.full { background-image: linear-gradient(90deg, rgba(8, 8, 8, 0.74), rgba(8, 8, 8, 0.52)), var(--thumb, none); }
+.card.full:hover:not(:disabled), .card.full:focus-visible { transform: translateY(calc(-3 * var(--u))); border-color: var(--cream); box-shadow: 0 0 0 2px var(--cream); filter: brightness(1.18); outline: none; }
+.card.empty { display: grid; place-items: center; }
+.card.empty .e { font-size: calc(32 * var(--u)); letter-spacing: 0.14em; }
+.card.empty.open { color: #cfcabe; border-color: #9a9a9a; background: rgba(26, 26, 26, 0.75); }
+.card.empty.open:hover, .card.empty.open:focus-visible { background: var(--cream); color: #0b0b0c; border-color: var(--cream); transform: translateY(calc(-3 * var(--u))); outline: none; }
+.card.empty.off { color: #6d6a64; border-color: #4c4c4c; background: rgba(20, 20, 20, 0.45); cursor: default; }
+.card.mode { background: rgba(26, 26, 26, 0.75); border-color: #9a9a9a; }
+.card.mode:hover, .card.mode:focus-visible { transform: translateY(calc(-3 * var(--u))); border-color: var(--cream); box-shadow: 0 0 0 2px var(--cream); outline: none; }
+/* the two modes: two windows side by side (no panel round them), the whole window the button; the
+   title is hidden then and the windows' tops stand where its top was (the designer, 2026-11-25) */
+.sp-panel.modes { top: calc(224 * var(--u)); width: calc(1300 * var(--u)); padding: 0; background: none; border: 0; gap: calc(44 * var(--u)); align-items: center; }
+.sp-panel.modes .sp-back { width: calc(450 * var(--u)); }
+/* the windows drawn at 70% of the sizes below (the designer, 2026-11-25: "a bit big", 30% smaller) */
+.mwins { --u: calc(min(calc(100vw / 2000), calc(100vh / 1125)) * 0.7); display: flex; gap: calc(50 * var(--u)); }
+.mwin { width: calc(625 * var(--u)); height: calc(700 * var(--u)); box-sizing: border-box; padding: calc(24 * var(--u)) calc(24 * var(--u)) 0; display: flex; flex-direction: column; align-items: stretch; font: inherit; color: var(--cream); text-align: center; background: rgba(18, 18, 18, 0.88); border: 2px solid #7c7c7c; cursor: var(--cursor-hand, pointer); transform-origin: 50% 40%; transition: transform 0.12s steps(3), border-color 0.12s steps(2); }
+.mwin .hd { font-size: calc(46 * var(--u)); line-height: 1; letter-spacing: 0.14em; padding-bottom: calc(24 * var(--u)); text-shadow: 0 2px 0 rgba(0, 0, 0, 0.8); }
+/* the picture: an empty frame for now (the designer paints them); a picture goes in as its background */
+.mwin .pic { flex: none; height: calc(300 * var(--u)); background: #0c0c0c center / cover no-repeat; border: 2px solid #4a4a4a; box-sizing: border-box; }
+.mwin .sk { position: relative; display: flex; justify-content: center; gap: calc(14 * var(--u)); margin-top: calc(-40 * var(--u)); }
+.mwin .sk canvas { width: calc(80 * var(--u)); height: calc(80 * var(--u)); image-rendering: pixelated; }
+.sp-panel .mwin .tx { margin: calc(18 * var(--u)) calc(6 * var(--u)) 0; font-size: calc(25 * var(--u)); line-height: 1.28; letter-spacing: 0.05em; color: #c9c4b8; text-align: center; }
+.sp-panel .mwin .tx p { margin: 0 0 calc(14 * var(--u)); }
+.sp-panel .mwin .tx p:last-child { margin-bottom: 0; }
+.mwin .tx .nw { white-space: nowrap; }
+.sp-panel .mwin .tx p { font-size: inherit; letter-spacing: inherit; color: inherit; text-align: justify; text-align-last: left; } /* a square block (the designer, 2026-11-25) */
+.mwin .tx b { font-weight: 400; color: var(--amber); }
+.mwin:hover, .mwin:focus-visible { transform: scale(1.05); border-color: var(--cream); box-shadow: 0 0 0 2px var(--cream), 0 calc(10 * var(--u)) 0 rgba(0, 0, 0, 0.45); outline: none; z-index: 1; }
+.mwin:hover .pic, .mwin:focus-visible .pic { border-color: #8d8d8d; }
+.card.doomed::after { content: ''; position: absolute; inset: 0; background: rgba(142, 44, 31, 0.3); }
+/* a popup over it all: the veil, the frame with the hazard band; one 414 px column, 40 px margins */
+.sp-veil { position: absolute; inset: 0; z-index: 30; background: rgba(0, 0, 0, 0.8); } /* (0.66 -> 0.8: 2026-11-28) */ /* (darker: the designer, 2026-11-25) */
+.sp-pop { --u: min(calc(100vw / 2000), calc(100vh / 1125)); --rust: #8e2c1f; --cream: #ece7da; --amber: #f0a832; position: absolute; z-index: 31; left: 50%; top: calc(560 * var(--u)); width: calc(498 * var(--u)); transform: translateX(-50%); box-sizing: border-box; background: #141414; border: 2px solid #8d8d8d; padding: 0 0 calc(40 * var(--u)); text-align: center; box-shadow: 0 calc(10 * var(--u)) 0 rgba(0, 0, 0, 0.45); color: var(--cream); }
+.sp-pop .band { height: calc(12 * var(--u)); margin-bottom: calc(34 * var(--u)); border-bottom: 2px solid #8d8d8d; background: repeating-linear-gradient(-45deg, var(--rust) 0 calc(14 * var(--u)), #d9d2c2 calc(14 * var(--u)) calc(28 * var(--u))); opacity: 0.9; }
+.sp-pop h3 { margin: 0 calc(12 * var(--u)); font-weight: 400; font-size: calc(44 * var(--u)); line-height: 1; letter-spacing: 0.14em; }
+.sp-pop p { margin: calc(14 * var(--u)) calc(28 * var(--u)) 0; font-size: calc(28 * var(--u)); line-height: 1.05; letter-spacing: 0.1em; color: #9d998f; }
+.sp-pop .cardbox { width: calc(414 * var(--u)); margin: calc(22 * var(--u)) auto 0; }
+.sp-pop .row { display: flex; gap: calc(18 * var(--u)); width: calc(414 * var(--u)); margin: calc(26 * var(--u)) auto 0; }
+.sp-pop .pbtn { flex: 1; height: calc(64 * var(--u)); font: inherit; font-size: calc(34 * var(--u)); letter-spacing: 0.1em; color: var(--cream); background: rgba(14, 14, 14, 0.9); border: 2px solid #8d8d8d; cursor: var(--cursor-hand, pointer); transition: transform 0.08s steps(2); }
+.sp-pop .pbtn.safe { background: #000; border-color: #d6d6d6; }
+.sp-pop .pbtn.bad { border-color: #b23a27; }
+.sp-pop .pbtn.bad:hover, .sp-pop .pbtn.bad:focus-visible { background: var(--rust); border-color: #e0a090; color: #fff4ea; transform: translateY(calc(-3 * var(--u))); outline: none; }
+.sp-pop .pbtn.safe:hover, .sp-pop .pbtn.safe:focus-visible { background: var(--cream); color: #0b0b0c; border-color: var(--cream); transform: translateY(calc(-3 * var(--u))); outline: none; }
+/* the pause menu's save slots: the same cards, the panel's width */
+#saveSlots { --u: min(calc(100vw / 2000), calc(100vh / 1125)); --amber: #f0a832; --cream: #ece7da; display: flex; flex-direction: column; gap: 10px; }
+#saveSlots .card { width: 100%; }
+
+/* ---------- the settings (a draft, 2026-11-26): the splash's popups' make - charcoal, a grey frame, the
+   rust and ivory hazard band, ivory letters, amber for what is set. One column of rows: the name, the
+   control, its value. Sizes at the designer's 2000 x 1125, scaled (--u). ---------- */
+.sett { --u: min(calc(100vw / 2000), calc(100vh / 1125)); --amber: #f0a832; --rust: #8e2c1f; --cream: #ece7da;
+  width: calc(760 * var(--u)); box-sizing: border-box; padding: 0 calc(40 * var(--u)) calc(36 * var(--u)); background: #141414; border: 2px solid #8d8d8d;
+  box-shadow: 0 calc(10 * var(--u)) 0 rgba(0, 0, 0, 0.45); color: var(--cream); display: flex; flex-direction: column; }
+.sett .band { height: calc(12 * var(--u)); margin: 0 calc(-40 * var(--u)) calc(30 * var(--u)); border-bottom: 2px solid #8d8d8d; opacity: 0.9;
+  background: repeating-linear-gradient(-45deg, var(--rust) 0 calc(14 * var(--u)), #d9d2c2 calc(14 * var(--u)) calc(28 * var(--u))); }
+.sett h2 { margin: 0 0 calc(8 * var(--u)); text-align: center; font-weight: 400; font-size: calc(44 * var(--u)); line-height: 1; letter-spacing: 0.14em; }
+/* a group's head: small amber capitals over a hairline */
+.sett h3 { margin: calc(26 * var(--u)) 0 calc(6 * var(--u)); padding-bottom: calc(8 * var(--u)); font-weight: 400; font-size: calc(34 * var(--u)); line-height: 1; letter-spacing: 0.16em; color: var(--amber); border-bottom: 2px solid #2e2e2e; }
+/* a row: the name, the control, its value; under the cursor the row lights and its name goes ivory */
+.sett .srow { display: grid; grid-template-columns: 1fr calc(300 * var(--u)) calc(76 * var(--u)); align-items: center; gap: calc(18 * var(--u)); min-height: calc(48 * var(--u));
+  margin: 0 calc(-12 * var(--u)); padding: 0 calc(12 * var(--u)); font-size: calc(24 * var(--u)); letter-spacing: 0.06em; cursor: var(--cursor-hand, pointer); }
+.sett .srow .lab { color: #b5b0a5; }
+.sett .srow:hover { background: #1f1f1f; }
+.sett .srow:hover .lab { color: var(--cream); }
+.sett .srow output { text-align: right; color: var(--amber); letter-spacing: 0.04em; }
+.sett .note { font-size: calc(20 * var(--u)); color: #8a857b; letter-spacing: 0.04em; }
+/* the slider: a dark well cut into ten blocks, filled amber up to the value (--v, set by ui.js); its
+   handle an ivory block that turns amber under the cursor and grows while held */
+.sett input[type=range] { -webkit-appearance: none; appearance: none; width: 100%; height: calc(32 * var(--u)); margin: 0; background: none; cursor: var(--cursor-hand, pointer); }
+.sett input[type=range]::-webkit-slider-runnable-track { height: calc(16 * var(--u)); border: 2px solid #5c5c5c;
+  background: repeating-linear-gradient(to right, transparent 0 calc(10% - 2px), #141414 calc(10% - 2px) 10%), linear-gradient(to right, var(--amber) 0 var(--v, 50%), #0b0b0b var(--v, 50%)); }
+.sett input[type=range]::-moz-range-track { height: calc(16 * var(--u)); border: 2px solid #5c5c5c;
+  background: repeating-linear-gradient(to right, transparent 0 calc(10% - 2px), #141414 calc(10% - 2px) 10%), linear-gradient(to right, var(--amber) 0 var(--v, 50%), #0b0b0b var(--v, 50%)); }
+.sett input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: calc(14 * var(--u)); height: calc(32 * var(--u)); margin-top: calc(-10 * var(--u)); background: var(--cream); border: 2px solid #0b0b0b; border-radius: 0; box-shadow: 0 calc(3 * var(--u)) 0 rgba(0, 0, 0, 0.6); transition: transform 0.08s steps(2); }
+.sett input[type=range]::-moz-range-thumb { width: calc(14 * var(--u)); height: calc(32 * var(--u)); background: var(--cream); border: 2px solid #0b0b0b; border-radius: 0; }
+.sett .srow:hover input[type=range]::-webkit-slider-thumb { background: #ffd58a; transform: scaleY(1.15); }
+.sett input[type=range]:active::-webkit-slider-thumb { background: var(--amber); transform: scale(1.25, 1.2); }
+.sett input[type=range]:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+/* a choice: OFF | ON, the one set lit amber; the box itself kept for the keyboard and screen readers */
+.sett .srow input[type=checkbox] { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
+.sett .sw { display: flex; width: calc(150 * var(--u)); border: 2px solid #5c5c5c; }
+.sett .sw i { flex: 1; font-style: normal; text-align: center; font-size: calc(24 * var(--u)); line-height: calc(32 * var(--u)); letter-spacing: 0.14em; color: #6d6a64; background: #0b0b0b; transition: background 0.08s steps(2); }
+.sett input:not(:checked) + .sw i:first-child, .sett input:checked + .sw i:last-child { background: var(--amber); color: #0b0b0c; }
+.sett .srow:hover .sw { border-color: var(--cream); }
+.sett input[type=checkbox]:focus-visible + .sw { outline: 2px solid var(--amber); outline-offset: 2px; }
+/* Back: the popups' safe button */
+.sett .sbtn { margin-top: calc(34 * var(--u)); height: calc(60 * var(--u)); font: inherit; font-size: calc(34 * var(--u)); letter-spacing: 0.16em; color: var(--cream); background: #000; border: 2px solid #d6d6d6; cursor: var(--cursor-hand, pointer); transition: transform 0.08s steps(2); }
+.sett .sbtn:hover, .sett .sbtn:focus-visible { background: var(--cream); color: #0b0b0c; transform: translateY(calc(-3 * var(--u))); outline: none; }
+.sett .sbtn:active { transform: translateY(calc(2 * var(--u))); }
+/* unit replies off: their volume dimmed (it still moves, for when they come back on) */
+.sett:has(#setVoices:not(:checked)) #rowVoiceVol { opacity: 0.4; }
+/* a line under a setting's name saying what it is for (the designer, 2026-11-26: potato mode's) */
+.sett .srow .sub { display: block; margin-top: calc(4 * var(--u)); font-size: calc(18 * var(--u)); letter-spacing: 0.04em; color: #8a857b; }
+.sett .srow { padding-top: calc(4 * var(--u)); padding-bottom: calc(4 * var(--u)); }
+/* a saved slot's menu (a right click on its card; the designer, 2026-11-26): one rust-edged button, Delete
+   slot, at the cursor in the popups' make; under the cursor it lights rust and lifts */
+.sp-ctx { --u: min(calc(100vw / 2000), calc(100vh / 1125)); position: absolute; z-index: 32; padding: calc(6 * var(--u)); background: #141414; border: 2px solid #8d8d8d; box-shadow: 0 calc(8 * var(--u)) 0 rgba(0, 0, 0, 0.45); }
+.sp-ctx-btn { position: relative; display: block; min-width: calc(240 * var(--u)); height: calc(52 * var(--u)); font: inherit; font-size: calc(28 * var(--u)); letter-spacing: 0.12em; color: #ece7da; background: rgba(14, 14, 14, 0.9); border: 2px solid #b23a27; cursor: var(--cursor-hand, pointer); transition: transform 0.08s steps(2); }
+.sp-ctx-btn:hover, .sp-ctx-btn:focus-visible { background: #8e2c1f; border-color: #e0a090; color: #fff4ea; transform: translateY(calc(-3 * var(--u))); outline: none; }
+.sp-ctx-btn:hover::before { content: ''; position: absolute; left: -2px; right: -2px; top: 100%; height: 10px; }
+/* a locked mode (Endless, until the Story is won - the designer, 2026-11-26): dimmed, grey, deaf to the
+   cursor's hover; a big padlock in its picture's frame; its one line amber */
+.mwin.locked { cursor: var(--cursor, default); filter: grayscale(0.85) brightness(0.62); border-color: #4c4c4c; }
+.mwin.locked:hover, .mwin.locked:focus-visible { transform: none; border-color: #4c4c4c; box-shadow: none; }
+.mwin.locked .pic { display: grid; place-items: center; background: repeating-linear-gradient(-45deg, #121212 0 calc(16 * var(--u)), #181818 calc(16 * var(--u)) calc(32 * var(--u))); }
+.mwin.locked .pic .lock { width: calc(210 * var(--u)); height: auto; image-rendering: pixelated; filter: grayscale(0) brightness(1.4); }
+.sp-panel .mwin.locked .tx p.lk { text-align: center; text-align-last: center; color: #fff4dc; font-size: calc(34 * var(--u)); margin-top: calc(40 * var(--u)); }
+/* the modes' screen's heading, CHOOSE MODE in Black Ops One (VICTORY's face), the whole screen pushed down
+   to sit in the middle (the designer, 2026-11-26) */
+.sp-panel.modes { top: calc(176 * var(--u)); gap: calc(36 * var(--u)); }
+.sp-panel.modes h2.mhd { margin: 0; font-family: 'Black Ops One', var(--font-ui); font-size: calc(70 * var(--u)); letter-spacing: 0.06em; color: var(--cream); text-shadow: 0 calc(5 * var(--u)) 0 rgba(0, 0, 0, 0.55), 0 0 calc(18 * var(--u)) rgba(0, 0, 0, 0.5); }
+/* the splash: five buttons now - the name and the menu higher, so they sit in the middle of the screen over
+   the version line, which stays (the designer, 2026-11-26) */
+.splash2 .sp-title { top: calc(112 * var(--u)); }
+.splash2 .sp-menu { top: calc(436 * var(--u)); }
+.splash2 .sp-panel:not(.modes):not(.factions) { top: calc(436 * var(--u)); } /* (the slots and the Leave note where the menu is: they had stayed at its old place, 112 lower - the designer, 2026-11-27) */
+/* Return to HQ, asking: red (a second click gives the run up) */
+.mbtn.abandon.sure, .mbtn.abandon.sure:hover { border-color: #c4473a; color: #f3d2cc; background: rgba(110, 24, 18, 0.75); }
+.mbtn.book { background: #1f3a24; border-color: #5d7a5f; color: #dfe9da; }
+.mbtn.book:hover, .mbtn.book:focus-visible { background: #b9d0b4; color: #0b0b0c; }
+
+/* ---------------------------------------------------------------- the faction's HUB (the designer, 2026-11-27,
+   after StarCraft 2's co-op screen): the base on the right (main.js hubCamera), everything else in one column
+   on the left, nothing behind a click; NEW BATTLE in the lower right */
+.hub { --u: min(calc(100vw / 2000), calc(100vh / 1125)); --cream: #ece7da; --amber: #f0a832; --rust: #8e2c1f; position: absolute; inset: 0; z-index: 9; pointer-events: none; font-family: var(--font-ui); color: var(--cream); }
+.hub button { font-family: inherit; pointer-events: auto; cursor: var(--cursor-hand, pointer); }
+.hub-side { position: absolute; left: calc(40 * var(--u)); top: calc(36 * var(--u)); width: calc(940 * var(--u)); display: flex; flex-direction: column; align-items: flex-start; gap: calc(20 * var(--u)); }
+/* (no box: nothing in it can be clicked - the designer, 2026-11-27; a dark shadow keeps it read over the world) */
+.hub-plate { width: calc(560 * var(--u)); box-sizing: border-box; padding: 0 0 calc(4 * var(--u)); text-shadow: 0 calc(3 * var(--u)) 0 rgba(0, 0, 0, 0.75), 0 0 calc(14 * var(--u)) rgba(0, 0, 0, 0.7); }
+.hub-plate .nm { font-family: 'Black Ops One', var(--font-ui); font-size: calc(68 * var(--u)); letter-spacing: 0.03em; line-height: 1; white-space: nowrap; text-shadow: 0 calc(4 * var(--u)) 0 rgba(0, 0, 0, 0.8), 0 0 calc(18 * var(--u)) rgba(0, 0, 0, 0.7); }
+.hub-plate .lv { margin-top: calc(14 * var(--u)); font-size: calc(34 * var(--u)); letter-spacing: 0.14em; line-height: 1; }
+.hub-plate .lv b { font-weight: 400; color: var(--amber); }
+.hub-plate .xp { position: relative; width: calc(470 * var(--u)); height: calc(30 * var(--u)); margin-top: calc(10 * var(--u)); background: rgba(20, 20, 20, 0.85); border: 2px solid #3a3a3a; box-shadow: 0 calc(4 * var(--u)) 0 rgba(0, 0, 0, 0.5); }
+.hub-plate .xp i { position: absolute; left: 0; top: 0; bottom: 0; background: #6c5023; border-right: calc(3 * var(--u)) solid var(--amber); box-sizing: border-box; }
+.hub-plate .xp span { position: absolute; inset: 0; z-index: 1; display: grid; place-items: center; font-size: calc(22 * var(--u)); letter-spacing: 0.1em; text-shadow: 0 2px 0 rgba(0, 0, 0, 0.8); }
+.hub-plate .pts { margin-top: calc(12 * var(--u)); font-size: calc(26 * var(--u)); letter-spacing: 0.12em; color: #c9c4b6; }
+.hub-plate .pts b { font-weight: 400; }
+.hub-plate .pts.on { color: var(--amber); animation: hubPing 1.1s steps(4) infinite; }
+@keyframes hubPing { 50% { color: #ffd58a; } }
+/* the two sections: UPGRADES, CARDS */
+.hub-sec { width: 100%; box-sizing: border-box; padding: calc(12 * var(--u)) calc(18 * var(--u)) calc(16 * var(--u)); background: rgba(18, 18, 18, 0.82); border: 2px solid #555; box-shadow: 0 calc(8 * var(--u)) 0 rgba(0, 0, 0, 0.4); pointer-events: auto; }
+.hub-sec h3 { margin: 0 0 calc(12 * var(--u)); display: flex; align-items: baseline; gap: calc(18 * var(--u)); font-family: 'Black Ops One', var(--font-ui); font-weight: 400; font-size: calc(34 * var(--u)); letter-spacing: 0.05em; line-height: 1; }
+.hub-sec h3 span { font-family: var(--font-ui); font-size: calc(22 * var(--u)); letter-spacing: 0.08em; color: #8d8a80; }
+.hub-sec .pic { background: #0c0c0c center 20% / cover no-repeat; image-rendering: pixelated; }
+.hub-sec .pic.gem { background: #0c0c0c url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 16' shape-rendering='crispEdges'%3E%3Cpolygon points='6,0 12,8 6,16 0,8' fill='%233a1f6b'/%3E%3Cpolygon points='6,1.6 10.6,8 6,14.4 1.4,8' fill='%23a070f4'/%3E%3Crect x='3' y='6' width='2' height='2' fill='%23ffffff'/%3E%3Crect x='7' y='10' width='1' height='1' fill='%23f2e8ff'/%3E%3C/svg%3E") center / 30% auto no-repeat; }
+/* an upgrade: its picture, its number, its cost in diamonds, its name */
+.hub-sec .skills { display: grid; grid-template-columns: repeat(8, 1fr); gap: calc(8 * var(--u)); } /* (eight a row: 16 upgrades with the shock ring - two rows, 2026-11-27) */
+.hub-sec .skill { position: relative; display: flex; flex-direction: column; padding: 0; color: var(--cream); background: #1a1a1a; border: 2px solid #6a6a6a; text-align: center; transition: transform 0.1s steps(2); }
+.hub-sec .skill .pic { height: calc(96 * var(--u)); border-bottom: 2px solid #333; }
+.hub-sec .skill .tag { position: absolute; left: 0; top: calc(74 * var(--u)); padding: calc(1 * var(--u)) calc(6 * var(--u)); font-size: calc(19 * var(--u)); letter-spacing: 0.06em; line-height: 1; color: #0b0b0c; background: var(--cream); }
+.hub-sec .skill .cost { position: absolute; right: calc(5 * var(--u)); top: calc(5 * var(--u)); display: flex; gap: calc(3 * var(--u)); }
+.hub-sec .skill .cost i { width: calc(11 * var(--u)); height: calc(11 * var(--u)); background: var(--amber); border: calc(2 * var(--u)) solid #1b1206; transform: rotate(45deg); }
+.hub-sec .skill .nm { display: grid; place-items: center; height: calc(38 * var(--u)); padding: 0 calc(3 * var(--u)); font-size: calc(16 * var(--u)); letter-spacing: 0.06em; line-height: 0.95; }
+.hub-sec .skill.off .pic { filter: grayscale(0.7) brightness(0.55); }
+.hub-sec .skill.off { color: #8d8a80; cursor: default; }
+.hub-sec .skill.can { border-color: var(--amber); }
+.hub-sec .skill.can .cost i { animation: hubMarkPing 0.8s steps(4) infinite; }
+.hub-sec .skill.can:hover, .hub-sec .skill.can:focus-visible { transform: translateY(calc(-4 * var(--u))); background: #2a1d0b; outline: none; }
+.hub-sec .skill:hover .pic { filter: none; }
+/* every upgrade lifts a little under the cursor, as the cards below do - bought, too dear or not (the designer, 2026-11-28: only
+   the ones that could be bought had lifted); a strip under it keeps the cursor on it as it lifts off */
+.hub-sec .skill:hover { transform: translateY(calc(-4 * var(--u))); }
+.hub-sec .skill:not(.can):not(.owned):hover { border-color: var(--cream); }
+.hub-sec .skill:hover::after, .hub-sec .hcard:hover::after { content: ''; position: absolute; left: 0; right: 0; top: 100%; height: calc(8 * var(--u)); }
+.hub-sec .skill.owned { border-color: #6f9a3e; background: #1c2614; cursor: default; }
+.hub-sec .skill.owned .tag { background: #a6e070; }
+.hub-sec .skill.flash { animation: hubFlash 0.5s steps(4); }
+@keyframes hubFlash { 0%, 50% { background: var(--amber); } }
+@keyframes hubMarkPing { 50% { transform: rotate(45deg) scale(1.35); background: #ffd58a; } }
+/* the box beside the column for what is under the cursor */
+.hub-tip { position: absolute; width: calc(400 * var(--u)); box-sizing: border-box; padding: calc(12 * var(--u)) calc(16 * var(--u)); background: rgba(14, 14, 14, 0.94); border: 2px solid var(--amber); box-shadow: 0 calc(8 * var(--u)) 0 rgba(0, 0, 0, 0.4); }
+.hub-tip .nm { font-size: calc(30 * var(--u)); letter-spacing: 0.1em; line-height: 1; }
+.hub-tip .tx { margin-top: calc(6 * var(--u)); font-size: calc(23 * var(--u)); letter-spacing: 0.04em; line-height: 1.1; color: #c9c4b6; }
+.hub-tip .tx i { font-style: normal; color: #8d8a80; }
+.hub-tip .ft { margin-top: calc(8 * var(--u)); font-size: calc(21 * var(--u)); letter-spacing: 0.1em; }
+.hub-tip .ft b { font-weight: 400; color: var(--amber); }
+.hub-tip .ft b.ok { color: #a6e070; }
+.hub-tip .ft b.no { color: #e0603c; }
+/* NEW BATTLE in the lower right; BACK in the lower left */
+.hub-battle { position: absolute; right: calc(70 * var(--u)); bottom: calc(40 * var(--u)); /* (its foot level with BACK's: the designer, 2026-11-27) */ width: calc(448 * var(--u)); height: calc(88 * var(--u)); font-family: 'Black Ops One', var(--font-ui) !important; font-size: calc(45 * var(--u)); letter-spacing: 0.06em; color: var(--amber); background: rgba(42, 29, 11, 0.95); border: 3px solid var(--amber); box-shadow: 0 calc(10 * var(--u)) 0 rgba(0, 0, 0, 0.45), 0 0 calc(40 * var(--u)) rgba(240, 168, 50, 0.35); transition: transform 0.12s steps(3), background 0.1s steps(2); animation: hubGlow 2.2s ease-in-out infinite; }
+.hub-battle:hover, .hub-battle:focus-visible { background: var(--amber); color: #0b0b0c; transform: scale(1.06); outline: none; }
+@keyframes hubGlow { 50% { box-shadow: 0 calc(10 * var(--u)) 0 rgba(0, 0, 0, 0.45), 0 0 calc(70 * var(--u)) rgba(240, 168, 50, 0.6); } }
+.hub-back { position: absolute; left: calc(40 * var(--u)); bottom: calc(40 * var(--u)); width: calc(220 * var(--u)); height: calc(56 * var(--u)); font-size: calc(32 * var(--u)); letter-spacing: 0.16em; color: var(--cream); background: #000; border: 2px solid #cfcfcf; transition: transform 0.1s steps(2); }
+.hub-back:hover, .hub-back:focus-visible { background: var(--cream); color: #0b0b0c; transform: translateY(calc(-3 * var(--u))); outline: none; }
+
+/* a slot's card holding a profile: the faction, its level */
+.card .l b.lvl { color: var(--cream); }
+/* a skill point: a yellow shard (the designer, 2026-11-27: "the skill point needs an icon desperately") */
+.sp-ic { display: inline-block; width: calc(18 * var(--u)); height: calc(24 * var(--u)); margin-right: calc(10 * var(--u)); vertical-align: calc(-3 * var(--u));
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 16' shape-rendering='crispEdges'%3E%3Cpolygon points='6,0 12,8 6,16 0,8' fill='%23533408'/%3E%3Cpolygon points='6,1.6 10.6,8 6,14.4 1.4,8' fill='%23f0a832'/%3E%3Crect x='3' y='6' width='2' height='2' fill='%23fff4d6'/%3E%3Crect x='7' y='10' width='1' height='1' fill='%23ffe8a8'/%3E%3C/svg%3E") center / 100% 100% no-repeat; }
+.hub-plate .pts.on .sp-ic { filter: drop-shadow(0 0 calc(6 * var(--u)) rgba(240, 168, 50, 0.9)); }
+/* the XP show back from a battle: each level up flashes the plate - LEVEL, the bar and the points jump */
+.hub-plate.flash { animation: plateFlash 0.6s steps(6); }
+@keyframes plateFlash { 0% { filter: brightness(2.4) drop-shadow(0 0 calc(30 * var(--u)) rgba(255, 200, 90, 0.9)); } 100% { filter: none; } }
+.hub-plate .lv.up b, .hub-plate .pts.up b { display: inline-block; animation: lvlPop 0.6s cubic-bezier(0.2, 1.6, 0.4, 1); }
+.hub-plate .pts.up .sp-ic { animation: lvlPop 0.6s cubic-bezier(0.2, 1.6, 0.4, 1); }
+@keyframes lvlPop { 0% { transform: scale(2.6); color: #fff4d6; } 100% { transform: scale(1); } }
+/* an upgrade tile's price: as many yellow shards (skill points) */
+.hub-sec .skill .cost i { width: calc(13 * var(--u)); height: calc(17 * var(--u)); border: 0; transform: none; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 16' shape-rendering='crispEdges'%3E%3Cpolygon points='6,0 12,8 6,16 0,8' fill='%23533408'/%3E%3Cpolygon points='6,1.6 10.6,8 6,14.4 1.4,8' fill='%23f0a832'/%3E%3Crect x='3' y='6' width='2' height='2' fill='%23fff4d6'/%3E%3C/svg%3E") center / 100% 100% no-repeat; }
+/* a level up in the HQ: no flash over the whole plate (a lit rectangle - the designer, 2026-11-27: "bad"); the yellow
+   shard itself swells and glows, its own shape lit */
+.hub-plate.flash { animation: none; }
+.hub-plate.flash .pts .sp-ic, .hub-plate.flash .pts.up .sp-ic { animation: spPop 0.75s cubic-bezier(0.2, 1.5, 0.4, 1); }
+@keyframes spPop { 0% { transform: scale(2.8); filter: brightness(2.2) drop-shadow(0 0 calc(10 * var(--u)) #ffd060) drop-shadow(0 0 calc(4 * var(--u)) #fff2c0); } 60% { filter: brightness(1.4) drop-shadow(0 0 calc(8 * var(--u)) #ffc040); } 100% { transform: scale(1); } }
+
+/* the screen transition into a battle and back to the HQ (src/ui/blocksWipe.js): over everything, holding the mouse */
+#wipe { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1000; pointer-events: auto; image-rendering: pixelated; }
+
+
+/* ---------- this game's own, over the copy ---------- */
+:root { --ui-good: #a6e070; --ui-panel: rgba(11, 11, 12, 0.9); }
+/* the title: the working name in the menus' heavy face (a STAND-IN for the designer's lettering) */
+.splash2 .sp-title { width: auto; white-space: nowrap; line-height: 1; font-family: 'Black Ops One', var(--font-ui); font-weight: 400; font-size: calc(104 * var(--u)); letter-spacing: 0.04em; color: var(--cream); text-shadow: 0 calc(6 * var(--u)) 0 rgba(0, 0, 0, 0.6), 0 0 calc(24 * var(--u)) rgba(0, 0, 0, 0.6); }
+.splash2 .sp-title { top: calc(190 * var(--u)); }
+/* everything that can be worked presses in when used */
+.sp-btn:active, .sp-back:active, .card:active:not(:disabled), .sp-pop .pbtn:active, .sp-ctx-btn:active, .hub-back:active { transform: translateY(calc(2 * var(--u))); filter: brightness(1.3); }
+.mwin:active:not(.locked) { transform: scale(1.02); filter: brightness(1.25); }
+.hub-battle:active { transform: scale(0.98); filter: brightness(1.25); }
+.hub-sec .skill:active { transform: translateY(calc(1 * var(--u))); filter: brightness(1.3); }
+/* an upgrade's picture: an empty frame until the designer paints them */
+.hub-sec .skill .pic { background: repeating-linear-gradient(-45deg, #121212 0 calc(10 * var(--u)), #181818 calc(10 * var(--u)) calc(20 * var(--u))); }
+.hub-sec .skills { grid-template-columns: repeat(5, calc(108 * var(--u))); }
+.hub-side { width: calc(640 * var(--u)); }
+/* U: the UI off (for pictures) */
+body.noUi .hub { visibility: hidden; }

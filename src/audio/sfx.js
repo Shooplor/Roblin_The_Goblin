@@ -110,6 +110,23 @@ export class Sfx {
         this.tone(t, 220, 50, 0.18, 'triangle', 0.16);
         this.noise(t, 0.1, 500, 'lowpass', 0.14, 0.8);
         break;
+      // (the menus' and the hub's: stand-ins, as all of these)
+      case 'success': // something bought or opened: two notes up
+        this.tone(t, 440, 460, 0.08, 'square', 0.05);
+        this.tone(t + 0.08, 660, 700, 0.14, 'square', 0.05);
+        break;
+      case 'rise': // the XP bar filling: one note sliding up
+        this.tone(t, 180, 620, 0.9, 'triangle', 0.06);
+        break;
+      case 'levelUp': // a level reached: three notes up, the last held
+        this.tone(t, 392, 392, 0.1, 'square', 0.06);
+        this.tone(t + 0.1, 523, 523, 0.1, 'square', 0.06);
+        this.tone(t + 0.2, 784, 784, 0.4, 'square', 0.07);
+        break;
+      case 'slotDelete': // a save slot wiped: a low crunch
+        this.noise(t, 0.25, 400, 'lowpass', 0.25, 0.8);
+        this.tone(t, 120, 40, 0.3, 'sawtooth', 0.08);
+        break;
       case 'pause':
         this.tone(t, 300, 200, 0.12, 'triangle', 0.08);
         break;

@@ -3,6 +3,7 @@
 // nothing of it makes a shader in play. It also takes the numbered pictures and GIFs for the designer
 // (a number and a name burnt into each): tests/screens/storm/. The GIFs need ffmpeg.
 // Usage: node tools/smoke-storm.mjs [outDir] [--page artifact.html --root dist]   (SMOKE_GPU=1: see smoke.mjs)
+import { startGame } from './lib/play.mjs';
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -55,7 +56,7 @@ const shot = async (name) => {
 
 await page.goto(`http://localhost:${server.address().port}/#debug`);
 await page.waitForFunction(() => window.__game?.ready, null, { timeout: 60000 });
-await page.click('#btnPlay'); await sleep(300);
+await startGame(page); await sleep(300);
 await page.keyboard.press('KeyU'); // (the stand-in HUD off the pictures)
 const S = CONFIG.storm, R = CONFIG.render;
 const programs = await G(() => window.__game.programs);

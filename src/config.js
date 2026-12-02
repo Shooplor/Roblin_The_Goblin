@@ -4,7 +4,7 @@
 export const CONFIG = {
   title: 'Roblin the Goblin', // working name, from the folder (the designer names the game)
   // the version: bumped with every build (0.0.0.N); shown on the start panel and in the pause menu
-  meta: { version: '0.0.0.18' },
+  meta: { version: '0.0.0.19' },
 
   // ---------------------------------------------------------------- the picture
   render: {
@@ -245,6 +245,42 @@ export const CONFIG = {
   // whole screen; keepEscape: ask the browser for the Escape key, so a short press pauses and only holding
   // it leaves the whole screen (Chrome and Edge only; elsewhere Escape leaves at once and the game pauses)
   screen: { full: true, keepEscape: true },
+
+  // ---------------------------------------------------------------- the menus, the save slots and the hub
+  // (their make and their numbers are Gaia's Stand's, brought over 2026-12-02 as the base the designer
+  // restyles: src/ui/splash.js, hub.js, settings.js, blocksWipe.js)
+  // slots: how many save slots; unlockKey: (TEMPORARY, for testing) on the modes' screen it locks or
+  // unlocks Endless at once; xpKey / xpGift: (TEMPORARY, for testing) in the hub this key gives so much XP -
+  // nothing in the game gives XP yet (there is no death and no wave)
+  splash: { slots: 3, unlockKey: 'KeyL', xpKey: 'KeyX', xpGift: 120 },
+  // the progress (src/game/progress.js). xp: `level` XP for the first level, `step` more for each after
+  // it, `points` skill points a level. skills: the hub's upgrades - STAND-INS, the programmer's, so that
+  // the hub has something to buy (the designer's own example, "+3% damage"): cost in skill points, needs
+  // (the upgrades to own first), mods (the share each adds: gun - a shot's damage, melee - the cut's)
+  progress: {
+    xp: { level: 100, step: 50, points: 1 },
+    skills: {
+      gun1: { name: 'Hot plasma', text: 'The pistol\'s shots do 3% more damage.', cost: 1, mods: { gun: 0.03 } },
+      gun2: { name: 'Hot plasma II', text: 'The pistol\'s shots do another 3% more damage.', cost: 1, needs: ['gun1'], mods: { gun: 0.03 } },
+      gun3: { name: 'Hot plasma III', text: 'The pistol\'s shots do another 3% more damage.', cost: 2, needs: ['gun2'], mods: { gun: 0.03 } },
+      melee1: { name: 'Keen edge', text: 'The machete\'s cut does 3% more damage.', cost: 1, mods: { melee: 0.03 } },
+      melee2: { name: 'Keen edge II', text: 'The machete\'s cut does another 3% more damage.', cost: 1, needs: ['melee1'], mods: { melee: 0.03 } },
+    },
+  },
+  ui: { abandonSure: 4 }, // Return to hub asks first: a second click within so many seconds gives the run up
+  look: {
+    // the screen transition into a battle and back to the hub (src/ui/blocksWipe.js): the screen into blocks of up
+    // to `block` px (at 2000 px wide) and darkened by `dim` over `pixel` s; black squares, `across` to the screen's
+    // width, sweep in from the top left from `sweepAt` s, each popping up in `pop` of the sweep (and `jitter` of it
+    // by chance) - black at `close` s; it stays black `hold` s and at least `frames` frames (the new screen drawn
+    // under it), then sweeps away in `open` s. The words: `size` / `sub` px at 1920 x 1080, faded over `words` s.
+    wipe: { pixel: 0.45, sweepAt: 0.22, close: 0.75, hold: 0.35, frames: 4, open: 0.5, block: 24, dim: 0.45, across: 20, pop: 0.13, jitter: 0.12,
+      ink: '#0c0b09', words: 0.1, size: 92, sub: 52, colour: '#f0a828', subColour: '#c9b98f' },
+    // the hub: gain - the XP's show back from a battle: delay s before it starts, fill s for each fill of the
+    // bar, pause s after each level up; shift: the picture slid right by this share of its width, so Roblin
+    // stands clear of the column on the left
+    hub: { gain: { delay: 0.7, fill: 1.0, pause: 0.75 }, shift: 0.22 },
+  },
 
   // #debug in the address turns the tests' hooks on (window.__game)
   debug: { allowHash: 'debug' },

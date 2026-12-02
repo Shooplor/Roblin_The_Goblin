@@ -5,6 +5,7 @@
 // halves stay together while he backs away firing; every attack has its sound; no shader is made in play.
 // Pictures: tests/screens/combat (01-...).
 // Usage: node tools/smoke-combat.mjs   (SMOKE_GPU=1: the graphics card. Needs playwright, see smoke.mjs)
+import { startGame } from './lib/play.mjs';
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -53,7 +54,7 @@ const W = CONFIG.weapon, M = CONFIG.melee, N = CONFIG.enemies, R2 = 7, R1 = 5;
 await page.goto(`http://localhost:${server.address().port}/#debug`);
 await page.waitForFunction(() => window.__game?.ready, null, { timeout: 60000 });
 const programs = await G(() => window.__game.programs);
-await page.click('#btnPlay'); await sleep(200);
+await startGame(page); await sleep(200);
 
 // ---- enemies come on their own, from the edges, at him
 await sleep(Math.round((N.first + N.every * 4) * 1000));

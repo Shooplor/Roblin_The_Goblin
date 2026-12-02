@@ -4,6 +4,7 @@
 // shot's kick and the cut; T switches to the model and back; no shader is made in play or by switching.
 // Pictures: tests/screens/sprites (01-...): look at them. FILM=1 also films him (frames for GIFs).
 // Usage: node tools/smoke-sprites.mjs   (SMOKE_GPU=1: the graphics card. Needs playwright, see smoke.mjs)
+import { startGame } from './lib/play.mjs';
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -58,7 +59,7 @@ const sp = () => G(() => window.__game.sprites);
 check(!!(await sp()), 'his pictures loaded');
 check((await sp())?.on === CONFIG.player.sprites.on, 'the game starts with ' + (CONFIG.player.sprites.on ? 'his pictures' : 'his model') + ', as CONFIG.player.sprites.on says');
 await G(() => window.__game.debug.sprites(true));
-await page.click('#btnPlay'); await sleep(200);
+await startGame(page); await sleep(200);
 await G(() => { const g = window.__game.debug; g.hold(true); g.clear(); g.film(true); g.stormHold?.(true); });
 const D = CONFIG.player.sprites.dirs;
 // what is seen of him: how many dots of the picture round him are not ground (the pictures on / the model on)

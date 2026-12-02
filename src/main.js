@@ -17,6 +17,7 @@ import { loadModels, model } from './render/models.js';
 import { CONFIG } from './config.js';
 import { lettersReady } from './core/pixelfont.js';
 import { createFlow } from './game/flow.js';
+import { newProfile, readProfile, addXp, buySkill, modsOf } from './game/progress.js';
 import { createCamera, cameraPose, screenAxes, followCamera, frameMap, kickCamera, settleCamera } from './game/camera.js';
 import { createPlayer, movePlayer, pushPlayer, onFloor, yawAlong, yawTo } from './game/player.js';
 import { createCombat, stepCombat } from './game/combat.js';
@@ -25,6 +26,11 @@ import { createRng } from './core/rng.js';
 import { createGround, keepOff } from './game/ground.js';
 import { Input } from './input/input.js';
 import { pixelCursors } from './ui/cursor.js';
+import { Splash } from './ui/splash.js';
+import { Hub } from './ui/hub.js';
+import { Menus, loadSettings } from './ui/settings.js';
+import { BlocksWipe } from './ui/blocksWipe.js';
+import { installBackButton } from './ui/backButton.js';
 import { fullscreenOnFirstClick } from './ui/fullscreen.js';
 import { Sfx } from './audio/sfx.js';
 import { buildArena } from './world/arena.js';
@@ -161,25 +167,181 @@ function mouthNow() {
 const played = []; // (the tests: the sounds played)
 sfx.onPlay = (name) => { if (DEBUG) played.push(name); };
 
-// ------------------------------------------------------------------ menus (PLACEHOLDERS: the designer designs them)
+// ------------------------------------------------------------------ the menus, the save slots and the hub
+// (the make of Gaia's Stand's, brought over 2026-12-02 as the base the designer restyles: the splash and its
+// slots - src/ui/splash.js; the pause menu and the settings - src/ui/settings.js; the hub - src/ui/hub.js;
+// the screen transition - src/ui/blocksWipe.js)
 const $ = (id) => document.getElementById(id);
-$('title').textContent = CONFIG.title;
 for (const el of document.querySelectorAll('.version')) el.textContent = 'V' + CONFIG.meta.version;
-for (const b of document.querySelectorAll('.mbtn')) b.addEventListener('pointerenter', () => sfx.play('hover'));
-const click = (id, fn) => $(id).addEventListener('click', () => { sfx.unlock(); sfx.play('ui'); fn(); });
-const play = () => { newRun(); flow.go('playing'); sfx.startMusic(); };
-click('btnPlay', play);
-click('btnResume', () => flow.go('playing'));
-click('btnQuit', () => flow.go('ready'));
-// The whole screen from the first click (the designer, 2026-12-02). Leaving it in the middle of a fight
-// pauses: where the browser keeps Escape for itself, that press never reaches the game. (The tests keep
-// their window, except the one that asks: ?fullscreen)
-const screenState = CONFIG.screen.full && (!DEBUG || location.search.includes('fullscreen'))
+for (const b of document.querySelectorAll('.mbtn, .sbtn')) b.addEventListener('pointerenter', () => sfx.play('hover'));
+const click = () => { sfx.unlock(); sfx.play('ui'); };
+const settings = loadSettings();
+function applySettings(s) { sfx.setVolume(s.sfxVolume); sfx.setMusicVolume(s.musicVolume ?? 1); }
+applySettings(settings);
+
+// The save slots: the browser's storage on this computer (CONFIG.splash.slots of them). Each holds one
+// profile - Roblin's level, XP, skill points and upgrades (src/game/progress.js). Where the page may not
+// keep anything (a frame that forbids it), they live as long as the page does.
+const SLOT = 'roblin-slot-', UNLOCK = 'roblin-endless-open', kept = {};
+const store = {
+  get(k) { try { return localStorage.getItem(k); } catch { return kept[k] ?? null; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch { kept[k] = v; } },
+  del(k) { try { localStorage.removeItem(k); } catch { delete kept[k]; } },
+};
+const SLOTS = Array.from({ length: CONFIG.splash.slots }, (_, i) => i);
+const readSlot = (i) => readProfile(store.get(SLOT + i));
+// the slot played and its profile (written back whenever it changes); the mode of the run; what the
+// upgrades bought make of the gun and the machete in it
+let slot = null, profile = null, runMode = 'story', Wrun = W, Mrun = M;
+let gainFrom = null; // (XP gained: the hub shows it rising from here)
+function writeProfile() { if (slot == null || !profile) return; profile.at = Date.now(); store.set(SLOT + slot, JSON.stringify(profile)); }
+// (Endless: open once this slot's Story is won; the key is the TEMPORARY testing switch, for all)
+const endlessOpen = () => !!profile?.storyWon || store.get(UNLOCK) === '1';
+// a picture of the game now for the slot's card: the middle of the view, the card's shape
+function thumbNow() {
+  try {
+    composer.render();
+    const c = document.createElement('canvas'), sw = canvas.width * 0.5, sh = (sw * 95) / 414;
+    c.width = 414; c.height = 95;
+    c.getContext('2d').drawImage(canvas, (canvas.width - sw) / 2, (canvas.height - sh) / 2, sw, sh, 0, 0, 414, 95);
+    return c.toDataURL('image/jpeg', 0.7);
+  } catch { return null; }
+}
+
+// The screen transition (CONFIG.look.wipe): into a battle and back to the hub; `swap` is done under the
+// black. The tests' games swap at once (their waits are timed to it) unless window.__wipe.
+const wipe = new BlocksWipe();
+function wipeTo(swap, text, sub) {
+  if (DEBUG && !window.__wipe) { swap(); return; }
+  wipe.run(swap, text, sub); // (one at a time: a second click while it runs does nothing)
+}
+function updateWipe(dt) {
+  if (!wipe.on) return;
+  const { block } = wipe.update(dt), b = block * Math.min(window.innerWidth / 2000, window.innerHeight / 1125);
+  splash.pixelate(wipe.on ? b : 0, [$('start'), $('pause'), $('hud'), hub.root, canvas]);
+}
+
+const menus = new Menus(settings, {
+  onClick: click,
+  onResume: () => flow.go('playing'),
+  // Quit to menu: the slot keeps a picture of where he stood; the splash
+  onQuit: () => { leaveRun(); slot = null; profile = null; flow.go('ready'); },
+  // Return to hub: the run given up
+  onAbandonRun: () => { leaveRun(); wipeTo(goHub, 'RETURNING', 'To the hub'); },
+  onSettings: applySettings,
+  onFullscreen: fullscreen,
+});
+function leaveRun() { if (!profile) return; profile.thumb = thumbNow() || profile.thumb; writeProfile(); }
+
+const splash = new Splash({
+  saves: () => SLOTS.map(readSlot),
+  onClick: click, onHover: () => sfx.play('hover'), onDeny: () => sfx.play('deny'),
+  // a new game in slot i (an old one in it was asked about first): a fresh profile, then the hub
+  onNew: (i) => { slot = i; profile = newProfile(); writeProfile(); goHub(); },
+  // a slot opened: its hub
+  onLoad: (i) => { const p = readSlot(i); if (!p) { sfx.play('deny'); return; } slot = i; profile = p; goHub(); },
+  // the hub's New Battle, a mode picked
+  onMode: (mode) => wipeTo(() => startRun(mode), 'DEPLOYING', mode === 'endless' ? 'Endless mode' : 'Story mode'),
+  onModeBack: () => { $('start').hidden = true; hub.show(profile); },
+  onSettings: () => menus.settingsFromStart(),
+  onDelete: (i) => { store.del(SLOT + i); if (slot === i) { slot = null; profile = null; } sfx.play('slotDelete'); },
+  endlessOpen,
+  // (TEMPORARY, for testing: Endless locked or unlocked at once - CONFIG.splash.unlockKey on the modes' screen)
+  onUnlock: () => { if (store.get(UNLOCK) === '1') { store.del(UNLOCK); sfx.play('deny'); } else { store.set(UNLOCK, '1'); sfx.play('success'); } },
+  // Leave: a page can't close its own tab - it tries, then the splash says to close it
+  onAbandon: () => { try { window.close(); } catch { /* not ours to close */ } splash.show('quit'); },
+  // (the world behind a popup in blocks with the page: the picture itself through the same filter)
+  mosaic: (px) => { canvas.style.filter = px ? 'url(#pxl)' : ''; },
+});
+splash.version(CONFIG.meta.version);
+installBackButton(); // (the mouse's back button: one screen back)
+// no browser menu on a right click anywhere in the game (a right click deletes a save slot, and swings)
+document.addEventListener('contextmenu', (e) => e.preventDefault());
+
+const hub = new Hub({
+  onClick: click, onHover: () => sfx.play('hover'), onDeny: () => sfx.play('deny'),
+  onRise: () => sfx.play('rise'), onLevel: () => sfx.play('levelUp'),
+  // New Battle: the two modes' windows (the splash's), Endless locked until this slot has won the Story
+  onNewBattle: () => { hub.hide(); $('start').hidden = false; splash.show('mode'); },
+  onBack: () => { hub.hide(); profile = null; slot = null; flow.go('ready'); },
+  onBuySkill: (id) => { if (!buySkill(CONFIG, profile, id)) { sfx.play('deny'); return false; } writeProfile(); sfx.play('success'); return true; },
+});
+// The hub: the map as at a game's start, Roblin standing on it, his plate and upgrades beside him
+function goHub() {
+  newRun();
+  if (flow.state !== 'hub') flow.go('hub');
+  $('start').hidden = true;
+  hub.show(profile);
+  if (gainFrom) { hub.celebrate(gainFrom); gainFrom = null; }
+}
+// XP for the slot's profile, shown rising in the hub. Nothing in the game gives XP yet (no death, no
+// wave): for now only the TEMPORARY testing key in the hub does (CONFIG.splash.xpKey)
+function giveXp(n) {
+  if (!profile) return;
+  gainFrom = { level: profile.level, xp: profile.xp, points: profile.points };
+  addXp(CONFIG, profile, n); writeProfile();
+  if (hub.on) { hub.show(profile); hub.celebrate(gainFrom); gainFrom = null; }
+}
+document.addEventListener('keydown', (e) => { if (e.code === CONFIG.splash.xpKey && flow.state === 'hub' && hub.on && !e.repeat) giveXp(CONFIG.splash.xpGift); });
+// A new battle for the slot's profile, with what its upgrades add (both modes are the same fight for now:
+// there are no waves yet)
+function startRun(mode) {
+  runMode = mode;
+  const mods = modsOf(CONFIG, profile?.skills);
+  Wrun = { ...W, damage: W.damage * (1 + (mods.gun || 0)) };
+  Mrun = { ...M, damage: M.damage * (1 + (mods.melee || 0)) };
+  newRun();
+  if (profile) { profile.games++; writeProfile(); }
+  hub.hide();
+  flow.go('playing'); sfx.startMusic();
+}
+// (a controller cannot work the menus yet: X on the splash goes straight into a Story battle - the newest
+// slot's, or a new one in the first slot; X in the hub starts one)
+function padStart() {
+  click();
+  if (flow.state === 'ready') {
+    const saves = SLOTS.map(readSlot), i = saves.reduce((b, s, k) => (s && (b < 0 || s.at > saves[b].at) ? k : b), -1);
+    slot = i < 0 ? 0 : i; profile = saves[slot] || newProfile(); writeProfile();
+    flow.go('hub');
+  }
+  startRun('story');
+}
+
+// The whole screen from the first click (the designer, 2026-12-02; src/ui/fullscreen.js) - if the settings'
+// box says so (it does until it is turned off). Leaving it in the middle of a fight pauses: where the browser
+// keeps Escape for itself, that press never reaches the game. (The tests keep their window, except the one
+// that asks: ?fullscreen.) The settings' box shows whether the game is on the whole screen now, and a click
+// on it asks for it or leaves it; a page in a frame that doesn't allow it just stays as it is.
+const screenState = CONFIG.screen.full && settings.fullscreen && (!DEBUG || location.search.includes('fullscreen'))
   ? fullscreenOnFirstClick({ keepEscape: CONFIG.screen.keepEscape, onLeave: () => { input.pressed.delete('Escape'); if (flow.state === 'playing') { flow.go('paused'); sfx.play('pause'); } } })
   : null;
+const isFull = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
+function fullscreen(on) {
+  if (on === isFull()) { menus.fullscreenState(on); return; }
+  try {
+    const el = document.documentElement, p = on ? (el.requestFullscreen || el.webkitRequestFullscreen)?.call(el, { navigationUI: 'hide' }) : (document.exitFullscreen || document.webkitExitFullscreen)?.call(document);
+    if (!p?.catch) { menus.fullscreenState(isFull(), on && !isFull()); return; }
+    p.catch(() => menus.fullscreenState(isFull(), on));
+  } catch { menus.fullscreenState(isFull(), on); }
+}
+for (const e of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(e, () => menus.fullscreenState(isFull()));
+window.addEventListener('pointerdown', () => sfx.unlock(), { once: true, capture: true });
+menus.fullscreenState(isFull());
+
+// in the hub the picture is slid to the right, so Roblin stands clear of the column on the left
+let slid = false;
+function slidePicture() {
+  const want = flow.state === 'hub' && hub.on;
+  if (want === slid) return;
+  slid = want;
+  const w = window.innerWidth, h = window.innerHeight;
+  if (want) camera.setViewOffset(w, h, -w * CONFIG.look.hub.shift, 0, w, h); else camera.clearViewOffset();
+}
 flow.onChange((to) => {
   $('start').hidden = to !== 'ready';
-  $('pause').hidden = to !== 'paused';
+  if (to === 'ready') splash.show('menu');
+  if (to !== 'hub') hub.hide();
+  menus.showPause(to === 'paused');
   $('hud').hidden = !(to === 'playing' || to === 'paused');
 });
 function newRun() {
@@ -236,7 +398,7 @@ function update(dt) {
     if (hold.enemies) enemies.next = 1; // (the tests: none come, and those there stand - but the dead still fall)
     stepEnemies(enemies, player, dt, hold.enemies ? STILL : N, A, rng, ground.solids);
     // the two attacks: the gun while its button is held, the swing on its button's press
-    for (const e of stepCombat(combat, player, enemies.list, input.is('fire'), input.was('melee'), dt, W, M, N, ground.solids)) {
+    for (const e of stepCombat(combat, player, enemies.list, input.is('fire'), input.was('melee'), dt, Wrun, Mrun, N, ground.solids)) {
       shotFx.on(e);
       if (e.what === 'shot') {
         tally.shots++; sfx.play('shot');
@@ -253,8 +415,9 @@ function update(dt) {
     if (!CAM.still) followCamera(cam, [player.x, player.z], CAM, dt);
     settleCamera(cam, CAM, dt);
   } else if (flow.state === 'paused' && input.was('pause')) flow.go('playing');
-  else if (flow.state === 'ready' && input.was('padPlay')) { sfx.unlock(); sfx.play('ui'); play(); }
-  const vdt = flow.state === 'playing' ? dt : 0;
+  else if ((flow.state === 'ready' || (flow.state === 'hub' && hub.on)) && !wipe.on && input.was('padPlay')) padStart();
+  slidePicture();
+  const vdt = flow.state === 'playing' || flow.state === 'hub' ? dt : 0; // (in the hub he stands and breathes)
   playerView?.update(player, combat, vdt, ground.heightAt(player.x, player.z));
   spriteView?.update(player, combat, vdt, ground.heightAt(player.x, player.z));
   fight?.update(enemies, combat, player, vdt);
@@ -278,6 +441,7 @@ function resize() {
   camera.updateProjectionMatrix();
   stormView?.setSize(w, h);
   if (CAM.still) cam = newCamera(); // (the whole map in the picture, for this window's shape)
+  if (slid) { slid = false; camera.clearViewOffset(); slidePicture(); } // (the hub's slid picture, for the new size)
   placeCamera();
 }
 window.addEventListener('resize', resize);
@@ -293,6 +457,7 @@ function frame(now) {
   // seconds since the last frame, clamped: a background tab must not cause a huge jump
   let dt = Math.min(0.1, (now - last) / 1000);
   last = now;
+  updateWipe(dt); // (on the real clock: the menus', not the game's)
   if (film.on) { dt = film.dt; film.dt = 0; film.t += dt; }
   update(dt);
   castShadows(scene);
@@ -378,6 +543,10 @@ if (DEBUG) {
     get storm() { return { ...storm, drawnAt: stormView.time }; },
     get sounds() { return played.slice(); },
     get look() { return looks.look(); },
+    // the menus: the slot played and its profile (a copy), the run's mode and numbers, the hub and the wipe
+    get slot() { return slot; }, get profile() { return profile && JSON.parse(JSON.stringify(profile)); },
+    get run() { return { mode: runMode, gun: Wrun.damage, melee: Mrun.damage }; },
+    get hubOn() { return hub.on; }, get wipe() { return wipe.state; }, get slidPicture() { return slid; },
     get screen() { return screenState ? { ...screenState } : null; },
     camera, renderer, THREE, composer, // (the flicker test reads the scene's faces with these: tools/lib/find-fights.mjs)
     scene,
@@ -397,6 +566,7 @@ if (DEBUG) {
       put(x, z) { player.x = x; player.z = z; if (!CAM.still) { cam.x = x; cam.z = z; } },
       // the enemies: none come and none move (hold), all gone (clear), one put at (x, z) with hp
       hold(on) { hold.enemies = on; },
+      giveXp(n) { giveXp(n); }, // (XP for the slot's profile now)
       look(n) { looks.setLook(n); showLook(); }, // (the tryout: one of the looks - 0 Scorched alone, -1 nothing at all)
       sprites(on) { showSprites(on); }, // (the tryout: his pictures or his model)
       // the weather: a storm begins now (true) or dies down now (false); stormHold: the weather's clock stands
