@@ -5,40 +5,61 @@ question until they answer it. Write each decision here with its date.
 
 ## Agreed (the designer, 2026-12-02)
 
-- A **twin stick shooter** with a **45-degree camera**.
-- **Waves of enemies.**
-- **Upgrades.**
-- **A hub area.**
-- Not PlayStation 1 style: a **higher polygon game**. Characters built like Kostarium's
-  (`ART_DIRECTION.md`).
-- Working name from the folder: **Roblin the Goblin** (not yet confirmed as the game's name, nor that
-  the player is a goblin called Roblin).
+**The game.** A twin stick shooter with a 45-degree camera. **Roblin**, a goblin, is the main
+character: sci-fi goblins going round the galaxy, with an almost **Warhammer 40k** feel. It happens on
+a **desolate red planet like Mars**. Maybe other planets later; for now this one.
+
+**The map.** One **static map**, Roblin in its middle. Round its edges stand Mars-looking stones, rocks
+and the **debris of earlier battles**, which stop the player going further that way.
+
+**The fight.** Enemies come **from all sides**, in **waves**. Surviving **wave 10** beats the basic
+**Story mode** and unlocks **Endless mode**.
+
+**The loop.** Hub -> battle -> death -> hub.
+- In the **hub** the character stands, and there he is upgraded.
+- In the **battle** he fights the waves until he dies.
+- Back in the hub the player **sees how much experience was earned**. Experience gives **skill
+  points**; skill points buy **permanent upgrades**: passive ones ("+3% damage") and active ones (the
+  ability to **dash**). Once bought, an upgrade is there for good.
+
+**The two attacks.**
+- **Ranged**, on a button **held**: no press per shot. It goes where the right stick (or the mouse) aims.
+- **Melee**, on a button **press**, for when enemies are near - and it swings all the same when nobody
+  is near enough to hit.
+
+**The body.** The legs move one way while he shoots another, but the upper body must not come apart
+from the lower: both halves have to make sense together. (In the prototype: the legs are never turned
+more than `CONFIG.player.twist` degrees from the chest; going away from where he aims he walks
+backwards. `src/game/player.js`.)
+
+**Controls.** A PlayStation 5 controller is supported (and the mouse and keys).
+
+**The look** (`ART_DIRECTION.md`): 2D renderings of 3D models mixed with real 3D, as in the first
+Diablo; stop-motion animation; a dirty shader over it all. One step at a time: the main character's
+model first, in a session of its own.
+
+## Built so far: the first prototype (V0.0.0.1)
+
+To feel the movement and the two attacks. Everything in it is a stand-in and every number a first
+guess (`src/config.js`):
+- Move: left stick / W A S D (a light push walks, a full push runs). Aim: right stick / the mouse.
+- Gun: **R2** held / left mouse button held. Melee: **R1** / right mouse button / Space.
+  Pause: Options / Esc. Start: X.
+- Stand-in enemies walk in from every side and gather round him. **They cannot hurt him**: there is no
+  health, no death, no waves, no hub yet.
 
 ## Open (ask, propose, then build)
 
-**The game**
-- Who the player is, who the enemies are, where it happens, the tone (funny? grim?).
-- One player, or co-op on one computer (Kostarium was two)?
-- What a run is: a set number of waves and a boss, endless, both (Gaia's Stand had Story and Endless)?
-- What losing costs and what is kept (a roguelite: progress carried between runs?).
-
-**Controls and feel**
-- Mouse + keyboard, controller, or both as equals? (The starter does both.)
-- Does the camera turn or zoom? Does it lead towards the aim? (The starter: fixed angle, follows softly.)
-- A dash or dodge? Walk and run by the stick's push (carried over from Kostarium), or one speed?
-- How shooting works: hold to fire, one weapon or several, ammo, reload, melee?
-
-**Waves**
-- Where enemies come from, how a wave ends, what happens between waves.
-- Enemy kinds and how many on screen at once (it sets the models' triangle budget).
-
-**Upgrades**
-- Picked during a run (a draft of cards after a wave, as in Gaia's Stand?), bought in the hub with
-  something kept between runs, or both?
-
-**The hub**
-- A place to walk round in (shops, characters to talk to), or a menu drawn as a place?
-- What is done there: upgrades, choosing a weapon, starting a run, the story?
-
-**Platform**
-- Desktop browser, the Claude artifact for playtests (as before)? An OpenGame jam entry?
+- **The camera:** does it follow Roblin (the prototype's), or stand still over the whole map?
+- **How big the map is**, and whether enemies climb in over the rocks, come through gaps, or drop in.
+- **Health and dying:** how much he can take, how it is shown (no HUD is designed).
+- **The waves:** how a wave ends, what happens between waves, the enemy kinds, how many at once (it
+  sets the models' triangle budget), a boss on wave 10?
+- **Experience:** earned per kill, per wave survived, or both; kept when he dies (said: yes) - also
+  when the player quits a run?
+- **The hub:** a place to walk round, or one screen with the character in it? What it shows.
+- **The upgrades:** the list, their prices, a tree or a flat list.
+- **The attacks' feel:** the gun's rate and range, whether shooting slows him, whether he can move
+  during a swing, a combo; walk and run by the stick's push (carried over from Kostarium) or one speed.
+- **The buttons** (R2, R1 are guesses), and the dash's when it is unlocked.
+- One player only?

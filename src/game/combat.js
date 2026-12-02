@@ -1,0 +1,90 @@
+// The player's two attacks (the designer, 2026-12-02):
+// - RANGED, on a button HELD: shots one after another along where he aims, no press per shot;
+// - MELEE, on a button PRESS: a swing in front of him that hurts every enemy in its arc - and swings
+//   all the same when nobody is near.
+// A swing takes over from the gun while it lasts. Pure and tested (tests/combat.test.js): no DOM, no
+// three.js.
+//   c: { shots: [s], wait (s until the gun can fire again), swing (s into the melee swing, or -1),
+//        struck (the swing's blow has landed), rest (s until the next swing may start) }
+//   s: { x, z, dx, dz (unit), left (m still to fly) }
+//   W: CONFIG.weapon, M: CONFIG.melee, N: CONFIG.enemies
+import { angleDelta } from '../core/math.js';
+import { hurtEnemy } from './enemies.js';
+
+export function createCombat() {
+  return { shots: [], wait: 0, swing: -1, struck: false, rest: 0 };
+}
+
+// where a shot leaves the gun: W.muzzle metres in front of the player, the way he faces
+export const muzzleOf = (p, W) => [p.x + Math.sin(p.yaw) * W.muzzle, p.z + Math.cos(p.yaw) * W.muzzle];
+
+// how far along a shot's step (from [x, z] along the unit [dx, dz], len metres) it meets a circle of
+// radius r at [cx, cz]: the distance, or -1 (it misses)
+export function shotMeets(x, z, dx, dz, len, cx, cz, r) {
+  const fx = cx - x, fz = cz - z, along = fx * dx + fz * dz, off2 = fx * fx + fz * fz - along * along;
+  if (off2 > r * r) return -1;
+  const back = Math.sqrt(r * r - off2), t = along - back;
+  if (t > len || along + back < 0) return -1;
+  return Math.max(0, t);
+}
+
+// is the enemy inside the swing: within M.range of the player (to its edge) and within half M.arc of
+// where he faces
+export function inSwing(p, e, M, N) {
+  const dx = e.x - p.x, dz = e.z - p.z, d = Math.hypot(dx, dz);
+  if (d - N.radius > M.range) return false;
+  return d < N.radius || Math.abs(angleDelta(p.yaw, Math.atan2(dx, dz))) <= (M.arc * Math.PI) / 360;
+}
+
+// A step of dt seconds. fire: the ranged button is held; melee: the melee button went down this frame.
+// Returns what happened: [{ what: 'shot', x, z, yaw } | { what: 'swing' } | { what: 'strike', n (enemies
+// struck) } | { what: 'hit' | 'kill', e, x, z, by: 'shot' | 'melee' } | { what: 'spent', x, z } (a shot
+// that flew its range)].
+export function stepCombat(c, p, enemies, fire, melee, dt, W, M, N) {
+  const events = [];
+  c.wait = Math.max(0, c.wait - dt);
+  c.rest = Math.max(0, c.rest - dt);
+  // the melee swing
+  if (melee && c.swing < 0 && c.rest <= 0) { c.swing = 0; c.struck = false; events.push({ what: 'swing' }); }
+  if (c.swing >= 0) {
+    c.swing += dt;
+    if (!c.struck && c.swing >= M.hitAt) {
+      c.struck = true;
+      let n = 0;
+      for (const e of enemies) {
+        if (e.dead >= 0 || !inSwing(p, e, M, N)) continue;
+        const dx = e.x - p.x, dz = e.z - p.z, d = Math.hypot(dx, dz) || 1;
+        const what = hurtEnemy(e, M.damage, dx / d, dz / d, M.knock, N);
+        if (what) { n++; events.push({ what, e, x: e.x, z: e.z, by: 'melee' }); }
+      }
+      events.push({ what: 'strike', n });
+    }
+    if (c.swing >= M.time) { c.swing = -1; c.rest = M.rest; }
+  }
+  // the gun: while the button is held, and no swing is on
+  if (fire && c.swing < 0 && c.wait <= 0) {
+    c.wait = 1 / W.rate;
+    const [x, z] = muzzleOf(p, W);
+    c.shots.push({ x, z, dx: Math.sin(p.yaw), dz: Math.cos(p.yaw), left: W.range });
+    events.push({ what: 'shot', x, z, yaw: p.yaw });
+  }
+  // the shots fly: each stops at the first enemy it meets, or when it has flown its range
+  for (const s of c.shots) {
+    const len = Math.min(W.speed * dt, s.left);
+    let best = -1, who = null;
+    for (const e of enemies) {
+      if (e.dead >= 0) continue;
+      const t = shotMeets(s.x, s.z, s.dx, s.dz, len, e.x, e.z, N.radius + W.radius);
+      if (t >= 0 && (best < 0 || t < best)) { best = t; who = e; }
+    }
+    if (who) {
+      s.x += s.dx * best; s.z += s.dz * best; s.left = 0;
+      events.push({ what: hurtEnemy(who, W.damage, s.dx, s.dz, W.knock, N), e: who, x: s.x, z: s.z, by: 'shot' });
+    } else {
+      s.x += s.dx * len; s.z += s.dz * len; s.left -= len;
+      if (s.left <= 0) events.push({ what: 'spent', x: s.x, z: s.z });
+    }
+  }
+  c.shots = c.shots.filter((s) => s.left > 0);
+  return events;
+}

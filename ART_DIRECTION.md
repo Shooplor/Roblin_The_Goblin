@@ -1,26 +1,44 @@
 # Art direction
 
-Not set yet: the designer sets it. Every decision of theirs is written here, with its date.
+The designer sets it. Every decision of theirs is written here, with its date.
 
 ## Agreed
 
-- **2026-12-02 (the designer): not PlayStation 1 style.** "The style won't be PlayStation 1, it will be
-  a higher polygon game." The engine's PS1 filter is off (`CONFIG.render.ps1.on: false`).
-- **2026-12-02 (the designer): characters similar to Kostarium's.** "We'll be building similar models
-  in this game." What those are (seen in `C:\Github Projects\Kostarium\tests\screens\combat_scientist`
-  and `scientist`): chunky toy-like figures, every edge rounded, smooth shaded, 32,000-35,000
-  triangles; a boxy helmet round a round head; a speckled suit, scratched grey metal; one accent colour
-  repeated (teal); mitten hands with a separate thumb; worn and patched. How they are built and what
-  the designer approved and rejected on them: `docs/character-modeling.md`.
+- **2026-12-02: not PlayStation 1 style.** "The style won't be PlayStation 1, it will be a higher
+  polygon game." The engine's PS1 filter is off (`CONFIG.render.ps1.on: false`).
+- **2026-12-02: characters similar to Kostarium's.** "We'll be building similar models in this game."
+  Chunky toy-like figures, every edge rounded, smooth shaded (seen in
+  `C:\Github Projects\Kostarium\tests\screens\combat_scientist` and `scientist`). How they are built
+  and what the designer approved and rejected on them: `docs/character-modeling.md`.
+- **2026-12-02: the world.** A desolate red planet like Mars; Mars-looking stones and rocks and the
+  debris of earlier battles round the map's edges. Sci-fi goblins, an almost Warhammer 40k feel.
+- **2026-12-02: the look the game is after** (the designer's words, in order):
+  1. **As in the first Diablo:** the game is really 2D, but made of **2D renderings of 3D models**, so
+     it looks 3D. Here a **mix**: some things really 3D, some in that rendered-sprite way.
+  2. **Stop-motion animation** on top of that.
+  3. **A "nice dirty shader"** over all of it.
+  "When all of that comes together ... we're going to have the look." One step at a time.
+- **2026-12-02: the main character first**, to nail the style - in **a separate session** (the
+  designer's). What the game needs from that model: `assets/models/README.md`.
+
+## Carried in the engine's history, for when these steps come
+
+- Stop motion was tried on Kostarium (`C:\Github Projects\Kostarium\src\core\stopmotion.js`: poses
+  taken 12 / 15 / 20 times a second and held; movement across the floor and the camera stay smooth;
+  15 and 20 chosen because each pose then lasts a whole number of frames at 60 Hz).
+- A filter over the finished picture was tried there too (`src/render\looks.js`: "toon noir").
 
 ## Open
 
-- The world, the palette, the mood.
-- The player's character and the enemies: concept sheets or references from the designer.
-- Triangle budgets (`BUDGETS` in `tools/lib/lowpoly.mjs` are Kostarium's): a wave shooter draws many
-  enemies at once.
-- The lettering (the stand-in menus use Jersey 10, the last games').
-- The UI: the designer designs it (often in Figma). Nothing on screen is designed until then.
-- Light: the starter has one soft-shadowed key light, a fill and a little bloom (Kostarium's lab
-  numbers). The hub and the arenas will want their own.
-- `tools/lib/palette.mjs` holds Kostarium's colours: replace when this game has a palette.
+- Which things are real 3D and which are rendered sprites (the character? enemies? the map?).
+- What "dirty" means for the shader: grain, grime, a limited palette, dither?
+- The palette; the enemies; the hub's look.
+- Triangle budgets (`BUDGETS` in `tools/lib/lowpoly.mjs` are Kostarium's): if enemies are rendered
+  sprites, their triangle count matters much less.
+- The lettering and the UI: the designer designs them. Nothing on screen is designed until then.
+
+## Stand-ins now in the game (not art: made in code to test the controls)
+
+The red ground and the belt of rocks (`src/world/arena.js`), Roblin as a figure of blocks
+(`src/world/playerView.js`), the enemies as a body and a head, the green shots and the swing's arc
+(`src/world/fightView.js`), every sound.

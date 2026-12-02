@@ -23,10 +23,18 @@ before any work:
 
 ## The game
 
-What the designer has said so far (2026-12-02; `docs/concept.md`): a **45-degree camera twin stick
-shooter with waves of enemies, with upgrades and with a hub area**; not PlayStation 1 style, a
-**higher polygon game**; characters built like Kostarium's. Everything else is open. **Don't invent the
-game: ask, propose, build what is agreed.**
+The designer's concept (2026-12-02; `docs/concept.md`): **Roblin**, a sci-fi goblin (an almost
+Warhammer 40k feel), stands in the middle of one static map on a desolate red planet; rocks and the
+debris of old battles close its edges. Enemies come from all sides in **waves**; wave 10 survived
+beats Story mode and unlocks Endless. The loop is **hub -> battle -> death -> hub**: dying brings
+experience, experience brings skill points, skill points buy **permanent upgrades** (passive, like
++3% damage; active, like a dash). Two attacks: a **gun on a held button**, a **melee swing on a
+press**. The look to come (`ART_DIRECTION.md`): 2D renderings of 3D models mixed with real 3D as in
+the first Diablo, stop-motion animation, a dirty shader over it. **Built so far (V0.0.0.1):** the
+first prototype - movement, aim, both attacks, stand-in enemies that cannot hurt him. **Don't invent
+the game: ask, propose, build what is agreed.** The main character's model is being made in a
+separate session of the designer's: don't build it here unless asked (what the game needs from it:
+`assets/models/README.md`).
 
 ## Who does what
 
@@ -89,11 +97,13 @@ src/
   main.js           boot, the main loop, the glue between the parts
   config.js         ALL tuning numbers (camera, player, floor, colours, timings)
   core/             math, seeded RNG, timeline (scripted sequences), pixel font
-  game/             game logic and state (no DOM, no rendering): flow, the camera, the player,
+  game/             game logic and state (no DOM, no rendering): flow, the camera, the player
+                    (its two halves), combat (the gun, the melee swing), enemies (stand-ins),
                     gait (walk / run), grid (who is near), paths (A* round obstacles)
   render/           model loader, static-matrix speed-up, many figures in one draw (crowd),
                     the PS1 shader (off)
-  world/            what is drawn: the test floor (arena.js), the stand-in player (playerView.js)
+  world/            what is drawn: the map (arena.js), the stand-in player (playerView.js), the
+                    enemies, shots and swing (fightView.js)
   fx/               particles, decals, combat effects (bolts, muzzle flashes, blasts: not wired yet)
   input/            keyboard, mouse, controller -> abstract actions
   ui/               the pixel cursor (menus are stand-ins in index.html + styles.css)
@@ -214,7 +224,8 @@ prototypes/<name>/  throwaway experiments, each with a README
   file (`dist/artifact.html`). The game gets **one** playtest artifact, republished for every build:
   create it with the first build, write its URL here, and always give the designer the link. From a
   new session: read it first, then publish with its `url`.
-  **The playtest artifact:** none yet.
+  **The playtest artifact:** https://claude.ai/artifact/8Xypr1fDQRKmCG2NiZaneh (first build V0.0.0.1,
+  2026-12-02; published from `dist/artifact.html`).
 - Every new build gets a new version number: bump `CONFIG.meta.version` in `src/config.js` before
   building. Format `0.0.0.N` (four numbers, the designer's). It shows on the start panel and in the
   pause menu.
@@ -240,6 +251,17 @@ prototypes/<name>/  throwaway experiments, each with a README
   45-degree camera twin stick shooter with waves, upgrades and a hub; not PS1, higher polygon;
   characters like Kostarium's.
 - 2026-12-02 (the programmer's starter values, NOT the designer's - to tune by playing): the camera
-  follows the player at 22 m, 45 degrees down, turned 45 degrees; W A S D / arrows / left stick move,
+  follows the player at 24 m, 45 degrees down, turned 45 degrees; W A S D / arrows / left stick move,
   the mouse on the floor / right stick aims; a light push of the stick walks, a full push runs; one
-  player. Shooting, enemies, health: not built (not designed).
+  player.
+- 2026-12-02, V0.0.0.1 (the designer's concept; the numbers and buttons are the programmer's first
+  guesses): the gun on R2 / the left mouse button HELD (7 shots a second, real shots that fly and are
+  stopped by the first enemy); the melee swing on R1 / the right mouse button / Space PRESSED (an arc
+  of 130 degrees, 2.4 m, it takes over from the gun for 0.32 s); the body in two halves, the legs
+  never more than 55 degrees off the chest, walking backwards when he goes away from his aim
+  (`legsFor` in `src/game/player.js`); stand-in enemies from all four sides, 28 at most, 3 health,
+  no harm to the player. Everything drawn in the fight is one instanced draw per kind, made at boot
+  (`src/world/fightView.js`); what is not showing is shrunk to nothing, never hidden (a thing hidden
+  at boot is compiled when first shown: a hitch).
+- The playtest artifact's frame may not let the page see a controller: if the PS5 controller does
+  nothing there, play it from `npm run serve` (http://localhost:8123) and say so.

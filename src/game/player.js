@@ -1,19 +1,26 @@
 // The player on the floor, the twin stick way: moved along the screen's directions with one hand,
 // turned to where it aims with the other (the mouse on the floor, or the right stick). With no aim it
-// turns to where it goes. Kept inside the floor's rim. Pure and tested (tests/player.test.js): no DOM,
-// no three.js.
-//   p: { x, z, yaw, moving, speed, phase, dir }  (yaw: the way it faces, radians; 0 = facing +z;
+// turns to where it goes. Kept inside the map. Pure and tested (tests/player.test.js): no DOM, no
+// three.js.
+//
+// The body is TWO HALVES that must both make sense (the designer, 2026-12-02: "the legs can move and he
+// can shoot, but the torso can't be separated from the body fully"):
+//   p.yaw     where the upper body (chest, head, arms, the gun) faces: the aim;
+//   p.legYaw  where the legs face: the way he goes - but never turned more than P.twist degrees away
+//             from the upper body. When he goes the other way from where he aims, the legs don't turn
+//             round under him: they walk BACKWARDS (p.back), still under the chest.
+//   p: { x, z, yaw, legYaw, back, moving, speed, phase, dir }  (yaws in radians; 0 = facing +z;
 //   speed, phase: its gait, ./gait.js; dir: [x, z] the way it last went, kept while it slows to a stop)
 //   P: CONFIG.player, A: CONFIG.arena, axes: screenAxes() from ./camera.js
-import { damp, angleDelta, clamp } from '../core/math.js';
+import { damp, angleDelta, clamp, DEG } from '../core/math.js';
 import { wantedSpeed, stepGait } from './gait.js';
 
 // start: [x, z] on the floor
 export function createPlayer(P, start = P.start) {
-  return { x: start[0], z: start[1], yaw: 0, moving: false, speed: 0, phase: 0, dir: [0, 1] };
+  return { x: start[0], z: start[1], yaw: 0, legYaw: 0, back: false, moving: false, speed: 0, phase: 0, dir: [0, 1] };
 }
 
-// How far from the floor's middle the player can go (half the floor less its own size)
+// How far from the map's middle the player can go (half the map less its own size)
 export function arenaLimits(A, radius) {
   return [A.size[0] / 2 - radius, A.size[1] / 2 - radius];
 }
@@ -32,6 +39,17 @@ export function yawTo(p, x, z) {
   return Math.hypot(dx, dz) < 1e-6 ? null : yawAlong(dx, dz);
 }
 
+// Where the legs should face, given where the chest faces (yaw) and the way he goes (go, a yaw):
+// { yaw, back }. Going more than a quarter turn away from the aim, the legs face the OPPOSITE of where
+// he goes and walk backwards (back; `was`: whether they did already - a little past the quarter turn is
+// needed to change, so they don't flip to and fro at the edge). Then never more than `twist` (radians)
+// off the chest: past that they step sideways.
+export function legsFor(yaw, go, twist, was = false, edge = 10 * DEG) {
+  const off = Math.abs(angleDelta(yaw, go)), back = off > Math.PI / 2 + (was ? -edge : edge);
+  const d = angleDelta(yaw, back ? go + Math.PI : go);
+  return { yaw: yaw + clamp(d, -twist, twist), back };
+}
+
 // ix, iy: the stick (or the keys), -1..1 (right, up the screen), its length the push: a light push
 // walks, a full one runs (./gait.js); diagonal keys are no faster than straight. aim: the yaw it should
 // face (radians), or null: it faces where it goes. Returns true when a foot landed (the footsteps).
@@ -47,8 +65,14 @@ export function movePlayer(p, ix, iy, aim, dt, P, A, axes) {
     p.z += dz * p.speed * dt;
     keepInArena(p, P, A);
   }
-  // (turned towards where it aims - or, with no aim, where it goes - eased)
+  // (the upper body turned towards where it aims - or, with no aim, where it goes - eased)
   const want = aim ?? (p.moving ? yawAlong(p.dir[0], p.dir[1]) : null);
   if (want !== null) p.yaw += angleDelta(p.yaw, want) * damp(P.turn, dt);
+  // (the legs: under the chest when he stands, the way he goes - or backwards - when he moves)
+  let legs = p.yaw;
+  if (p.moving) { const L = legsFor(p.yaw, yawAlong(p.dir[0], p.dir[1]), P.twist * DEG, p.back); legs = L.yaw; p.back = L.back; } else p.back = false;
+  p.legYaw += angleDelta(p.legYaw, legs) * damp(P.legTurn, dt);
+  // (and held inside the twist whatever the easing: the halves never come apart)
+  p.legYaw = p.yaw + clamp(angleDelta(p.yaw, p.legYaw), -P.twist * DEG, P.twist * DEG);
   return p.moving && landed;
 }

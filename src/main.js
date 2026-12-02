@@ -1,8 +1,8 @@
-// Boot and main loop: the renderer, the test floor, the player (moved with one hand, aimed with the
-// other: a twin stick game), the 45-degree camera that follows it, and the game flow
-// (loading -> ready -> playing <-> paused).
-// This is the STARTER SCENE of the engine (docs/engine.md): the game itself is not designed yet
-// (docs/concept.md). Rules live in src/game/ (pure, tested); this file only glues them to the keyboard,
+// Boot and main loop: the renderer, the map, the player (moved with one hand, aimed with the other: a
+// twin stick game), his gun and his melee swing, the stand-in enemies that come at him, the 45-degree
+// camera that follows him, and the game flow (loading -> ready -> playing <-> paused).
+// This is the FIRST PROTOTYPE (docs/concept.md): movement, aim and the two attacks, to be felt and
+// tuned. No health, no waves, no hub yet. Rules live in src/game/ (pure, tested); this file only glues them to the keyboard,
 // the mouse, the controller and the picture.
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
@@ -18,17 +18,21 @@ import { lettersReady } from './core/pixelfont.js';
 import { createFlow } from './game/flow.js';
 import { createCamera, cameraPose, screenAxes, followCamera } from './game/camera.js';
 import { createPlayer, movePlayer, onFloor, yawAlong, yawTo } from './game/player.js';
+import { createCombat, stepCombat } from './game/combat.js';
+import { createEnemies, stepEnemies } from './game/enemies.js';
+import { createRng } from './core/rng.js';
 import { Input } from './input/input.js';
 import { pixelCursors } from './ui/cursor.js';
 import { Sfx } from './audio/sfx.js';
 import { buildArena } from './world/arena.js';
 import { buildPlayer } from './world/playerView.js';
+import { buildFight } from './world/fightView.js';
 
 installPs1(); // patch mesh shaders for the PS1 filter (off: CONFIG.render.ps1), before any material compiles
 installStaticMatrices(); // objects that don't move aren't recomputed every frame
 
 const DEBUG = location.hash === '#' + CONFIG.debug.allowHash;
-const R = CONFIG.render, CAM = CONFIG.camera, P = CONFIG.player, A = CONFIG.arena;
+const R = CONFIG.render, CAM = CONFIG.camera, P = CONFIG.player, A = CONFIG.arena, W = CONFIG.weapon, M = CONFIG.melee, N = CONFIG.enemies;
 
 // the game's own mouse cursor, everywhere on the page: an arrow, and a hand over what can be worked
 const CURSOR = pixelCursors(CONFIG.cursor);
@@ -105,11 +109,13 @@ const flow = createFlow('loading');
 const axes = screenAxes(CAM);
 let player = createPlayer(P);
 let cam = createCamera(CAM, [player.x, player.z]);
+let combat = createCombat(), enemies = createEnemies(N), rng = createRng(N.seed);
+const tally = { shots: 0, swings: 0, hits: 0, kills: 0 }; // (the tests: what has happened since Play)
 // the aim: the yaw the player should face (null: where it goes), and what gave it last - the mouse
 // (it faces the point under the cursor) or the right stick (it faces along the stick, and keeps
 // facing there when the stick is let go)
 const aim = { by: null, yaw: null };
-let arena = null, playerView = null; // built in boot()
+let arena = null, playerView = null, fight = null; // built in boot()
 const played = []; // (the tests: the sounds played)
 sfx.onPlay = (name) => { if (DEBUG) played.push(name); };
 
@@ -128,7 +134,11 @@ flow.onChange((to) => {
   $('pause').hidden = to !== 'paused';
   $('hud').hidden = !(to === 'playing' || to === 'paused');
 });
-function newRun() { player = createPlayer(P); cam = createCamera(CAM, [player.x, player.z]); aim.by = null; aim.yaw = null; }
+function newRun() {
+  player = createPlayer(P); cam = createCamera(CAM, [player.x, player.z]); aim.by = null; aim.yaw = null;
+  combat = createCombat(); enemies = createEnemies(N); rng = createRng(N.seed);
+  tally.shots = tally.swings = tally.hits = tally.kills = 0;
+}
 
 // ------------------------------------------------------------------ the frame
 function placeCamera() {
@@ -167,10 +177,23 @@ function update(dt) {
     if (input.was('pause')) { flow.go('paused'); sfx.play('pause'); }
     const [x, y] = input.stick(CONFIG.pad.dead);
     if (movePlayer(player, x, y, readAim(), dt, P, A, axes)) sfx.play('step'); // (a footstep as a foot lands)
+    if (hold.enemies) enemies.next = 1; // (the tests: none come, and those there stand - but the dead still fall)
+    stepEnemies(enemies, player, dt, hold.enemies ? STILL : N, A, rng);
+    // the two attacks: the gun while its button is held, the swing on its button's press
+    for (const e of stepCombat(combat, player, enemies.list, input.is('fire'), input.was('melee'), dt, W, M, N)) {
+      fight.on(e);
+      if (e.what === 'shot') { tally.shots++; sfx.play('shot'); }
+      else if (e.what === 'swing') { tally.swings++; sfx.play('swing'); }
+      else if (e.what === 'strike') { if (e.n) sfx.play('strike'); }
+      else if (e.what === 'hit') { tally.hits++; if (e.by === 'shot') sfx.play('hit'); }
+      else if (e.what === 'kill') { tally.hits++; tally.kills++; sfx.play('kill'); }
+    }
     followCamera(cam, [player.x, player.z], CAM, dt);
   } else if (flow.state === 'paused' && input.was('pause')) flow.go('playing');
   else if (flow.state === 'ready' && input.was('padPlay')) { sfx.unlock(); sfx.play('ui'); play(); }
-  playerView?.update(player, flow.state === 'paused' ? 0 : dt);
+  const vdt = flow.state === 'playing' ? dt : 0;
+  playerView?.update(player, combat, vdt);
+  fight?.update(enemies, combat, player, vdt);
   placeCamera();
   input.endFrame();
 }
@@ -191,6 +214,7 @@ let last = performance.now();
 // (the tests' film clock, only with #debug: while on, each frame moves the game on by what tick() asks
 // and nothing else - frames on exact game time, however slow the pictures are taken)
 const film = { on: false, dt: 0, drawn: null };
+const hold = { enemies: false }, STILL = { ...N, speed: 0 }; // (the tests: no more enemies come, and those there stand still)
 function frame(now) {
   requestAnimationFrame(frame);
   // seconds since the last frame, clamped: a background tab must not cause a huge jump
@@ -214,9 +238,12 @@ async function boot() {
   await step(0.4);
   arena = buildArena(A);
   scene.add(arena.group);
-  playerView = buildPlayer(P.coat); // (the stand-in of blocks, until the game's character is built)
+  playerView = buildPlayer(P.coat, M, W); // (the stand-in of blocks, until the game's character is built)
   scene.add(playerView.group);
-  playerView.update(player, 0);
+  fight = buildFight(N, W, M); // (the enemies, the shots, the swing: all made now)
+  scene.add(fight.group);
+  playerView.update(player, combat, 0);
+  fight.update(enemies, combat, player, 0);
   placeCamera();
   await step(0.7);
   // everything that first shows in play is compiled now, behind the loading screen (no hitch the
@@ -248,6 +275,10 @@ if (DEBUG) {
     get state() { return flow.state; },
     get player() { return { ...player }; },
     get aim() { return { ...aim }; },
+    get combat() { return { shots: combat.shots.length, swing: combat.swing, wait: combat.wait }; },
+    get enemies() { return enemies.list.map((e) => ({ ...e })); },
+    get tally() { return { ...tally }; },
+    get fx() { return fight.state; },
     get cam() { return { ...cam }; },
     get sounds() { return played.slice(); },
     camera, renderer, THREE, composer, // (the flicker test reads the scene's faces with these: tools/lib/find-fights.mjs)
@@ -264,6 +295,10 @@ if (DEBUG) {
       film(on) { film.on = on; },
       tick(dt) { film.dt = dt; return new Promise((r) => { film.drawn = r; }); },
       put(x, z) { player.x = x; player.z = z; cam.x = x; cam.z = z; },
+      // the enemies: none come and none move (hold), all gone (clear), one put at (x, z) with hp
+      hold(on) { hold.enemies = on; },
+      clear() { enemies.list.length = 0; },
+      enemy(x, z, hp = N.hp) { const e = { id: enemies.id++, x, z, yaw: 0, hp, flash: 0, vx: 0, vz: 0, dead: -1, phase: 0 }; enemies.list.push(e); return e.id; },
     },
   };
 }

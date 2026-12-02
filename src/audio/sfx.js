@@ -91,6 +91,25 @@ export class Sfx {
       case 'step': // a footstep on stone
         this.noise(t, 0.06, 700 + Math.random() * 300, 'lowpass', 0.12, 0.8);
         break;
+      case 'shot': // the gun: a short bright zap with a thump under it
+        this.tone(t, 900, 260, 0.07, 'sawtooth', 0.07);
+        this.noise(t, 0.04, 2600, 'bandpass', 0.1, 1.2);
+        this.tone(t, 140, 70, 0.06, 'sine', 0.12);
+        break;
+      case 'swing': // the melee swing through the air: a quick whoosh
+        this.noise(t, 0.16, 700, 'bandpass', 0.2, 0.9);
+        break;
+      case 'strike': // the swing landing on something: a dull crack
+        this.tone(t, 160, 60, 0.12, 'square', 0.14);
+        this.noise(t, 0.07, 1500, 'bandpass', 0.2, 1);
+        break;
+      case 'hit': // a shot landing: a small wet tick
+        this.noise(t, 0.04, 1100, 'bandpass', 0.12, 1.4);
+        break;
+      case 'kill': // an enemy down: a low pop
+        this.tone(t, 220, 50, 0.18, 'triangle', 0.16);
+        this.noise(t, 0.1, 500, 'lowpass', 0.14, 0.8);
+        break;
       case 'pause':
         this.tone(t, 300, 200, 0.12, 'triangle', 0.08);
         break;

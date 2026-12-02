@@ -29,8 +29,10 @@ pictures).
 | Part | Files | State |
 |---|---|---|
 | The camera | `src/game/camera.js` (+ `tests/camera.test.js`) | **Starter, tune with the designer.** 45 degrees down, turned 45 degrees, follows the player softly at a set distance. Numbers in `CONFIG.camera` |
-| The player | `src/game/player.js` (+ tests), `src/game/gait.js` (+ tests), `src/world/playerView.js` | **Stand-in.** Moves along the screen's directions, faces where it aims (or where it goes, with no aim), walk and run melting into each other, kept on the floor. Drawn as a figure of blocks until the character is built |
-| The test floor | `src/world/arena.js` | **Stand-in.** A tiled floor with a rim, from `CONFIG.arena`. Replace with the game's places |
+| The player | `src/game/player.js` (+ tests), `src/game/gait.js` (+ tests), `src/world/playerView.js` | **Stand-in figure, real rules.** Moves along the screen's directions; the upper body faces where it aims, the legs where it goes - never more than `CONFIG.player.twist` apart, walking backwards when it goes away from the aim; walk and run melting into each other; kept on the map |
+| The map | `src/world/arena.js` | **Stand-in.** Red ground and a belt of rocks round the edge, made in code from `CONFIG.arena` |
+| The two attacks | `src/game/combat.js` (+ `tests/combat.test.js`), `src/world/fightView.js`, `tools/smoke-combat.mjs` | **Prototype (V0.0.0.1).** The gun on a held button (shots that fly, stopped by the first enemy), the melee swing on a press (an arc in front of him). Numbers in `CONFIG.weapon`, `CONFIG.melee` |
+| The enemies | `src/game/enemies.js` (+ tests), `src/world/fightView.js` | **Stand-ins.** They come from every side, gather round the player, take hits and die; they do not hurt him. One draw for all of them |
 | Input | `src/input/input.js` | Actions and bindings in one table; mouse position on the picture; controller sticks (`stick`, `aimStick`) and buttons (`Pad0`..) |
 | Flow | `src/game/flow.js` | loading -> ready (start panel) -> playing <-> paused. Add the game's states (hub, run, upgrade pick, dead) |
 | Grid and paths | `src/game/grid.js` (who is near: fast), `src/game/paths.js` (A* round obstacles) (+ tests) | From Gaia's Stand; for enemies that look for a way and for cheap "who is near me" with many enemies |

@@ -14,8 +14,10 @@ import { stickPush } from '../game/gait.js';
 export const BINDINGS = {
   // moving the player, along the screen's own directions (up always goes up the picture)
   up: ['KeyW', 'ArrowUp'], down: ['KeyS', 'ArrowDown'], left: ['KeyA', 'ArrowLeft'], right: ['KeyD', 'ArrowRight'],
-  click: ['Mouse0'],
-  altClick: ['Mouse2'],
+  // the gun, HELD: the left mouse button, or R2. The melee swing, PRESSED: the right mouse button,
+  // Space, or R1 (FIRST GUESSES)
+  fire: ['Mouse0', 'Pad7'],
+  melee: ['Mouse2', 'Space', 'Pad5'],
   pause: ['Escape', 'KeyP', 'Pad9'], // (Options)
   padPlay: ['Pad0', 'Pad9'], // X or Options on the start panel: play
   toggleUi: ['KeyU'], // the UI off and on (for pictures)
