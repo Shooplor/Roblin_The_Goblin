@@ -142,7 +142,7 @@ const tally = { shots: 0, swings: 0, hits: 0, kills: 0 }; // (the tests: what ha
 // facing there when the stick is let go)
 const aim = { by: null, yaw: null };
 let shotFx = null; // (the gun's shot as drawn: src/fx/shotFx.js)
-let slashFx = null; // (the cut's crescent of wind: src/fx/slashFx.js)
+let slashFx = null, slashT = -1; // (the cut's crescent of wind: src/fx/slashFx.js; slashT: s since the last swing began)
 let arena = null, playerView = null, fight = null, stormView = null; // built in boot()
 // where the pistol's mouth is DRAWN now (shots and their flash start there): on his model
 const mouth = new THREE.Vector3();
@@ -392,7 +392,7 @@ function update(dt) {
         const bx = -Math.sin(e.yaw), bz = -Math.cos(e.yaw);
         pushPlayer(player, bx, bz, W.recoil); kickCamera(cam, bx, bz, CAM.kick, CAM);
       }
-      else if (e.what === 'swing') { tally.swings++; sfx.play('swing'); }
+      else if (e.what === 'swing') { tally.swings++; sfx.play('swing'); slashT = 0; }
       else if (e.what === 'strike') { if (e.n) sfx.play('strike'); }
       else if (e.what === 'hit') { tally.hits++; if (e.by === 'shot') sfx.play('hit'); }
       else if (e.what === 'kill') { tally.hits++; tally.kills++; sfx.play('kill'); }
@@ -407,7 +407,8 @@ function update(dt) {
   const vdt = flow.state === 'playing' || flow.state === 'hub' ? dt : 0; // (in the hub he stands and breathes)
   playerView?.update(player, combat, vdt, ground.heightAt(player.x, player.z));
   fight?.update(enemies, combat, player, vdt);
-  slashFx?.set(combat.swing >= 0 ? Math.min(1, combat.swing / M.time) : -1, player.x, ground.heightAt(player.x, player.z), player.z, player.yaw);
+  if (slashT >= 0) slashT += vdt; // (the crescent goes by the time since the swing began: it outlives the swing)
+  slashFx?.set(slashT >= 0 ? slashT / M.time : -1, player.x, ground.heightAt(player.x, player.z), player.z, player.yaw);
   const stopOn = playerView?.stopMotion?.() ?? true; // (the shots and the sand are in stop-motion with him: the same switch)
   shotFx?.update(combat, vdt, mouthNow(), camera, W.fx.stop.on && stopOn);
   // the storm: its sand over the picture, the sun dimmed by it, the wind heard (not in the menus)
@@ -515,7 +516,7 @@ if (DEBUG) {
     get combat() { return { shots: combat.shots.length, swing: combat.swing, wait: combat.wait }; },
     get enemies() { return enemies.list.map((e) => ({ ...e })); },
     get tally() { return { ...tally }; },
-    get fx() { return { ...fight.state, ...shotFx.state, slash: slashFx.state.frame, slashAt: slashFx.state.at, sweep: slashFx.state.frame >= 0 }; },
+    get fx() { return { ...fight.state, ...shotFx.state, slash: slashFx.state.frame, slashAt: slashFx.state.at, sweep: slashFx.state.frame >= 0, dust: slashFx.state.dust, dustAt: slashFx.state.dustAt, rush: slashFx.state.rush }; },
     get cam() { return { ...cam }; },
     get muzzle() { const v = mouthNow(); return v ? [v.x, v.y, v.z] : null; }, // (the pistol's mouth as drawn)
     get stopMotion() { return playerView.stopMotion?.() ?? null; }, get poses() { return playerView.poses ?? null; },

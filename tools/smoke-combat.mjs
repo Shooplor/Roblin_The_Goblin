@@ -136,12 +136,14 @@ check((await sounds()).includes('shot'), 'a shot has its sound');
   const p0 = await G(() => window.__game.player);
   await page.mouse.click(900, 300, { button: 'right' }); await sleep(60);
   check((await G(() => window.__game.combat)).swing >= 0, 'the right button: a swing, with nobody near');
+  { const fx = await G(() => window.__game.fx); check(fx.dust >= 0 && Math.hypot(fx.dustAt[0] - p0.x, fx.dustAt[2] - p0.z) < 0.5, `dust where he launches from (picture ${fx.dust})`); }
+  await page.waitForFunction(() => window.__game.fx.rush >= 0, null, { timeout: 2000 }).then(() => check(true, 'the wind\'s lines along his way show'), () => check(false, 'the wind\'s lines along his way show'));
   await page.waitForFunction(() => window.__game.fx.slash >= 1, null, { timeout: 2000 }).catch(() => {});
   { const fx = await G(() => window.__game.fx), p = await G(() => window.__game.player);
     check(fx.sweep && fx.slash >= 1, `the cut's crescent of wind shows (picture ${fx.slash})`);
     check(Math.hypot(fx.slashAt[0] - p.x, fx.slashAt[2] - p.z) < M.fx.ahead + 0.3, 'in front of him, where he cut'); }
   await shot('swing');
-  await sleep(M.time * 1000 + 250);
+  await sleep(M.time * 1000 + 6000 * M.fx.every + 250);
   { const p = await G(() => window.__game.player), gone = (p.x - p0.x) * Math.sin(p0.yaw) + (p.z - p0.z) * Math.cos(p0.yaw);
     check(Math.abs(gone - M.lunge.dist) < 0.1, `the cut launched him ${gone.toFixed(2)} m forward (a mini dash of ${M.lunge.dist})`);
     check((await G(() => window.__game.fx)).slash === -1, 'the crescent is gone after the swing'); }

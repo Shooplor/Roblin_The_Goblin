@@ -139,6 +139,6 @@ for (const v of cfg.views || [{}]) {
     composer.render();
   } else renderer.render(scene, camera);
 }
-window.__setTime = (t) => { for (const p of playing) { p.mixer.setTime(t); p.fx?.set(t / p.duration); p.draw(); } };
+window.__setTime = (t, k) => { for (const p of playing) { p.mixer.setTime(t); p.fx?.set(k ?? t / p.duration); p.draw(); } }; // (k: how far the swing has got, for the crescent, when it is not the clip's own time - it outlives the swing)
 window.__ready = true;
 </script>

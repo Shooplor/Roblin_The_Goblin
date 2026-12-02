@@ -4,7 +4,7 @@
 export const CONFIG = {
   title: 'Roblin the Goblin', // working name, from the folder (the designer names the game)
   // the version: bumped with every build (0.0.0.N); shown on the start panel and in the pause menu
-  meta: { version: '0.0.0.20' },
+  meta: { version: '0.0.0.21' },
 
   // ---------------------------------------------------------------- the picture
   render: {
@@ -167,18 +167,23 @@ export const CONFIG = {
       hit: { size: 1.5, life: 0.13, ground: 2.0, groundAlpha: 0.24, kill: 1.6, spent: 0.55 } } },
   // The melee swing, on a button PRESS (R1 / the right mouse button / Space). range: how far it reaches
   // (m); arc: how wide, degrees; damage; time: how long the swing lasts (s); hitAt: when in it the blow
-  // lands (s) - 0.6 and 0.25 since V0.0.0.5: the whole of Roblin's draw, cut and sheathe, the blow in the middle of
-  // the cut (0.32 and 0.1 before; the programmer's numbers); rest: seconds before the next may start; knock: how hard it throws what it hits (m/s).
+  // lands (s) - 0.4 and 0.167 since V0.0.0.21 (the designer: "it can happen even faster"; 0.6 and 0.25 before): the
+  // whole of Roblin's draw, cut and sheathe, the blow in the middle of the cut (the programmer's numbers); rest: seconds before the next may start; knock: how hard it throws what it hits (m/s).
   // fx: the crescent of wind the cut leaves (src/fx/slashFx.js) - height: m above
   // the ground; ahead: m its middle is in front of him; size: m, half the picture (the crescent's own radius
   // goes from about half of it to 0.8 as it drifts out); from: the part of the swing (0..1) at which its first
-  // picture shows; step: the part of the swing each picture lasts (0.139 = one pose of the stop-motion's 12 a
-  // second in a swing of 0.6 s); alpha: how solid; add: how much it adds light rather than covers; tint
+  // picture shows; every: s each picture lasts (one pose of the stop-motion's 12 a second) - its five pictures
+  // go on after the swing has ended; alpha: how solid; add: how much it adds light rather than covers; tint
+  // fx.dust: the dust on the ground where he launches from - at: s into the swing it begins; size: m, half the
+  // picture; ahead: m in front of him (-: behind); lift: m above the ground; alpha; tint. fx.rush: the wind's lines
+  // along the way he is launched - at; wide / long: m, half the picture; ahead: m its middle is in front of where he
+  // started; height: m above the ground; alpha. (All the programmer's numbers.)
   // lunge: the cut launches him forward, a mini dash (the designer, 2026-12-02: "like the attack launched him a bit
   // forward. Not as long as a dash") - dist: m; from / to: s into the swing between which he goes (quick at first,
   // done just before the blow; the programmer's numbers)
-  melee: { range: 2.4, arc: 130, damage: 3, time: 0.6, hitAt: 0.25, rest: 0.08, knock: 9, color: 0xfff1c2, lunge: { dist: 1.2, from: 0.05, to: 0.24 },
-    fx: { height: 0.98, ahead: 0.35, size: 2.5, from: 0.4, step: 0.139, alpha: 0.85, add: 0.25, tint: 0xfff4e2 } },
+  melee: { range: 2.4, arc: 130, damage: 3, time: 0.4, hitAt: 0.167, rest: 0.08, knock: 9, color: 0xfff1c2, lunge: { dist: 1.2, from: 0.03, to: 0.16 },
+    fx: { height: 0.98, ahead: 0.35, size: 2.5, from: 0.4, every: 1 / 12, alpha: 0.85, add: 0.25, tint: 0xfff4e2,
+      dust: { at: 0.02, size: 1.25, ahead: -0.25, lift: 0.14, alpha: 0.8, tint: 0xb98258 }, rush: { at: 0.05, wide: 0.75, long: 1.15, ahead: 0.45, height: 0.75, alpha: 0.7 } } },
 
   // ---------------------------------------------------------------- the enemies (STAND-INS: src/game/enemies.js)
   // They come in from every side at the player and stop when they reach him. They do not hurt him yet

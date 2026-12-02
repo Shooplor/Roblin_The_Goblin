@@ -243,6 +243,17 @@ prototypes/<name>/  throwaway experiments, each with a README
 
 ## Decisions
 
+- 2026-12-02, V0.0.0.21 (the designer, on V0.0.0.20: "like the melee attack animation, but it can happen even
+  faster"): **the whole cut takes 0.4 s** (was 0.6), the blow at 0.167 s, the mini dash between 0.03 and 0.16 s -
+  the same 1.2 m (`CONFIG.melee`). The clip is the same, played faster: about five stop-motion poses. The crescent of
+  wind now goes by its own clock (`CONFIG.melee.fx.every`, one picture a pose) and outlives the swing by about 0.18 s.
+  The programmer's numbers. **Two more 2D pictures with it** (the designer: "the moment where he jumps from. On that
+  location, we should see a little bit of dust, and then in the direction in which he plunges ... a little bit 2D wind
+  effect"; `src/fx/slashFx.js`, `CONFIG.melee.fx.dust` / `.rush`): **dust** on the ground where he launches from
+  (four pictures, puffs thrown wider behind him) and **the wind's lines** along his way (three pictures, at 0.75 m).
+  Both stay where they began; he goes on out of them. A lesson: these pictures are not tone-mapped, so a pale tint
+  blooms into a white flash in the Scorched light - the dust is a dull sand colour (0xb98258) at 0.8. GIF 113.
+
 - 2026-12-02, V0.0.0.20 (the designer: "we need a new melee attack animation. Roblin should plunge a bit forward and
   pull his knife out and a 2D semi circular effect of the wind where he hit should be visible. Also the 3D model of
   the knife should slightly scale in size and bend when the attack happens ... with that cartoony style"; on GIFs

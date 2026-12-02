@@ -35,7 +35,7 @@ const FPS = 25, T = CONFIG.melee.time, POSE = 1 / CONFIG.player.view.stop.fps;
 const JOBS = [
   { num: 110, file: 'cut_game_speed', w: 420, views: (n) => [eye(n + ' the cut, as in the game, front', 0), eye(n + ' side', Math.PI / 2), gameCam(n + ' game camera', 0.5, GD * 1.3)], secs: T, stop: true, reps: 3 },
   { num: 111, file: 'cut_slow', w: 420, views: (n) => [eye(n + ' the cut, 4x slower, front', 0), eye(n + ' side', Math.PI / 2), gameCam(n + ' game camera', 0.5, GD * 1.3)], secs: T * 4, stop: false, reps: 1 },
-  { num: 112, file: 'cut_game_camera', w: 620, views: (n) => [gameCam(n + ' the cut, game camera, as in the game', -0.6, GD * 1.05), gameCam(n + ' aiming the other way', 2.4, GD * 1.05)], secs: T, stop: true, reps: 3 },
+  { num: 113, file: 'cut_faster_game_camera', w: 620, views: (n) => [gameCam(n + ' the cut, 0.4 s, game camera', -0.6, GD * 1.05), gameCam(n + ' aiming the other way', 2.4, GD * 1.05)], secs: T, stop: true, reps: 3 },
 ];
 const only = process.env.ONLY ? process.env.ONLY.split(',').map(Number) : null;
 const browser = await chromium.launch({ channel: 'msedge', args: ['--ignore-gpu-blocklist', '--enable-gpu'] });
@@ -51,9 +51,10 @@ for (const J of JOBS) {
   const dir = path.join(outDir, 'frames_' + J.num); fs.mkdirSync(dir, { recursive: true });
   const frames = Math.round(J.secs * FPS), rest = 12; let f = 0;
   for (let r = 0; r < J.reps; r++) for (let k = 0; k < frames + rest; k++) {
-    let s = Math.min(J.secs, k / FPS) / J.secs * T; // seconds into the swing, in the game's time
-    if (J.stop) s = Math.min(T, Math.floor(s / POSE + 1e-6) * POSE); // (held between the poses; the swing's first frame is always a pose)
-    await page.evaluate((tt) => window.__setTime(tt), k >= frames ? 0 : Math.min(clip.duration - 1e-4, (s / T) * clip.duration)); // (after it: standing, as the game's gait takes him back)
+    let s = (k / FPS / J.secs) * T, sFx = s; // seconds into the swing, in the game's time (sFx: the crescent's, which goes on after the swing)
+    if (J.stop) { s = Math.floor(s / POSE + 1e-6) * POSE; sFx = s; }
+    s = Math.min(T, s); // (held between the poses; the swing's first frame is always a pose)
+    await page.evaluate(([tt, kk]) => window.__setTime(tt, kk), [k >= frames ? 0 : Math.min(clip.duration - 1e-4, (s / T) * clip.duration), sFx / T]); // (after it: standing, as the game's gait takes him back)
     await page.screenshot({ path: path.join(dir, String(f++).padStart(4, '0') + '.png') });
   }
   await page.close();
