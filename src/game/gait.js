@@ -28,9 +28,10 @@ export function gaitWeights(speed, P) {
 
 // Steps per second, as cycles of two steps: the feet keep up with the floor (no sliding), the step's
 // length between the walk's and the run's as the one melts into the other
-export function gaitRate(speed, P) {
-  const w = gaitWeights(speed, P), k = w.walk + w.run;
-  const stride = k > 0 ? lerp(P.stride.walk, P.stride.run, w.run / k) : P.stride.walk;
+// (back: he walks backwards - its own, shorter steps, P.strideBack, when the model has them)
+export function gaitRate(speed, P, back = false) {
+  const w = gaitWeights(speed, P), k = w.walk + w.run, S = (back && P.strideBack) || P.stride;
+  const stride = k > 0 ? lerp(S.walk, S.run, w.run / k) : S.walk;
   return speed / stride;
 }
 
@@ -42,7 +43,7 @@ export function stepGait(p, want, dt, P) {
   p.speed += (want - p.speed) * (1 - Math.exp(-rate * dt));
   if (want === 0 && p.speed < 0.02) p.speed = 0;
   const before = p.phase;
-  p.phase = (p.phase + gaitRate(p.speed, P) * dt) % 1;
+  p.phase = (p.phase + gaitRate(p.speed, P, p.back) * dt) % 1;
   const w = gaitWeights(p.speed, P);
   return w.idle < 0.5 && Math.floor(before * 2) !== Math.floor(p.phase * 2); // (crossed 0.5, or came round past 1)
 }

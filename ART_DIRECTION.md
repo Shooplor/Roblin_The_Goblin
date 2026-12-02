@@ -82,6 +82,7 @@ The designer sets it. Every decision of theirs is written here, with its date.
   slanted slits on its left, a bolted plate on its right, a square guard, a brown trigger, cloth round the
   grip, a bare butt with a bolt. The sheet's top view shows yellow on both sides; built as its side views
   show (capsule on one side, plate on the other). The grip is longer than drawn, to fill his fist.
+- **2026-12-02 (the designer):** the new pistol: "Yes, go on". Roblin went into the game with it (V0.0.0.5).
 - **2026-12-02, the pistol and the first clips:** the pistol (the concept's "starter sidearm", in his LEFT hand as
   drawn) and the first clips - idle, walk, run, shoot. The programmer's own choices, not the designer's:
   the hands got finger and thumb joints so they can close on a grip; the strides (0.6 m a round walking,
@@ -98,6 +99,5 @@ The designer sets it. Every decision of theirs is written here, with its date.
 
 ## Stand-ins now in the game (not art: made in code to test the controls)
 
-The red ground and the belt of rocks (`src/world/arena.js`), Roblin as a figure of blocks
-(`src/world/playerView.js`), the enemies as a body and a head, the green shots and the swing's arc
+The red ground and the belt of rocks (`src/world/arena.js`), the enemies as a body and a head, the green shots and the swing's arc
 (`src/world/fightView.js`), every sound.

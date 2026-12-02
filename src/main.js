@@ -12,7 +12,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { createRetroPass } from './render/retro.js';
 import { installPs1, setPs1, setPs1Resolution } from './render/ps1.js';
 import { installStaticMatrices } from './render/staticMatrices.js';
-import { loadModels } from './render/models.js';
+import { loadModels, model } from './render/models.js';
 import { CONFIG } from './config.js';
 import { lettersReady } from './core/pixelfont.js';
 import { createFlow } from './game/flow.js';
@@ -26,6 +26,7 @@ import { pixelCursors } from './ui/cursor.js';
 import { Sfx } from './audio/sfx.js';
 import { buildArena } from './world/arena.js';
 import { buildPlayer } from './world/playerView.js';
+import { buildRoblin } from './world/roblinView.js';
 import { buildFight } from './world/fightView.js';
 
 installPs1(); // patch mesh shaders for the PS1 filter (off: CONFIG.render.ps1), before any material compiles
@@ -242,7 +243,8 @@ async function boot() {
   await step(0.4);
   arena = buildArena(A);
   scene.add(arena.group);
-  playerView = buildPlayer(P.coat, M, W); // (the stand-in of blocks, until the game's character is built)
+  // (Roblin's model; the stand-in of blocks only if it did not load)
+  playerView = model('roblin') ? buildRoblin(model('roblin'), P, W, M) : buildPlayer(P.coat, M, W);
   scene.add(playerView.group);
   fight = buildFight(N, W, M); // (the enemies, the shots, the swing: all made now)
   scene.add(fight.group);

@@ -95,7 +95,7 @@ check((await sounds()).includes('shot'), 'a shot has its sound');
   check((await G(() => window.__game.combat)).swing >= 0, 'the right button: a swing, with nobody near');
   check((await G(() => window.__game.fx)).sweep, 'its arc shows');
   await shot('swing');
-  await sleep(500);
+  await sleep(M.time * 1000 + 250);
   const t1 = await tally();
   check(t1.swings === t0.swings + 1 && t1.hits === t0.hits, 'it swung and struck nothing');
   check((await G(() => window.__game.combat)).swing < 0, 'and ended');
@@ -103,7 +103,7 @@ check((await sounds()).includes('shot'), 'a shot has its sound');
   // two in front and one behind: the two are struck
   const p = await G(() => window.__game.player), f = [Math.sin(p.yaw), Math.cos(p.yaw)], s = [Math.cos(p.yaw), -Math.sin(p.yaw)];
   await G(([p, f, s]) => { const g = window.__game.debug; g.enemy(p.x + f[0] * 1.5 + s[0] * 0.6, p.z + f[1] * 1.5 + s[1] * 0.6, 99); g.enemy(p.x + f[0] * 1.5 - s[0] * 0.6, p.z + f[1] * 1.5 - s[1] * 0.6, 99); g.enemy(p.x - f[0] * 1.6, p.z - f[1] * 1.6, 99); }, [p, f, s]);
-  await page.keyboard.press('Space'); await sleep(500);
+  await page.keyboard.press('Space'); await sleep(M.time * 1000 + 250);
   const L = await G(() => window.__game.enemies);
   check(L.filter((e) => e.hp === 99 - M.damage).length === 2 && L.filter((e) => e.hp === 99).length === 1, `Space: the two in front are struck, the one behind is not (${L.map((e) => e.hp).join(', ')})`);
   check((await sounds()).includes('strike'), 'a blow that lands has its sound');
@@ -135,7 +135,7 @@ check((await sounds()).includes('shot'), 'a shot has its sound');
   const t2 = await tally();
   await press(R1); await sleep(120);
   check((await tally()).swings === t2.swings + 1, 'R1: a swing');
-  await sleep(400);
+  await sleep(M.time * 1000 + 250);
   await rightTo(0, 0);
 }
 

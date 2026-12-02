@@ -31,10 +31,9 @@ experience, experience brings skill points, skill points buy **permanent upgrade
 +3% damage; active, like a dash). Two attacks: a **gun on a held button**, a **melee swing on a
 press**. The look to come (`ART_DIRECTION.md`): 2D renderings of 3D models mixed with real 3D as in
 the first Diablo, stop-motion animation, a dirty shader over it. **Built so far (V0.0.0.1):** the
-first prototype - movement, aim, both attacks, stand-in enemies that cannot hurt him. **Don't invent
-the game: ask, propose, build what is agreed.** The main character's model is being made in a
-separate session of the designer's: don't build it here unless asked (what the game needs from it:
-`assets/models/README.md`).
+first prototype - movement, aim, both attacks, stand-in enemies that cannot hurt him; since V0.0.0.5
+**Roblin himself** (his model, pistol, machete and clips: `assets/models/README.md`). **Don't invent
+the game: ask, propose, build what is agreed.**
 
 ## Who does what
 
@@ -102,8 +101,9 @@ src/
                     gait (walk / run), grid (who is near), paths (A* round obstacles)
   render/           model loader, static-matrix speed-up, many figures in one draw (crowd),
                     the PS1 shader (off)
-  world/            what is drawn: the map (arena.js), the stand-in player (playerView.js), the
-                    enemies, shots and swing (fightView.js)
+  world/            what is drawn: the map (arena.js), Roblin (roblinView.js; playerView.js is the stand-in
+                    of blocks, used only if his model does not load), the enemies, shots and swing
+                    (fightView.js)
   fx/               particles, decals, combat effects (bolts, muzzle flashes, blasts: not wired yet)
   input/            keyboard, mouse, controller -> abstract actions
   ui/               the pixel cursor (menus are stand-ins in index.html + styles.css)
@@ -239,6 +239,17 @@ prototypes/<name>/  throwaway experiments, each with a README
   commit and push.
 
 ## Decisions
+
+- 2026-12-02, V0.0.0.5 (the designer: "Yes, go on" after the model, clips, machete and pistol were approved as
+  studies): **Roblin is in the game.** One skeleton in two halves (`src/world/roblinView.js`): the legs play
+  the gait and face `p.legYaw`, the upper body plays the gait's upper part or a shot or the cut and is
+  turned to the aim at the spine and chest. The programmer's numbers that came with it, NOT the
+  designer's: he is drawn 1.44 times his built 1.25 m (`CONFIG.player.scale`: as tall as the stand-in the
+  camera was set for); the swing lasts 0.6 s with the blow at 0.25 s (`CONFIG.melee`, from 0.32 and 0.1: the
+  whole draw, cut and sheathe); the strides are his clips' (`CONFIG.player.stride` / `strideBack`); shots
+  leave at his pistol's height (`CONFIG.weapon.height` 0.9). Not wired yet: `hit` and `death` (nothing
+  hurts him). A lesson: three's AnimationMixer writes a joint only when its answer changed, so a joint
+  turned by code after it must be turned from what the clips last gave, not from what it holds.
 
 - Web stack (HTML/JS, Three.js) chosen over a game engine: no install, testable headlessly, instant to
   share (carried over from the earlier games).

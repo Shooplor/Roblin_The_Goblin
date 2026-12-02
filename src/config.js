@@ -4,7 +4,7 @@
 export const CONFIG = {
   title: 'Roblin the Goblin', // working name, from the folder (the designer names the game)
   // the version: bumped with every build (0.0.0.N); shown on the start panel and in the pause menu
-  meta: { version: '0.0.0.4' },
+  meta: { version: '0.0.0.5' },
 
   // ---------------------------------------------------------------- the picture
   render: {
@@ -71,7 +71,17 @@ export const CONFIG = {
     // runs; accel / stop: how fast it gets up to speed and how fast it stops; stride: metres gone in one
     // round of two steps (for a model's walk and run clips, so its feet don't slide).
     walk: 1.6, walkUpTo: 0.55, runFrom: 0.9, accel: 10, stop: 18,
-    stride: { walk: 0.9, run: 1.6 },
+    // (Roblin's clips: 0.78 m a round walking and 2.0 m running, 0.62 and 1.4 m backwards, as built 1.25 m
+    // tall - times scale)
+    stride: { walk: 1.12, run: 2.88 }, strideBack: { walk: 0.89, run: 2.02 },
+    // Roblin's model (src/world/roblinView.js). scale: he is built 1.25 m tall and drawn this much bigger,
+    // as tall as the stand-in the camera was set for (1.8 m: the programmer's choice, not the designer's).
+    scale: 1.44,
+    // view: how his clips are mixed. blend: how quickly one melts into another (bigger = quicker); cutIn /
+    // cutOut: the same for the machete's cut coming over the rest and leaving; grab / put: the parts of the
+    // cut's clip (0..1) between which the machete is in his hand; cutAt: a moment of it with the machete
+    // surely in his hand; metal: the most "metal" a material may be (there is no sky to mirror: more goes black).
+    view: { blend: 12, cutIn: 40, cutOut: 14, grab: 0.158, put: 0.842, cutAt: 0.45, metal: 0.35 },
   },
   // the controller (a PS5 DualSense or any other). dead: how much of the stick's way does not count (a
   // stick never rests at exactly 0); aimDead: the same for the right stick, which aims.
@@ -82,11 +92,12 @@ export const CONFIG = {
   // far a shot flies (m); damage: per shot; radius: the shot's own size (m); muzzle: how far in front of
   // him it leaves the gun (m), height: how high (m); knock: how hard it pushes what it hits (m/s);
   // color / length / width: the shot as drawn; flash: seconds the muzzle flash shows.
-  weapon: { rate: 7, speed: 38, range: 26, damage: 1, radius: 0.12, muzzle: 0.9, height: 1.15, knock: 1.5, color: 0x9dff5a, length: 1.3, width: 0.14, flash: 0.05 },
+  weapon: { rate: 7, speed: 38, range: 26, damage: 1, radius: 0.12, muzzle: 0.8, height: 0.9, knock: 1.5, color: 0x9dff5a, length: 1.3, width: 0.14, flash: 0.05 },
   // The melee swing, on a button PRESS (R1 / the right mouse button / Space). range: how far it reaches
   // (m); arc: how wide, degrees; damage; time: how long the swing lasts (s); hitAt: when in it the blow
-  // lands (s); rest: seconds before the next may start; knock: how hard it throws what it hits (m/s).
-  melee: { range: 2.4, arc: 130, damage: 3, time: 0.32, hitAt: 0.1, rest: 0.08, knock: 9, color: 0xfff1c2 },
+  // lands (s) - 0.6 and 0.25 since V0.0.0.5: the whole of Roblin's draw, cut and sheathe, the blow in the middle of
+  // the cut (0.32 and 0.1 before; the programmer's numbers); rest: seconds before the next may start; knock: how hard it throws what it hits (m/s).
+  melee: { range: 2.4, arc: 130, damage: 3, time: 0.6, hitAt: 0.25, rest: 0.08, knock: 9, color: 0xfff1c2 },
 
   // ---------------------------------------------------------------- the enemies (STAND-INS: src/game/enemies.js)
   // They come in from every side at the player and stop when they reach him. They do not hurt him yet
@@ -100,8 +111,8 @@ export const CONFIG = {
 
   // ---------------------------------------------------------------- the models
   // .glb models loaded at boot (src/render/models.js): { name: { glb, texture, textures: {...} } }.
-  // Each is built by a script in tools/ (assets/models/README.md). None yet.
-  models: {},
+  // Each is built by a script in tools/ (assets/models/README.md).
+  models: { roblin: { glb: 'assets/models/roblin.glb', texture: 'assets/models/roblin_cloth.png' } },
 
   // ---------------------------------------------------------------- letters and the cursor
   letters: { line: 9, lineSmall: 8, family: 'Jersey 10', wait: 4 }, // (src/core/pixelfont.js)

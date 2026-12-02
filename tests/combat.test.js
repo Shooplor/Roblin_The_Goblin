@@ -64,7 +64,7 @@ test('shotMeets_circleBehindTheShot_misses', () => {
 
 test('melee_pressWithNobodyNear_swingsAllTheSame', () => {
   const c = createCombat(), p = createPlayer(P, [0, 0]);
-  const ev = fight(c, p, [], false, true, 0.5);
+  const ev = fight(c, p, [], false, true, 1); // (longer than the swing lasts)
   assert.equal(count(ev, 'swing'), 1);
   assert.equal(ev.find((e) => e.what === 'strike').n, 0);
   assert.equal(c.swing, -1, 'and it ends');
