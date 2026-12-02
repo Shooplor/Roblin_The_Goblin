@@ -150,6 +150,8 @@ function mouthNow() {
 }
 const played = []; // (the tests: the sounds played)
 sfx.onPlay = (name) => { if (DEBUG) played.push(name); };
+const tunes = []; // (the tests: the music asked for, in order)
+sfx.onMusic = (name) => { if (DEBUG) tunes.push(name); };
 
 // ------------------------------------------------------------------ the menus, the save slots and the hub
 // (the make of Gaia's Stand's, brought over 2026-12-02 as the base the designer restyles: the splash and its
@@ -277,7 +279,7 @@ function startRun(mode) {
   newRun();
   if (profile) { profile.games++; writeProfile(); }
   hub.hide();
-  flow.go('playing'); sfx.startMusic();
+  flow.go('playing');
 }
 // (a controller cannot work the menus yet: X on the splash goes straight into a Story battle - the newest
 // slot's, or a new one in the first slot; X in the hub starts one)
@@ -322,6 +324,8 @@ function slidePicture() {
   if (want) camera.setViewOffset(w, h, -w * CONFIG.look.hub.shift, 0, w, h); else camera.clearViewOffset();
 }
 flow.onChange((to) => {
+  // (the music of where he is now: the hub's, the battle's - quieter under the pause menu - or none)
+  sfx.music(CONFIG.audio.music.where[to] || null, to === 'paused' ? CONFIG.audio.music.paused : 1);
   $('start').hidden = to !== 'ready';
   if (to === 'ready') splash.show('menu');
   if (to !== 'hub') hub.hide();
@@ -518,6 +522,7 @@ if (DEBUG) {
     get stopMotion() { return playerView.stopMotion?.() ?? null; }, get poses() { return playerView.poses ?? null; },
     get storm() { return { ...storm, drawnAt: stormView.time }; },
     get sounds() { return played.slice(); },
+    get tunes() { return tunes.slice(); }, get music() { return { want: sfx.musicWant, now: sfx.musicNow?.name ?? null, loaded: Object.keys(sfx.musicBuf || {}), level: sfx.musicLevel, peak: sfx.musicPeak() }; },
     get look() { return looks.look(); },
     // the menus: the slot played and its profile (a copy), the run's mode and numbers, the hub and the wipe
     get slot() { return slot; }, get profile() { return profile && JSON.parse(JSON.stringify(profile)); },

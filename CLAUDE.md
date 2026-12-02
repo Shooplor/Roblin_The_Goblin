@@ -38,7 +38,9 @@ the game: ask, propose, build what is agreed.**
 ## Who does what
 
 - The user is the game designer, UI/UX designer and artist. Claude is the programmer and also builds
-  the 3D models and animations (by script, see "3D models").
+  the 3D models and animations (by script, see "3D models"), and **takes care of the music and the sound
+  effects** (the designer, 2026-12-02: the designer sends the music; Claude shrinks it, puts it in the game
+  and keeps it and the sounds in balance; the sounds are still synthesised stand-ins).
 - Reply in plain language. Small fixes just go in; ask before big structural changes.
 - The designer sends feedback in batches, often from the phone, with screenshots: address every item,
   report item by item, and don't repeat back what they already know.
@@ -110,8 +112,8 @@ src/
   input/            keyboard, mouse, controller -> abstract actions
   ui/               the pixel cursor; the splash and its save slots, the hub, the settings and pause menu, the
                     screen transition, the mouse's back button (the make of Gaia's Stand's: the base to restyle)
-  audio/            sound (Web Audio API)
-assets/             models, images, sounds - lowercase_with_underscores names
+  audio/            sound (Web Audio API): the synthesised sounds, the wind, the music and which track plays where
+assets/             models, images, sounds, music (assets/music/*.ogg) - lowercase_with_underscores names
 docs/               concept.md, engine.md and short design notes
 tests/              logic tests; tests/screens/ = pictures (ignored by git)
 tools/              model helpers, renders, single-file build, browser tests
@@ -242,6 +244,22 @@ prototypes/<name>/  throwaway experiments, each with a README
   commit and push.
 
 ## Decisions
+
+- 2026-12-02, V0.0.0.23 (the designer, with Hub_Music.mp3 and In_Battle_Music.mp3: "You will take care of our music
+  and sound effects. I know these are too big, take care of that please"): **the game has its music.** The two
+  tracks are shrunk to Opus (`node tools/encode-music.mjs <hub.mp3> <battle.mp3>` -> `assets/music/hub.ogg`,
+  `battle.ogg`: 9.4 MB -> 2.6 MB, 64 kbit/s; the hub's 4.3 s of silence at its end cut so its loop does not wait;
+  the originals stay with the designer, not in the repo). **Which plays where** is `CONFIG.audio.music.where`,
+  by the flow's state: the hub's track in the hub (also while a mode is picked), the battle's in the fight -
+  from its beginning each battle, at 0.4 of itself under the pause menu - and **none on the splash**. One fades
+  out as the next fades in (1.2 s); each goes round and round (`Sfx.music` in `src/audio/sfx.js`; both are
+  unpacked from the first click on, off the main thread). The hub's track is mastered 6 dB louder than the
+  battle's (-15.6 against -21.8 LUFS): their gains (0.3, 0.6) make them as loud as each other. The settings'
+  music slider turns both. Every number and the silent splash are the programmer's. `tools/smoke-music.mjs`
+  checks the order and, with a meter on the music's way out, that it is really heard (Claude cannot hear).
+  Known: Opus in an .ogg needs Chrome, Edge, Firefox or Safari 18.4+ (an older Safari: no music, the game
+  goes on); the two tracks unpacked take about 110 MB of memory; the battle's track ends quietly and begins
+  again from its start (no made loop point); the music does not react to the fight or the storms.
 
 - 2026-12-02, V0.0.0.22 (the designer, on the ten mixes of V0.0.0.17: "the film one is going great with our scorched
   one maybe tone the film down a bit. Also some vignette effect in the edges of the screen with some chromatic

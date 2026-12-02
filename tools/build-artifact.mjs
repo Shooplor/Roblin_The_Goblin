@@ -78,8 +78,8 @@ for (const f of usedModels) art[f] = /\.glb$/i.test(f)
   ? `data:application/gzip;base64,${zlib.gzipSync(slimGlb(fs.readFileSync(path.join(root, f))).glb, { level: 9 }).toString('base64')}`
   : `data:${typeOf(f)};base64,${fs.readFileSync(path.join(root, f)).toString('base64')}`;
 // the music
-for (const f of [CONFIG.audio?.music?.file]) {
-  if (f && fs.existsSync(path.join(root, f))) art[f] = 'data:audio/mpeg;base64,' + fs.readFileSync(path.join(root, f)).toString('base64');
+for (const { file: f } of Object.values(CONFIG.audio?.music?.tracks || {})) {
+  if (f && fs.existsSync(path.join(root, f))) art[f] = `data:audio/${/.ogg$/i.test(f) ? 'ogg' : 'mpeg'};base64,` + fs.readFileSync(path.join(root, f)).toString('base64');
 }
 const script = `<script>window.__ART__ = ${JSON.stringify(art)};</script>\n<script type="module">\n${js}\n</script>`;
 

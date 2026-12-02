@@ -4,7 +4,7 @@
 export const CONFIG = {
   title: 'Roblin the Goblin', // working name, from the folder (the designer names the game)
   // the version: bumped with every build (0.0.0.N); shown on the start panel and in the pause menu
-  meta: { version: '0.0.0.22' },
+  meta: { version: '0.0.0.23' },
 
   // ---------------------------------------------------------------- the picture
   render: {
@@ -239,9 +239,20 @@ export const CONFIG = {
   cursor: { scale: 2, fill: '#ded4b8', edge: '#14140f', target: '#e8402c' }, // the game's cursor, drawn in pixels
 
   // ---------------------------------------------------------------- the sound
-  // masterVolume; music: background music ({ file, gain }; empty = none); gap: one sound of a kind at
-  // most every so many seconds.
-  audio: { masterVolume: 0.7, music: { file: '', gain: 0.35 }, gap: 0.05 },
+  // masterVolume; gap: one sound of a kind at most every so many seconds.
+  // music: the designer's tracks (assets/music/*.ogg, shrunk by tools/encode-music.mjs). tracks: each one's
+  // file and gain (the hub's track is mastered 6 dB louder than the battle's: the gains make them as loud as
+  // each other); where: which track is heard in which state of the game (src/game/flow.js; none: silence);
+  // fade: seconds for one to go and the next to come; paused: how much of it is left under the pause menu;
+  // duck: seconds to get there and back.
+  audio: {
+    masterVolume: 0.7, gap: 0.05,
+    music: {
+      tracks: { hub: { file: 'assets/music/hub.ogg', gain: 0.3 }, battle: { file: 'assets/music/battle.ogg', gain: 0.6 } },
+      where: { hub: 'hub', playing: 'battle', paused: 'battle' },
+      fade: 1.2, paused: 0.4, duck: 0.3,
+    },
+  },
 
   // the whole screen (src/ui/fullscreen.js). full: the first click anywhere on the page takes the game to the
   // whole screen; keepEscape: ask the browser for the Escape key, so a short press pauses and only holding

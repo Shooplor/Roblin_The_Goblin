@@ -21,7 +21,7 @@ const pageArg = args.includes('--page') ? args[args.indexOf('--page') + 1] : 'in
 const pageRoot = args.includes('--root') ? path.resolve(args[args.indexOf('--root') + 1]) : root;
 fs.mkdirSync(outDir, { recursive: true });
 
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.json': 'application/json', '.glb': 'model/gltf-binary', '.mp3': 'audio/mpeg' };
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.json': 'application/json', '.glb': 'model/gltf-binary', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg' };
 const server = http.createServer((req, res) => {
   const url = decodeURIComponent(req.url.split('?')[0].split('#')[0]);
   const file = path.join(pageRoot, url === '/' ? pageArg : url);

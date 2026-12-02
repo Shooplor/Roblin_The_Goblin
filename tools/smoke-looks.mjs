@@ -19,7 +19,7 @@ const root = process.env.ROOT ? path.join(repo, process.env.ROOT) : repo; // (RO
 const outDir = path.join(repo, 'tests', 'screens', process.env.ROOT ? 'looks-artifact' : 'looks');
 for (const f of fs.existsSync(outDir) ? fs.readdirSync(outDir) : []) fs.rmSync(path.join(outDir, f), { recursive: true, force: true }); // (the old pictures go; the folder stays - it may be open somewhere)
 fs.mkdirSync(outDir, { recursive: true });
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.json': 'application/json', '.glb': 'model/gltf-binary', '.mp3': 'audio/mpeg' };
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.json': 'application/json', '.glb': 'model/gltf-binary', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg' };
 const server = http.createServer((req, res) => {
   const url = decodeURIComponent(req.url.split('?')[0].split('#')[0]);
   const file = path.join(root, url === '/' ? 'index.html' : url);

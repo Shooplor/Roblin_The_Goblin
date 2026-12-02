@@ -17,7 +17,7 @@ const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const root = process.env.ROOT ? path.join(repo, process.env.ROOT) : repo; // (ROOT=dist PAGE=artifact.html: the single-file build)
 const outDir = path.join(repo, 'tests', 'screens', process.env.ROOT ? 'fullscreen-artifact' : 'fullscreen');
 fs.mkdirSync(outDir, { recursive: true });
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.json': 'application/json', '.glb': 'model/gltf-binary', '.mp3': 'audio/mpeg' };
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.json': 'application/json', '.glb': 'model/gltf-binary', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg' };
 const server = http.createServer((req, res) => {
   const url = decodeURIComponent(req.url.split('?')[0].split('#')[0]);
   const file = path.join(root, url === '/' ? 'index.html' : url);

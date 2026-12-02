@@ -2,7 +2,7 @@
 // (play('ui')), so recordings can replace them one by one later. Every action gets its own sound
 // (the designer's rule from the earlier games).
 //
-// Also here: looping music (CONFIG.audio.music). In the single-file build files come as data: URLs,
+// Also here: the music (CONFIG.audio.music; the designer's tracks). In the single-file build files come as data: URLs,
 // which the artifact's sandbox may NOT fetch(): they are unpacked with atob (bytesOf). A whole build of
 // an earlier game once shipped silent because of this.
 import { CONFIG } from '../config.js';
@@ -13,6 +13,7 @@ export class Sfx {
     this.master = null;
     this.volume = CONFIG.audio.masterVolume;
     this.noiseBuf = null;
+    this.musicWant = null; this.musicLevel = 1; // (the track that should be heard now, and how loud)
   }
 
   // Must be called from a user gesture (click / key): browsers only let a page make sound after one.
@@ -36,6 +37,8 @@ export class Sfx {
     this.noiseBuf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
     const d = this.noiseBuf.getChannelData(0);
     for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+    this.loadMusic();
+    if (this.musicWant) this.music(this.musicWant, this.musicLevel);
   }
 
   setVolume(v) { this.volume = v; if (this.master) this.master.gain.value = v; }
@@ -156,21 +159,57 @@ export class Sfx {
     this.windBand.frequency.setTargetAtTime(280 + 900 * Math.min(1, level), t, 0.3);
   }
 
-  // The background music: loaded once, then played round and round. Call after unlock().
-  async startMusic() {
-    if (!this.ctx || this.music || !CONFIG.audio.music?.file) return;
-    const M = CONFIG.audio.music, out = (this.music = { gain: this.ctx.createGain() });
-    out.gain.gain.value = M.gain;
-    out.gain.connect(this.musicBus);
-    try {
-      const src = this.ctx.createBufferSource();
-      src.buffer = await this.ctx.decodeAudioData(await this.bytesOf(this.urlOf(M.file)));
-      src.loop = true;
-      src.connect(out.gain);
-      src.start();
-    } catch (err) {
-      console.warn('music not loaded:', err?.message || err);
+  // The music: the designer's tracks (CONFIG.audio.music.tracks), each played round and round.
+  // music(name) says which one should be heard now (null: none) and how loud (level 0..1 of its own
+  // gain: the pause menu turns it down). The one playing fades out, the new one fades in from its
+  // beginning. It may be called before there is sound at all, or before the track is unpacked: what
+  // is wanted is remembered and begins as soon as it can.
+  music(name, level = 1) {
+    const M = CONFIG.audio.music;
+    if (name && !M.tracks[name]) name = null;
+    if (name !== this.musicWant) this.onMusic?.(name); // (the tests listen here)
+    this.musicWant = name; this.musicLevel = level;
+    if (!this.ctx) return;
+    this.loadMusic();
+    const t = this.ctx.currentTime, now = this.musicNow;
+    if (now && now.name !== name) { // the old one out, and stopped once it is silent
+      now.gain.gain.cancelScheduledValues(t);
+      now.gain.gain.setTargetAtTime(0, t, M.fade / 3);
+      now.src.stop(t + M.fade * 2);
+      this.musicNow = null;
     }
+    if (!name) return;
+    if (this.musicNow) { this.musicNow.gain.gain.setTargetAtTime(M.tracks[name].gain * level, t, M.duck / 3); return; }
+    const buffer = this.musicBuf?.[name];
+    if (!buffer) return; // (not unpacked yet: loadMusic calls again when it is)
+    const src = this.ctx.createBufferSource(), gain = this.ctx.createGain();
+    src.buffer = buffer; src.loop = true;
+    gain.gain.value = 0;
+    gain.gain.setTargetAtTime(M.tracks[name].gain * level, t, M.fade / 3);
+    src.connect(gain); gain.connect(this.musicBus);
+    src.start(t);
+    this.musicNow = { name, src, gain };
+  }
+  // (every track unpacked once, off the main thread, from the first click on)
+  loadMusic() {
+    if (this.musicBuf || !this.ctx) return;
+    this.musicBuf = {};
+    for (const [name, tr] of Object.entries(CONFIG.audio.music.tracks)) {
+      if (!tr.file) continue;
+      this.bytesOf(this.urlOf(tr.file)).then((b) => this.ctx.decodeAudioData(b)).then((buf) => {
+        this.musicBuf[name] = buf;
+        if (this.musicWant === name) this.music(name, this.musicLevel);
+      }).catch((err) => console.warn('music not loaded:', name, err?.message || err));
+    }
+  }
+
+  // (the tests: how loud the music is coming out right now, 0..1 - Claude can't hear, a meter can)
+  musicPeak() {
+    if (!this.ctx) return 0;
+    if (!this.meter) { this.meter = this.ctx.createAnalyser(); this.meter.fftSize = 2048; this.musicBus.connect(this.meter); this.meterBuf = new Float32Array(2048); }
+    this.meter.getFloatTimeDomainData(this.meterBuf);
+    let m = 0; for (const v of this.meterBuf) m = Math.max(m, Math.abs(v));
+    return m;
   }
 
   // (the single-file build carries its files in window.__ART__)
