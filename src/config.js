@@ -4,7 +4,7 @@
 export const CONFIG = {
   title: 'Roblin the Goblin', // working name, from the folder (the designer names the game)
   // the version: bumped with every build (0.0.0.N); shown on the start panel and in the pause menu
-  meta: { version: '0.0.0.17' },
+  meta: { version: '0.0.0.18' },
 
   // ---------------------------------------------------------------- the picture
   render: {
@@ -166,7 +166,10 @@ export const CONFIG = {
   // V0.0.0.7 had 1.2, the designer: "much less").
   weapon: { rate: 7, speed: 38, range: 26, damage: 1, radius: 0.12, muzzle: 0.96, side: 0.04, height: 1.15, merge: 2.5, knock: 1.5, recoil: 0.45,
     // fx: the shot as drawn (src/fx/shotFx.js) - the PLASMA BOLT the designer chose (2026-12-02, look 1 of GIFs
-    // 101-106). Every number is the programmer's. fps: how many times a second its pictures change (stop-motion);
+    // 101-106). Every number is the programmer's. stop: its stop-motion (the designer, 2026-12-02: "apply the stop
+    // motion effect also on the plasma bullet and muzzle flash"): all of it is moved and its pictures changed only
+    // stop.fps times a second and held between, like Roblin's model (player.view.stop), on and off with his switch
+    // (T). fps: how many times a second its pictures change with the stop-motion off;
     // bright: how much brighter than its colour it is drawn (it blooms); tint / sparkTint: its colour and its
     // sparks'; lift: metres its glow lies over the ground. flash: at the pistol's mouth - size (m), life (s), and
     // its light on the ground (ground: m across, groundAlpha: how strong). bolt: len / wide (m). under: the
@@ -174,7 +177,7 @@ export const CONFIG = {
     // alpha. sparks: how many at the mouth (shot) and where it lands (hit), size (m), speed and up (m/s), fall
     // (m/s2), life (s, the longest). hit: where it lands - size (m), life (s), its light on the ground, and how
     // much bigger on a kill / smaller when it only ran out of range (spent).
-    fx: { fps: 15, bright: 1.6, tint: 0x6dff2e, sparkTint: 0xc8ff8a, lift: 0.04,
+    fx: { fps: 15, stop: { on: true, fps: 12 }, bright: 1.6, tint: 0x6dff2e, sparkTint: 0xc8ff8a, lift: 0.04,
       flash: { size: 1.7, life: 0.075, ground: 2.4, groundAlpha: 0.26 }, bolt: { len: 1.7, wide: 0.95 }, under: { size: 1.2, alpha: 0.13 },
       trail: { every: 0.55, life: 0.14, len: 0.9, wide: 0.3, alpha: 0.45 }, sparks: { shot: 3, hit: 7, size: 0.13, speed: 9, up: 2.6, fall: 11, life: 0.38 },
       hit: { size: 1.5, life: 0.13, ground: 2.0, groundAlpha: 0.24, kill: 1.6, spent: 0.55 } } },

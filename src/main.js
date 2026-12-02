@@ -258,10 +258,11 @@ function update(dt) {
   playerView?.update(player, combat, vdt, ground.heightAt(player.x, player.z));
   spriteView?.update(player, combat, vdt, ground.heightAt(player.x, player.z));
   fight?.update(enemies, combat, player, vdt);
-  shotFx?.update(combat, vdt, mouthNow(), camera);
+  const stopOn = playerView?.stopMotion?.() ?? true; // (the shots and the sand are in stop-motion with him: the same switch)
+  shotFx?.update(combat, vdt, mouthNow(), camera, W.fx.stop.on && stopOn);
   // the storm: its sand over the picture, the sun dimmed by it, the wind heard (not in the menus)
   const gust = gustOf(storm.t, S);
-  stormView?.update(storm, cam.x, cam.z, gust, S.stop.on && (playerView?.stopMotion?.() ?? true)); // (stop-motion with him: the same switch)
+  stormView?.update(storm, cam.x, cam.z, gust, S.stop.on && stopOn);
   sun.intensity = R.sun.intensity * (1 - S.dim * storm.k);
   sfx.wind(flow.state === 'playing' ? storm.k * gust * S.sound : 0);
   placeCamera();

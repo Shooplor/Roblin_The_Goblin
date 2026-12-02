@@ -8,7 +8,11 @@
 //     ran out of range).
 // Every picture is a cell of ONE sheet painted in code at boot, and everything is ONE instanced draw made
 // at boot (nothing made in play, no shader compiled in play): its unused copies are shrunk to nothing.
-// The pictures change in steps (CONFIG.weapon.fx.fps: stop-motion); where they are moves smoothly.
+// STOP-MOTION (the designer, 2026-12-02: "apply the stop motion effect also on the plasma bullet and muzzle
+// flash"): all of it - the flash, the bolt, its trail, the sparks, where it lands - is moved and its pictures
+// changed only CONFIG.weapon.fx.stop.fps times a second and held between, like Roblin's model; a shot is
+// posed in the frame it leaves (with his kick), never a held frame late. With it off: the pictures change
+// CONFIG.weapon.fx.fps times a second and where they are moves smoothly.
 // View only: it reads the shots (src/game/combat.js) and owns no rule; its dice are its own.
 import * as THREE from 'three';
 
@@ -85,7 +89,7 @@ export function buildShotFx(W, high = () => 0) {
   const NONE = new THREE.Matrix4().makeScale(0, 0, 0);
   for (let i = 0; i < MAX; i++) mesh.setMatrixAt(i, NONE);
 
-  let time = 0, n = 0, next = 0, ids = 1, seen = 0, flashLeft = 0;
+  let time = 0, n = 0, next = 0, ids = 1, seen = 0, flashLeft = 0, since = 0, owed = 0, poses = 0;
   const waiting = []; // (this frame's events: placed in update, once the pistol's mouth is known)
   const parts = Array.from({ length: 240 }, () => ({ left: 0 })), flashAt = new THREE.Vector3();
   // each shot is DRAWN from the pistol's mouth as it was when it left (his step bobs the pistol, his
@@ -119,10 +123,16 @@ export function buildShotFx(W, high = () => 0) {
     // what happened this frame (stepCombat's events)
     on(e) { if (e.what === 'shot' || e.what === 'hit' || e.what === 'kill' || e.what === 'spent') waiting.push(e); },
     // c: the player's attacks; dt: seconds; mouth: where the pistol's mouth is drawn now (a Vector3 in the
-    // world), or null (then: where the rules have it); camera: the game's
-    update(c, dt, mouth, camera) {
-      n = 0; time += dt; flashLeft = Math.max(0, flashLeft - dt);
-      const step = Math.floor(time * F.fps); // (the stop-motion: which picture of its kind shows changes only this often)
+    // world), or null (then: where the rules have it); camera: the game's; stop: in stop-motion?
+    update(c, real, mouth, camera, stop = false) {
+      time += real; flashLeft = Math.max(0, flashLeft - real); since += real; owed += real;
+      // stop-motion: is it posed anew in this frame? If not, everything is held as it was drawn (what landed
+      // meanwhile waits for the next pose); a shot leaving is always posed at once
+      const began = waiting.some((e) => e.what === 'shot'), every = 1 / F.stop.fps;
+      if (stop && poses > 0 && !began && since < every) return;
+      since = began ? 0 : since % every; poses++;
+      const dt = owed; owed = 0; n = 0; // (the time gone since the last pose, all at once)
+      const step = stop ? poses : Math.floor(time * F.fps); // (which picture of its kind shows: the next at each pose)
       camera.getWorldDirection(cam).negate();
       for (const e of waiting) {
         if (e.what === 'shot') {
@@ -174,6 +184,6 @@ export function buildShotFx(W, high = () => 0) {
       mesh.instanceMatrix.needsUpdate = aFx.needsUpdate = aTint.needsUpdate = true;
     },
     // (the tests: is the flash showing and where was it put; how many pictures are drawn)
-    get state() { return { flash: flashLeft > 0, flashAt: flashAt.toArray(), drawn: seen }; },
+    get state() { return { flash: flashLeft > 0, flashAt: flashAt.toArray(), drawn: seen, posed: poses }; },
   };
 }

@@ -109,7 +109,18 @@ check((await sounds()).includes('shot'), 'a shot has its sound');
   await G((on) => window.__game.debug.sprites(on), had);
 }
 
-// ---- a shot kills what is in the way: an enemy put where he aims
+// ---- stop-motion: the shots (flash, bolt, trail, sparks) are moved only so many times a second and held between
+// (a shot leaving is posed at once, so a little more often while he fires); T makes them smooth again
+{ const count = () => G(async () => { const g = window.__game, d = g.debug; d.film(true); await d.tick(0); const a = g.fx.posed; for (let i = 0; i < 30; i++) await d.tick(1 / 30); d.film(false); return g.fx.posed - a; });
+  const F = W.fx.stop;
+  const idle = await count(); check(Math.abs(idle - F.fps) <= 1, `stop-motion: the shots' pictures were posed ${idle} times in a second (${F.fps} asked)`);
+  await page.mouse.down(); await sleep(100); const firing = await count(); await shot('firing in stop-motion');
+  check(firing >= F.fps - 1 && firing <= F.fps + W.rate + 1, `while he fires: ${firing} times (each shot posed as it leaves)`);
+  await page.keyboard.press('KeyT'); await page.waitForFunction(() => window.__game.stopMotion === false); const smooth = await count();
+  check(smooth === 30, `T: smooth again (${smooth} of 30 frames)`);
+  await page.keyboard.press('KeyT'); await page.waitForFunction(() => window.__game.stopMotion === true); await page.mouse.up(); await sleep(700); }
+
+// ---- stop-motion's end. a shot kills what is in the way: an enemy put where he aims
 {
   const p = await G(() => window.__game.player), d = 7, x = p.x + Math.sin(p.yaw) * d, z = p.z + Math.cos(p.yaw) * d;
   await G(([x, z]) => window.__game.debug.enemy(x, z), [x, z]);

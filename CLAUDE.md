@@ -242,6 +242,13 @@ prototypes/<name>/  throwaway experiments, each with a README
 
 ## Decisions
 
+- 2026-12-02, V0.0.0.18 (the designer: "apply the stop motion effect also on the plasma bullet and muzzle flash"):
+  **the shot is in stop-motion** - the flash, the bolt, its trail, the sparks and where it lands are moved and their
+  pictures changed only `CONFIG.weapon.fx.stop.fps` (12, Roblin's) times a second and held between
+  (`src/fx/shotFx.js`); T switches it with his. A shot leaving is posed at once, with his kick (so a little more
+  than 12 a second while he fires). The rules are untouched: a shot hits when it hits, only its picture waits (at
+  most 1/12 s). Known: the held pictures stay where they were on the map while the camera goes on smoothly.
+
 - 2026-12-02 (the designer: "When the first click in the game is registered, the game should go to full screen"):
   **the first click anywhere takes the game to the whole screen** (`src/ui/fullscreen.js`, `CONFIG.screen`; asked as
   the button comes up, so the click still lands on what was under it; asked once). **Escape:** no browser lets a
