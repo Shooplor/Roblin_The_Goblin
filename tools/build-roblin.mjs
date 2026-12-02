@@ -11,6 +11,7 @@
 // Joints: root > pelvis > spine > chest > neck > head > ear_l, ear_r
 //         chest > shoulder_l > elbow_l > wrist_l > grip_l   (and _r)
 //         wrist_l > fingers_l > fingertips_l, wrist_l > thumb_l > thumbtip_l   (and _r): the hand closes
+//         root > stain, blood_1 .. blood_5: the blue blood he spits in `death` and the stain it leaves (out of sight in every other clip)
 //         root > gun: the pistol's own joint. Every clip puts it in his left hand (on grip_l); in `death` it falls.
 // The pistol (the concept's "starter sidearm") lies in his LEFT hand; it is three
 // meshes of its own (roblin_gun, roblin_gungrip, roblin_guncell), so the game can hide it.
@@ -57,6 +58,7 @@ const FK0 = HP(10.2, 0, 0.2), FD1 = unit(add(dF, mul(hPn, 0.22))), FK1 = add(FK0
 const TK0 = HP(3.8, 4.1, 0.6), TD1 = unit(add(add(mul(hFz, 0.85), mul(dF, 0.5)), mul(hPn, 0.2))), TK1 = add(TK0, mul(TD1, 4.6)), TD2 = unit(add(add(mul(hFz, 0.45), mul(dF, 0.8)), mul(hPn, 0.45)));
 const joints = [
   { name: 'root', parent: null, at: [0, 0, 0] }, { name: 'gun', parent: 'root', at: GRIP },
+  { name: 'stain', parent: 'root', at: [0, 0, 0], size: 0.001 }, ...[1, 2, 3, 4, 5].map((k) => ({ name: 'blood_' + k, parent: 'root', at: [0, 0, 0], size: 0.001 })),
   { name: 'pelvis', parent: 'root', at: [0, 52, 0] }, { name: 'spine', parent: 'pelvis', at: [0, 60, 0] }, { name: 'chest', parent: 'spine', at: [0, 69, 0.5] },
   { name: 'neck', parent: 'chest', at: [0, 84, -0.5] }, { name: 'head', parent: 'neck', at: [0, 90.5, 0.5] },
   { name: 'ear_l', parent: 'head', at: hW(add(EAR0, mul(e1, 4))) }, { name: 'ear_r', parent: 'head', at: mir(hW(add(EAR0, mul(e1, 4)))) },
@@ -346,6 +348,12 @@ const paintGun = (p, n) => { const g = toH(p);
 const paintWrap = (p, n) => { const g = toH(p), k = 0.8 + 0.2 * wrapBand(g); let c = mix3([190, 164, 122], [142, 114, 80], sstep(0.35, 0.7, fbm3(p, 0.6, 3, 75))); c = mix3(c, rgb('dirt'), sstep(0.55, 0.75, fbm3(p, 0.4, 2, 77)) * 0.5); return [c[0] * k, c[1] * k, c[2] * k]; };
 const paintCell = (p) => (Math.abs(toH(p)[0] - 8.5) > 1.75 ? [58, 56, 52] : [255, 190, 64]);
 
+// the blue blood: five drops and a stain, each built at the middle of the floor on a joint of its own
+const DROPS = [1, 2, 3, 4, 5].map((k) => { const part = new Part(), r = 0.95 + 0.25 * ((k * 7) % 4); blob(part, [0, 0, 0], [r, r, r * 1.35], C('glow'), { nu: 10, nv: 8 }); return part; });
+const stain = new Part();
+for (const [x, z, rx, rz] of [[0, 0, 9, 7], [6, 4, 5, 4], [-5, -3, 4.5, 5], [2, -6, 4, 3], [-3, 6, 3.5, 3], [13, 2, 1.6, 1.3], [-11, 6, 1.2, 1.4], [8, -10, 1.4, 1.1], [-3, 11.5, 1, 1.2], [-9, -9, 0.9, 0.8]]) blob(stain, [x, 0.1, z], [rx, 0.22, rz], C('glow'), { nu: 20, nv: 6 });
+const paintBlood = (p) => mix3([44, 96, 232], [20, 44, 150], sstep(0.35, 0.7, fbm3(p, 0.35, 2, 91)));
+
 // eyes, teeth, hair
 const eyes = new Part(), bits = new Part();
 const GAZE = (s) => unit([-s * 0.12, -0.2, 1]), lids = new Part();
@@ -473,7 +481,9 @@ const QBELLY_R = qMul(qFromBasis(X, Y, Z), qInv(qFromBasis(mir(dF), mir(hFz), mu
 const QPRONE = qMul(qAxis(Z, 1.4), qAxis(X, 1.5)); // the head lying on its right cheek, the face towards the pistol
 const GUN_REST = { p: [38, 1.7, 30], q: (() => { const b = unit([0.6, 0, 0.8]); return qMul(qFromBasis(b, cross(Y, b), Y), qInv(qFromBasis(dF, hFz, hPn))); })() }; // the pistol lying on its side, on his left
 const DEATH = 2.0, LET_GO = 0.12, GUN_FALL = 0.42;
-let letGo = null;
+const SPIT = 0.72, DROP_FLY = 0.28, MOUTH0 = add(hW(MOUTH[MOUTH.length >> 1]), [0, 0, 1.5]); // he spits as his knees land; each drop a little after the last
+const DROP_TO = [[0, 0], [5, 3], [-4, -3], [2, -5], [-2, 6]]; // where each drop lands, from the stain's middle
+let letGo = null, spit = null, mouthNow = null;
 function death(t, hold = false) {
   const c = sstep(0, 0.3, t), k = clamp01((t - 0.2) / 0.5) ** 2, f0 = clamp01((t - 1.05) / 0.45) ** 2.2, f = f0 - (t > 1.5 && t < 1.7 ? 0.05 * Math.sin((Math.PI * (t - 1.5)) / 0.2) : 0);
   const jolt = pulse(t, 0.68, 1.0), K = (a, b, d) => lp(lp(a, b, k), d, f);
@@ -483,6 +493,7 @@ function death(t, hold = false) {
   turn.spine = qMul(qAxis(Y, yaw * 0.4), qAxis(X, lean * 0.5)); turn.chest = qMul(qAxis(Y, yaw * 0.6), qAxis(X, lean * 0.5));
   turn.neck = qMul(qAxis(Y, -yaw * 0.45), qAxis(X, lp(-0.1, 0.25, k) * (1 - f)));
   sk.face(turn, move, 'head', qMix(qAxis(X, 0.05 + 0.3 * c + 0.45 * k + 0.2 * jolt), QPRONE, sstep(0.25, 1, f)));
+  { const Wh = sk.world(turn, move).head; mouthNow = add(Wh.p, qRot(Wh.q, sub(MOUTH0, B.head.at))); }
   turn.ear_l = qAxis(Z, -0.3 * k); turn.ear_r = qAxis(Z, 0.3 * k * (1 - f) - 1.2 * f);
   // the arms: from where the stance has them to the stomach
   turn.shoulder_r = qMul(qAxis(X, 0.2), qAxis(Z, -0.12)); turn.elbow_r = qAxis(ELB.r, 0.85); turn.wrist_r = qAxis(mir(hFz), -0.2);
@@ -501,11 +512,24 @@ function death(t, hold = false) {
     const p = [lp(letGo.p[0], GUN_REST.p[0], u), lp(letGo.p[1], GUN_REST.p[1], u * u) + hop, lp(letGo.p[2], GUN_REST.p[2], u)];
     turn.gun = qMix(letGo.q, GUN_REST.q, sstep(0, 1, u)); move.gun = sub(p, GRIP);
   }
+  // the blood: drops from the mouth to the floor, the stain spreading where they land
+  const size = {};
+  if (!hold && t > SPIT) {
+    spit ||= DROP_TO.map((_, i) => { death(SPIT + i * 0.035, true); return mouthNow; });
+    const mid = [spit[0][0] + 25, 0, spit[0][2] + 21]; // ahead and to his left: beside his face once he lies there, not under him
+    DROP_TO.forEach(([dx, dz], i) => {
+      const u = (t - SPIT - i * 0.035) / DROP_FLY, j = 'blood_' + (i + 1); if (u <= 0) return;
+      const v = clamp01(u), to = [mid[0] + dx, 0.6, mid[2] + dz];
+      move[j] = [lp(spit[i][0], to[0], v), lp(spit[i][1], to[1], v * v) + 7 * Math.sin(Math.PI * v) * (1 - v), lp(spit[i][2], to[2], v)];
+      turn[j] = qAxis(X, 0.5 + 0.8 * v); size[j] = 1.5 * (u < 1 ? sstep(0, 0.12, u) : 1 - sstep(1, 1.25, u));
+    });
+    move.stain = mid; turn.stain = qAxis(Y, 0.4); size.stain = 1.5 * (1 - (1 - sstep(SPIT + DROP_FLY * 0.9, SPIT + DROP_FLY + 0.6, t)) ** 2);
+  }
   const step = Math.sin(Math.PI * k);
-  return finish(turn, move, {
+  return Object.assign(finish(turn, move, {
     l: { ...footAt('l', 15, K(7, 7, -3), 0, K(0, 1.25, 2.75), 0.2 * (1 - f)), pole: lerp3(lerp3([0.3, 0, 1], [0.2, -0.3, 1], k), [0.3, -1, 0.2], f) },
     r: { ...footAt('r', -15, K(-6, 6, -3), 2 * step, K(0, 1.25, 2.75), -0.3 * (1 - f)), pole: lerp3(lerp3([-0.3, 0, 1], [-0.2, -0.3, 1], k), [-0.3, -1, 0.2], f) },
-  });
+  }), { size });
 }
 const ST = idle(0);
 const clips = [
@@ -549,6 +573,7 @@ const materials = [
   { name: 'metal', gltf: { pbrMetallicRoughness: { metallicFactor: 0.9, roughnessFactor: 0.42 } } },
   { name: 'eye', gltf: { pbrMetallicRoughness: { metallicFactor: 0, roughnessFactor: 0.08 } } },
   { name: 'glow', gltf: { emissiveFactor: [0.25, 1, 0.92], pbrMetallicRoughness: { metallicFactor: 0, roughnessFactor: 0.4 } } },
+  { name: 'blood', gltf: { emissiveFactor: [0.01, 0.04, 0.2], pbrMetallicRoughness: { metallicFactor: 0, roughnessFactor: 0.18 } } },
   { name: 'gun', gltf: { pbrMetallicRoughness: { metallicFactor: 0.85, roughnessFactor: 0.5 } } },
   { name: 'gungrip', gltf: { pbrMetallicRoughness: { metallicFactor: 0, roughnessFactor: 0.92 } } },
   { name: 'guncell', gltf: { emissiveFactor: [0.55, 0.32, 0.03], pbrMetallicRoughness: { metallicFactor: 0, roughnessFactor: 0.3 } } },
@@ -568,6 +593,8 @@ const surfaces = [
   { name: 'pistol', part: gun, mat: 'gun', weights: only('gun'), paint: paintGun },
   { name: 'pistol', part: gunGrip, mat: 'gungrip', weights: only('gun'), paint: paintWrap },
   { name: 'pistol', part: gunCell, mat: 'guncell', weights: only('gun'), paint: paintCell },
+  { name: 'blood', part: stain, mat: 'blood', weights: only('stain'), paint: paintBlood },
+  ...DROPS.map((part, k) => ({ name: 'blood', part, mat: 'blood', weights: only('blood_' + (k + 1)), paint: paintBlood })),
   { name: 'eyes', part: eyes, mat: 'eye', weights: only('head'), paint: paintEye },
   { name: 'teeth and hair', part: bits, mat: 'skin', weights: only('head'), paint: paintFlat(0.45, 0.1) },
   { name: 'lids', part: lids, mat: 'skin', weights: only('head'), paint: (p, n) => { const c = mix3(rgb('lid'), rgb('skinDark'), sstep(0.4, 0.7, fbm3(p, 0.3, 2, 61))); const k = 0.9 + 0.1 * n[1]; return [c[0] * k, c[1] * k, c[2] * k]; } },

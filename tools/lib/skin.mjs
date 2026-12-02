@@ -260,7 +260,8 @@ export class Skeleton {
 // surfaces: [{ part, mat, weights(p) -> [[joint, w], ...], paint(p, n, base) -> [r, g, b] 0..255 }]
 //   (base: the first texture coordinate the shapes were given - a colour's number)
 // materials: [{ name, gltf: { ...glTF material }, cloth: true - wrapped in the repeating cloth picture }]
-// clips: [{ name, duration, fps, loop, pose(t) -> { turn: { joint: quaternion }, move: { joint: [x, y, z] } } }]
+// clips: [{ name, duration, fps, loop, pose(t) -> { turn: { joint: quaternion }, move: { joint: [x, y, z] }, size: { joint: its scale } } }]
+// a joint with `size` (in joints) is that big when no clip says otherwise: 0.001 keeps what hangs on it out of sight
 export function saveSkinned({ name, script, joints, surfaces, materials, scale, outDir, clips = [], clothPng = null, clothDensity = 30 }) {
   const jIndex = Object.fromEntries(joints.map((j, i) => [j.name, i]));
   const acc = materials.map(() => ({ pos: [], nrm: [], col: [], jn: [], jw: [], uv: [], idx: [] }));
@@ -298,7 +299,7 @@ export function saveSkinned({ name, script, joints, surfaces, materials, scale, 
   const f32 = (a) => Buffer.from(new Float32Array(a).buffer);
   const accF = (arr, type, n, target, extra = {}) => { accessors.push({ bufferView: addView(f32(arr), target), componentType: 5126, count: arr.length / n, type, ...extra }); return accessors.length - 1; };
   // nodes: the joints, then one skinned mesh per material
-  const nodes = joints.map((j) => ({ name: j.name, translation: (j.parent ? sub(j.at, joints[jIndex[j.parent]].at) : j.at).map((v) => v * scale) }));
+  const nodes = joints.map((j) => ({ name: j.name, translation: (j.parent ? sub(j.at, joints[jIndex[j.parent]].at) : j.at).map((v) => v * scale), ...(j.size !== undefined ? { scale: [j.size, j.size, j.size] } : {}) }));
   for (const j of joints) if (j.parent) (nodes[jIndex[j.parent]].children ||= []).push(jIndex[j.name]);
   const ibm = joints.flatMap((j) => [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, -j.at[0] * scale, -j.at[1] * scale, -j.at[2] * scale, 1]);
   const skins = [{ name, joints: joints.map((_, i) => i), skeleton: 0, inverseBindMatrices: accF(ibm, 'MAT4', 16) }];
@@ -329,6 +330,10 @@ export function saveSkinned({ name, script, joints, surfaces, materials, scale, 
       const j = joints[jIndex[jn]], rest = j.parent ? sub(j.at, joints[jIndex[j.parent]].at) : j.at;
       const v = poses.flatMap((p) => add(rest, (p.move || {})[jn] || [0, 0, 0]).map((c) => c * scale));
       channels.push({ sampler: samplers.length, target: { node: jIndex[jn], path: 'translation' } }); samplers.push({ input, output: accF(v, 'VEC3', 3), interpolation: 'LINEAR' });
+    }
+    for (const jn of new Set(poses.flatMap((p) => Object.keys(p.size || {})))) {
+      const v = poses.flatMap((p) => { const k = Math.max(0.001, (p.size || {})[jn] ?? joints[jIndex[jn]].size ?? 1); return [k, k, k]; });
+      channels.push({ sampler: samplers.length, target: { node: jIndex[jn], path: 'scale' } }); samplers.push({ input, output: accF(v, 'VEC3', 3), interpolation: 'LINEAR' });
     }
     return { name: clip.name, samplers, channels };
   });
