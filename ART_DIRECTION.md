@@ -28,6 +28,14 @@ The designer sets it. Every decision of theirs is written here, with its date.
   15 and 20 chosen because each pose then lasts a whole number of frames at 60 Hz).
 - A filter over the finished picture was tried there too (`src/render\looks.js`: "toon noir").
 
+- **2026-12-02 (the designer): the player is Roblin, after the concept sheet**
+  `output/character-concepts/roblin-sci-fi-jeans-v2.png`: a green goblin with leaf ears, a bulb nose and
+  a crooked grin, a torn vest, patched dark jeans with knee panels and a hip module with a cyan light,
+  heavy black boots. "More high poly than what we're usually doing", with the finish of a painted
+  miniature (the designer's screenshot), and a full rig: a head and a torso that turn like real ones,
+  a neck, shoulders, elbows, wrists, hips, knees, ankles. The study: `node tools/build-roblin.mjs`
+  (shape and rig shown 2026-12-02, waiting for the designer's word).
+
 ## Open
 
 - Which things are real 3D and which are rendered sprites (the character? enemies? the map?).

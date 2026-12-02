@@ -1,0 +1,430 @@
+// Roblin, the player's goblin, after the concept sheet output/character-concepts/roblin-sci-fi-jeans-v2.png:
+// a big head with leaf ears and a bulb of a nose, a lean hunched trunk in a torn vest, long arms and
+// big hands, baggy patched jeans with knee panels and a hip module, heavy black boots.
+// Usage: node tools/build-roblin.mjs [--game]   (default: the study, tests/screens/roblin/model/)
+//
+// Built with tools/lib/skin.mjs: sculpted from distance fields, ONE skin from the scalp to the
+// fingertips, every corner following up to four joints (skinning), so the head, the neck, the waist,
+// the shoulders bend like a body. Centimetres here, metres in the file. Faces +Z, stands on y = 0,
+// +X is HIS left. The bind pose is an A-pose: every joint's rest turn is none.
+//
+// Joints: root > pelvis > spine > chest > neck > head > ear_l, ear_r
+//         chest > shoulder_l > elbow_l > wrist_l > grip_l   (and _r)
+//         pelvis > hip_l > knee_l > ankle_l                 (and _r)
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { Palette, Part, blob, tubeAlong, capsule, add, sub, mul, dot, cross, len, unit, lerp, basis, rotX } from './lib/soft.mjs';
+import { sstep, smin, smax, mix3, clamp01, noise3, fbm3, sSphere, sEll, sCap, snap, grad, sculptBand, clipPart, edgeLoops, creaseShade, qId, qAxis, qMul, qRot, Skeleton, saveSkinned } from './lib/skin.mjs';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const game = process.argv.includes('--game'), NAME = 'roblin';
+const outDir = game ? path.join(root, 'assets', 'models') : path.join(root, 'tests', 'screens', NAME, 'model');
+const S = 0.01; // centimetres -> metres
+const CELL = { skin: 0.66, jeans: 1.0, boots: 0.85, shirt: 0.85 }; // the size of a face on each sculpted piece (cm)
+const X = [1, 0, 0], Y = [0, 1, 0], Z = [0, 0, 1];
+const ax = (p) => [Math.abs(p[0]), p[1], p[2]]; // the body is built for his left and mirrored
+const mir = (p) => [-p[0], p[1], p[2]];
+
+// ------------------------------------------------------------------ colours (numbered: a shape carries its colour's number)
+const COL = {}, RGB = [];
+for (const [n, h] of Object.entries({
+  skin: 0x8ea63a, skinDark: 0x5f7a2b, lid: 0x6d8430, blotch: 0x6f5f2c, nose: 0xb46c4c, earIn: 0xb9705a, lip: 0x5d7029, mouth: 0x42201a, nail: 0x3d3622,
+  tooth: 0xe6d49a, hair: 0x3a3022, eye: 0xe9c23f, pupil: 0x14100c,
+  shirt: 0xd2c6a4, stain: 0x8f6a44, denim: 0x2a3454, denimWorn: 0x586a8a, pad: 0x323c54, tech: 0x24283a, stitch: 0xb58a4c, dirt: 0x6a543a, fray: 0xb9a584,
+  boot: 0x2b2a2b, sole: 0x1c1b1d, scuff: 0x6d6258, leather: 0x70482a, leatherDark: 0x4a2f1c, metal: 0x9a9c98, rust: 0x8a4f2a, glow: 0x4fe6d8,
+})) { COL[n] = RGB.length; RGB.push([(h >> 16) & 255, (h >> 8) & 255, h & 255]); }
+const C = (n) => { if (COL[n] === undefined) throw new Error('no colour ' + n); return [COL[n], 0]; };
+const rgb = (n) => RGB[COL[n]];
+
+// ------------------------------------------------------------------ the joints (bind pose, cm)
+const SH = [13.5, 80, 0], EL = [27, 63.9, 0], WR = [39, 48.7, 5]; // his left shoulder, elbow, wrist
+const HIP = [10, 50, 0], KNEE = [12.8, 30.5, 1.5], ANK = [14.2, 11, 0];
+const HS = 1.12, HPIV = [0, 91, 1]; // the head is modelled at one size and worn bigger (the concept's head is a third of him): its own space <-> the world
+const hR = (p) => [HPIV[0] + (p[0] - HPIV[0]) / HS, HPIV[1] + (p[1] - HPIV[1]) / HS, HPIV[2] + (p[2] - HPIV[2]) / HS], hW = (p) => [HPIV[0] + (p[0] - HPIV[0]) * HS, HPIV[1] + (p[1] - HPIV[1]) * HS, HPIV[2] + (p[2] - HPIV[2]) * HS];
+const dU = unit(sub(EL, SH)), dF = unit(sub(WR, EL));
+const hFz = unit(sub(Z, mul(dF, dF[2]))), hPn = cross(dF, hFz); // the hand: its width (thumb side, forward) and the way the palm faces (in, to the leg)
+const EAR0 = [12, 104.5, -1], e1 = unit([0.93, 0.3, -0.22]), e2 = unit(sub(Y, mul(e1, e1[1]))), e3 = cross(e1, e2), EARL = 24; // the ear: its root, length axis, height axis, the way it faces
+const GRIP = add(WR, add(mul(dF, 6.8), mul(hPn, 2.9)));
+const joints = [
+  { name: 'root', parent: null, at: [0, 0, 0] },
+  { name: 'pelvis', parent: 'root', at: [0, 52, 0] }, { name: 'spine', parent: 'pelvis', at: [0, 60, 0] }, { name: 'chest', parent: 'spine', at: [0, 69, 0.5] },
+  { name: 'neck', parent: 'chest', at: [0, 84, -0.5] }, { name: 'head', parent: 'neck', at: [0, 90.5, 0.5] },
+  { name: 'ear_l', parent: 'head', at: hW(add(EAR0, mul(e1, 4))) }, { name: 'ear_r', parent: 'head', at: mir(hW(add(EAR0, mul(e1, 4)))) },
+  ...[['l', (p) => p], ['r', mir]].flatMap(([s, m]) => [
+    { name: 'shoulder_' + s, parent: 'chest', at: m(SH) }, { name: 'elbow_' + s, parent: 'shoulder_' + s, at: m(EL) }, { name: 'wrist_' + s, parent: 'elbow_' + s, at: m(WR) }, { name: 'grip_' + s, parent: 'wrist_' + s, at: m(GRIP) },
+    { name: 'hip_' + s, parent: 'pelvis', at: m(HIP) }, { name: 'knee_' + s, parent: 'hip_' + s, at: m(KNEE) }, { name: 'ankle_' + s, parent: 'knee_' + s, at: m(ANK) },
+  ]),
+];
+
+// ================================================================== the skin's shapes (for x >= 0; ax() mirrors)
+// trunk
+const fChest = sEll([0, 74, 0.5], [11.5, 9.5, 7.6]), fBack = sEll([0, 77, -3.2], [10, 7.5, 6]), fBelly = sEll([0, 63, 1.2], [9.8, 9.5, 7.6]), fPelvis = sEll([0, 54, 0], [10.2, 7, 7.3]);
+const fShoulder = sSphere(SH, 5), fClav = sCap([3, 84.3, -1], [12.5, 81.5, -0.5], 3.6, 3.8);
+const trunkOnly = (q) => { let d = smin(fChest(q), fBack(q), 4); d = smin(d, fBelly(q), 4); d = smin(d, fPelvis(q), 4); d = smin(d, fShoulder(q), 3); return smin(d, fClav(q), 3); };
+const neckF = sCap([0, 82, -1.5], [0, 93, 0.5], 4.9, 4.6);
+// arm and hand
+const fUpper = sCap(SH, EL, 4.4, 3.7), fBicep = sCap(add(add(SH, mul(dU, 4)), [0, 0, 0.9]), add(add(SH, mul(dU, 14)), [0, 0, 0.9]), 4.6, 4.2);
+const fFore = sCap(EL, WR, 4.2, 3.1), fForeB = sCap(add(EL, mul(dF, 2)), add(EL, mul(dF, 9)), 4.6, 3.9);
+const HP = (a, f, n) => add(WR, add(mul(dF, a), add(mul(hFz, f), mul(hPn, n)))); // a point in the hand: along it, across it (thumb side +), out of the palm
+const fPalm = sEll(HP(6, 0, 0.2), [2.6, 6.4, 5.4], basis(hPn, dF, hFz));
+const fingerCaps = [], NAILS = [];
+for (const [f, spread, L] of [[3.75, 0.27, 1], [0, 0, 1.08], [-3.75, -0.27, 0.92]]) {
+  const k0 = HP(10.2, f, 0.2), d1 = unit(add(add(dF, mul(hPn, 0.22)), mul(hFz, spread))), k1 = add(k0, mul(d1, 4.8 * L)), d2 = unit(add(add(dF, mul(hPn, 0.75)), mul(hFz, spread))), k2 = add(k1, mul(d2, 4.0 * L));
+  fingerCaps.push(sCap(k0, k1, 1.7, 1.55), sCap(k1, k2, 1.55, 1.25)); NAILS.push(add(k2, add(mul(d2, 0.7), mul(hPn, -0.9))));
+}
+{ const k0 = HP(3.8, 4.1, 0.6), d1 = unit(add(add(mul(hFz, 0.85), mul(dF, 0.5)), mul(hPn, 0.2))), k1 = add(k0, mul(d1, 4.6)), d2 = unit(add(add(mul(hFz, 0.45), mul(dF, 0.8)), mul(hPn, 0.45))), k2 = add(k1, mul(d2, 3.6));
+  fingerCaps.push(sCap(k0, k1, 2.1, 1.85), sCap(k1, k2, 1.85, 1.5)); NAILS.push(add(k2, add(mul(d2, 0.7), mul(hFz, 0.9)))); }
+const handF = (q) => { let d = fingerCaps[0](q); for (let k = 1; k < fingerCaps.length; k++) d = Math.min(d, fingerCaps[k](q)); return smin(fPalm(q), d, 1.6); };
+const armAll = (q) => smin(smin(smin(fUpper(q), fBicep(q), 2), smin(fFore(q), fForeB(q), 2), 2.2), handF(q), 2);
+// head
+const fCran = sEll([0, 106, 0.5], [14.5, 13, 14]), fJaw = sEll([0, 97.5, 3.5], [13.8, 10.5, 12.2]), fChin = sEll([0, 90, 9.5], [6.5, 4.5, 5]), fCheek = sSphere([9, 98.5, 10.5], 5.2);
+const fBrow = sCap([2.4, 109.4, 14.3], [10.6, 111.8, 11], 2.9, 1.9), fBridge = sCap([0, 108, 13.5], [0, 103, 19.5], 2.6, 3.6);
+const NOSE = [0, 101.6, 20.6], fBulb = sEll(NOSE, [5.4, 4.9, 5.8]), fWing = sSphere([3.9, 100.2, 18.6], 2.6);
+const EYE = [6.6, 106, 10.6], EYE_R = 3.6, fSocket = sSphere([6.6, 106.1, 11.3], 4.35);
+const LID_R = 3.98, lidUn = unit([-0.42, 1, 0.1]), lidLn = unit([0.1, -1, 0.12]), LID_U = 1.15, LID_L = 2.6; // the lids: caps of a ball round the eye, above / below a slanted line (the inner end lower: a scowl)
+const earUV = (q) => { const d = sub(q, EAR0); return [dot(d, e1), dot(d, e2), dot(d, e3)]; };
+const earShape = (u) => { const s = clamp01(u / EARL); return { s, h: 7.6 * Math.sin(Math.PI * s ** 0.6) ** 0.75 + 0.01, c: 2.5 * s * s, t: 1.75 - 0.6 * s }; };
+const fEar = (q) => {
+  const [u, v, w] = earUV(q), { s, h, c, t } = earShape(u), vv = Math.max(-1, Math.min(1, (v - c) / h));
+  const w0 = -3.0 * (1 - vv * vv) * Math.sin(Math.PI * s ** 0.8), r = t * 0.98; // cupped: the middle pushed back, the rim forward
+  const a = Math.abs(v - c) - (h - r), b = Math.abs(w - w0) - (t - r);
+  return Math.max(Math.hypot(Math.max(a, 0), Math.max(b, 0)) + Math.min(Math.max(a, b), 0) - r, -u - 3, u - EARL);
+};
+const faceBare = (q) => smin(smin(smin(fCran(q), fJaw(q), 4), fChin(q), 3), fCheek(q), 3); // the face without brow and nose
+const headBase = (q) => { let d = faceBare(q); d = smin(d, fBrow(q), 3.5); d = smin(d, fBridge(q), 2); d = smin(d, fBulb(q), 1.5); return smin(d, fWing(q), 1.2); };
+// the mouth: a crooked grin (his left corner higher), a lip ridge round an open slot
+const MOUTH = (() => {
+  const key = [[-10.2, 95.0], [-5.2, 93.0], [0, 92.5], [5.6, 93.6], [11.2, 97.2]], pts = [];
+  const cr = (a, b, c, d, t) => 0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t * t * t);
+  for (let k = 0; k < key.length - 1; k++) for (let j = 0; j < 4; j++) { const P = (i) => key[Math.max(0, Math.min(key.length - 1, i))]; pts.push([0, 1].map((c) => cr(P(k - 1)[c], P(k)[c], P(k + 1)[c], P(k + 2)[c], j / 4))); }
+  pts.push(key.at(-1));
+  return pts.map(([x, y]) => { let z = 30; while (z > 0 && faceBare(ax([x, y, z])) > 0) z -= 0.1; return [x, y, z - 0.2]; });
+})();
+const mouthAt = (t) => { const k = Math.min(MOUTH.length - 1.001, t * (MOUTH.length - 1)), i = Math.floor(k), u = k - i; return [0, 1, 2].map((c) => lerp(MOUTH[i][c], MOUTH[i + 1][c], u)); };
+const mouthTaper = (t) => Math.sin(Math.PI * clamp01(t)) ** 0.45;
+const chain = (pts, rOf, shift = [0, 0, 0]) => { const caps = pts.slice(1).map((p, k) => sCap(add(pts[k], shift), add(p, shift), rOf(k / (pts.length - 1)), rOf((k + 1) / (pts.length - 1)))); return (p) => { let d = 1e9; for (const c of caps) { const v = c(p); if (v < d) d = v; } return d; }; };
+const fLips = chain(MOUTH, (t) => 1.4 + 1.6 * mouthTaper(t)), slotR = (t) => 0.45 + 1.05 * mouthTaper(t);
+const fSlotA = chain(MOUTH, slotR, [0, 0, 1.7]), fSlotB = chain(MOUTH, slotR, [0, 0.1, -1.2]), fSlotC = chain(MOUTH, (t) => 0.6 + 1.8 * mouthTaper(t), [0, 0.2, -3.8]);
+const mouthF = (p) => Math.min(fSlotA(p), fSlotB(p), fSlotC(p));
+const headF = (p) => HS * headRaw(hR(p));
+const headRaw = (p) => {
+  const q = ax(p); let d = smin(headBase(q), fEar(q), 2.5);
+  d = smin(d, fLips(p), 2.2);
+  d = smax(d, -fSocket(q), 1.2);
+  return smax(d, -mouthF(p), 1.0);
+};
+const skinF = (p) => { const q = ax(p); return smin(smin(smin(trunkOnly(q), neckF(q), 3.5), armAll(q), 3), headF(p), 3.5); };
+
+// ================================================================== the jeans' shapes
+const jPelvis = sEll([0, 53, -0.5], [14.2, 7.6, 10]), jSeat = sEll([6, 50.5, -4.8], [7.5, 7, 6.4]);
+const jThigh = sCap([9.4, 50, 0], KNEE, 9.2, 8.0), jShin = sCap(KNEE, [14.3, 15, 0.3], 8.0, 8.8), jPad = sEll(add(KNEE, [0.3, 0.3, 6.7]), [5.4, 6, 2.8]);
+const jFolds = (p) => {
+  const stack = 0.45 * Math.sin(p[1] * 1.1 + 5 * noise3(p[0] * 0.1, p[1] * 0.03, p[2] * 0.1)) * sstep(16, 20, p[1]) * sstep(31, 24, p[1]); // the leg sags in a few folds onto the boot
+  return stack + 0.6 * (fbm3(p, 0.16, 2, 4) - 0.5);
+};
+const jeansF = (p) => { const q = ax(p); let d = smin(jPelvis(q), jSeat(q), 4); d = smin(d, smin(jThigh(q), jShin(q), 2.5), 4); d = smin(d, jPad(q), 1.0); return d - jFolds(p); };
+
+// ================================================================== the boots' shapes (his left; toes a little out)
+const BYAW = 0.2, BS = 1.22, bLocal = (q) => { const x = q[0] - ANK[0], z = q[2], c = Math.cos(BYAW), s = Math.sin(BYAW); return [(x * c - z * s) / BS, q[1] / BS, (x * s + z * c) / BS]; }; // the boot is modelled at one size and worn BS bigger
+const bToe = sEll([0, 6.0, 8.2], [6.1, 4.9, 7.3]), bInstep = sCap([0, 6.5, -3], [0, 5.8, 7], 5.7, 5.3), bHeel = sEll([0, 6.5, -4.6], [5.6, 6.3, 5.3]), bShaft = sCap([0, 8, -2.6], [0, 15, -2.9], 5.7, 6.0);
+const bUpper = (l) => smin(smin(bToe(l), bInstep(l), 2), smin(bHeel(l), bShaft(l), 2), 2);
+const bSole = (l) => {
+  const zc = Math.max(-4.5, Math.min(10, l[2])), r = lerp(5.9, 6.7, (zc + 4.5) / 14.5), a = Math.hypot(l[0], l[2] - zc) - r + 0.7, b = Math.abs(l[1] - 1.9) - 1.9 + 0.7;
+  return Math.hypot(Math.max(a, 0), Math.max(b, 0)) + Math.min(Math.max(a, b), 0) - 0.7;
+};
+const bootLocal = (l) => {
+  let d = smin(bUpper(l), bSole(l), 0.5);
+  d = smin(d, Math.max(Math.hypot(Math.max(bUpper(l), -9), l[2] - 5.6) - 0.5, 3.8 - l[1]), 0.4); // the toe cap's seam
+  d = smax(d, -Math.max(Math.abs(l[2] - 1.4) - 1.9, l[1] - 1.25), 0.4); // the arch between heel and tread
+  const zm = ((l[2] + 100.8) % 4.2) - 2.1;
+  return smax(d, -Math.max(Math.abs(zm) - 0.85, l[1] - 2.3, 4.5 - Math.abs(l[0])), 0.3); // lugs cut into the sole's edge
+};
+const bootF = (p) => BS * bootLocal(bLocal(ax(p)));
+
+// ================================================================== the vest
+const neckHole = sEll([0, 86, 1.5], [7, 11, 9.5], rotX(-0.35)), armHole = sCap([15, 82.5, 0], [15.3, 71.5, 0.3], 5.3, 5.6);
+const TEARS = [sEll([5.5, 65, 8], [2.7, 1.8, 5]), sEll([9.6, 62.5, 5], [1.5, 2.3, 5]), sEll([-8, 66, -8], [1.6, 2.2, 5])];
+const shirtF = (p) => {
+  const q = ax(p), off = 0.9 + 1.7 * sstep(68, 57, p[1]); // looser towards the hem
+  const drape = 0.55 * Math.sin(Math.atan2(p[0], p[2]) * 9 + 2.5 * noise3(p[0] * 0.2, 3, p[2] * 0.2)) * sstep(66, 57, p[1]);
+  return smin(trunkOnly(q) - off, jeansF(p) - 2.1, 2) - drape - 0.6 * (fbm3(p, 0.3, 2, 9) - 0.5);
+};
+const shirtMask = (p) => { // > 0 where there is cloth
+  const a = Math.atan2(p[0], p[2]), clear = Math.max(Math.exp(-((a / 0.45) ** 2)), Math.exp(-(((a + 1.12) / 0.5) ** 2))); // 1 over the buckle and over the hip module
+  const hem = 60 - 5.5 * sstep(0.5, 0.78, noise3(a * 2.3 + 20, 0.5, 9)) * (1 - clear) + 1.4 * (fbm3(p, 0.5, 2, 7) - 0.5) + 0.5 * Math.sin(a * 9 + 1.3);
+  let m = Math.min(neckHole(p), armHole(ax(p)), p[1] - hem);
+  for (const t of TEARS) m = Math.min(m, t(p) + 1.1 * (fbm3(p, 0.8, 2, 3) - 0.5));
+  return m;
+};
+
+// everything solid, for the shade in the creases
+const solidF = (p) => Math.min(skinF(p), jeansF(p), bootF(p));
+
+// ================================================================== which joints a corner follows
+const softmin = (ds, tau = 1.3) => { const m = Math.min(...ds), w = ds.map((d) => Math.exp(-(d - m) / tau)), t = w.reduce((a, b) => a + b, 0); return w.map((x) => x / t); };
+const nEl = unit(add(dU, dF)), nKn = unit(add(unit(sub(KNEE, HIP)), unit(sub(ANK, KNEE)))), dShin = unit(sub(ANK, KNEE));
+// the body: trunk, neck, head, arm - whichever shape the corner belongs to, blended where they meet.
+// armK: how much of the arm's pull is kept (the vest's straps follow the chest more than the arm);
+// off: how far outside the trunk this surface lies
+function bodyW(p, { armK = 1, off = 0 } = {}) {
+  const s = p[0] >= 0 ? 'l' : 'r', q = ax(p);
+  let [gT, gN, gH, gA] = softmin([trunkOnly(q) - off, neckF(q), headF(p), armAll(q)]);
+  gT += gA * (1 - armK); gA *= armK;
+  const wS = sstep(55.5, 64.5, p[1]), wC = sstep(64.5, 73.5, p[1]);
+  const wf = sstep(-3, 3, dot(sub(q, EL), nEl)), wh = sstep(-2, 2, dot(sub(q, WR), dF));
+  const qh = ax(hR(p)), we = gH * sstep(3.5, 10, earUV(qh)[0]) * (qh[0] > 13 ? 1 : 0);
+  return [['pelvis', gT * (1 - wS)], ['spine', gT * wS * (1 - wC)], ['chest', gT * wS * wC], ['neck', gN], ['head', gH - we], ['ear_' + s, we],
+    ['shoulder_' + s, gA * (1 - wf)], ['elbow_' + s, gA * wf * (1 - wh)], ['wrist_' + s, gA * wf * wh]];
+}
+function legW(p) {
+  const s = p[0] >= 0 ? 'l' : 'r', o = s === 'l' ? 'r' : 'l', q = ax(p);
+  const wl = sstep(-2, 6, Math.min(jPelvis(q), jSeat(q)) - Math.min(jThigh(q), jShin(q))) * sstep(58, 50, p[1]); // the waistband stays with the pelvis
+  const own = wl * (0.5 + 0.5 * sstep(0, 2.5, q[0])), wk = sstep(-3.5, 3.5, dot(sub(q, KNEE), nKn)), wa = sstep(-2.5, 2.5, dot(sub(q, ANK), dShin));
+  return [['pelvis', 1 - wl], ['hip_' + s, own * (1 - wk)], ['knee_' + s, own * wk * (1 - wa)], ['ankle_' + s, own * wk * wa], ['hip_' + o, wl - own]];
+}
+const bootW = (p) => { const s = p[0] >= 0 ? 'l' : 'r', w = sstep(10.5, 17, p[1]); return [['ankle_' + s, 1 - w], ['knee_' + s, w]]; };
+const only = (j) => () => [[j, 1]];
+
+// ================================================================== paint (colour per corner, 0..255)
+const lit = (c, p, n, F = solidF, deep = 0.5) => { const sh = creaseShade(F, p, n), k = (1 - deep + deep * sh) * (0.93 + 0.1 * n[1]); return [c[0] * k, c[1] * k * (0.97 + 0.03 * sh), c[2] * k * (0.94 + 0.06 * sh)]; }; // darker and a little warmer in the creases, lighter on top
+const NAILS_ALL = [...NAILS, ...NAILS.map(mir)];
+function paintSkin(p, n) {
+  const q = ax(p);
+  let c = mix3(rgb('skin'), rgb('skinDark'), sstep(0.35, 0.75, fbm3(p, 0.11, 3, 1)) * 0.75);
+  c = mix3(c, rgb('blotch'), sstep(0.6, 0.68, fbm3(p, 0.2, 3, 5)) * 0.7); // the brown patches
+  c = mix3(c, [c[0] * 1.12, c[1] * 1.1, c[2] * 0.95], sstep(0.55, 0.8, noise3(p[0] * 1.3, p[1] * 1.3, p[2] * 1.3)) * 0.5); // fine speckle
+  if (p[1] > 86) { // the head, in its own space
+    const ph = hR(p), qh = ax(ph), nose = Math.min(fBulb(qh), fWing(qh), fBridge(qh) + 1.6);
+    c = mix3(c, mix3(rgb('nose'), [150, 84, 60], sstep(0.4, 0.7, fbm3(p, 0.5, 2, 2))), sstep(2.4, -0.4, nose));
+    const [eu, ev] = earUV(qh), es = earShape(eu);
+    if (qh[0] > 13 && eu > 2) c = mix3(c, rgb('earIn'), sstep(0.15, 0.5, dot(n, [Math.sign(p[0]) * e3[0], e3[1], e3[2]])) * sstep(1.0, 0.72, Math.abs(ev - es.c) / es.h) * sstep(2, 6, eu) * sstep(EARL, EARL - 4, eu) * 0.85);
+    c = mix3(c, rgb('lip'), sstep(3.4, 2.2, fLips(ph)) * (ph[2] > 6 ? 0.6 : 0));
+    c = mix3(c, rgb('mouth'), sstep(0.7, 0.1, mouthF(ph)));
+  }
+  for (const a of NAILS_ALL) c = mix3(c, rgb('nail'), sstep(1.0, 0.65, len(sub(p, a))));
+  return lit(c, p, n, solidF, 0.55);
+}
+function paintShirt(p, n) {
+  let c = mix3(rgb('shirt'), [186, 172, 138], sstep(0.4, 0.7, fbm3(p, 0.14, 3, 11)) * 0.7);
+  c = mix3(c, rgb('stain'), sstep(0.58, 0.72, fbm3(p, 0.19, 3, 13)) * 0.6);
+  c = mix3(c, rgb('dirt'), sstep(62, 53, p[1]) * 0.3 + sstep(1.6, 0, shirtMask(p)) * 0.3); // grubby towards the hem and along every torn edge
+  return lit(c, p, n, (x) => Math.min(solidF(x) + 0.4, shirtF(x) + 1.2), 0.45);
+}
+function paintJeans(p, n, base) {
+  if (base === COL.stitch) return lit(rgb('stitch'), p, n, solidF, 0.3);
+  const q = ax(p), pad = sstep(0.75, 0.25, jPad(q)), back = sstep(-1, -6, p[2] - KNEE[2]) * sstep(8, 2, Math.abs(p[1] - KNEE[1])) * 0.8;
+  let c = mix3(rgb('denim'), [52, 62, 92], sstep(0.4, 0.7, fbm3(p, 0.13, 3, 21)));
+  c = mix3(c, rgb('denimWorn'), sstep(0.5, 0.75, fbm3(p, 0.09, 2, 23)) * sstep(-2, 5, n[2] * 6 + 1) * sstep(20, 34, p[1]) * 0.75); // faded on the fronts of the thighs
+  c = mix3(c, rgb('tech'), back * (1 - pad)); // the flexible charcoal fabric behind the knee
+  c = mix3(c, mix3(rgb('pad'), [86, 96, 118], sstep(0.45, 0.7, fbm3(p, 0.4, 2, 25))), pad);
+  c = mix3(c, rgb('fray'), sstep(0.74, 0.8, fbm3(p, 0.2, 3, 27)) * sstep(20, 28, p[1]) * sstep(54, 48, p[1]) * 0.75); // a few worn-through spots
+  c = mix3(c, rgb('dirt'), (sstep(24, 13, p[1]) * 0.55 + pad * 0.25) * sstep(0.3, 0.6, fbm3(p, 0.25, 2, 29)));
+  return lit(c, p, n, solidF, 0.5);
+}
+function paintBoot(p, n) {
+  const l = bLocal(ax(p)), sole = sstep(3.9, 3.3, l[1]);
+  let c = mix3(rgb('boot'), [58, 54, 52], sstep(0.4, 0.7, fbm3(p, 0.25, 3, 31)));
+  c = mix3(c, rgb('scuff'), sstep(0.5, 0.8, fbm3(p, 0.35, 3, 33)) * sstep(4, 11, l[2]) * 0.45); // a scuffed toe
+  c = mix3(c, rgb('sole'), sole);
+  c = mix3(c, rgb('dirt'), sstep(9, 1, p[1]) * sstep(0.35, 0.65, fbm3(p, 0.3, 2, 35)) * 0.75);
+  return lit(c, p, n, solidF, 0.5);
+}
+const paintFlat = (deep = 0.4, speck = 0.12) => (p, n, base) => { const c = RGB[base], k = 1 - speck + 2 * speck * fbm3(p, 0.7, 2, base); return lit([c[0] * k, c[1] * k, c[2] * k], p, n, solidF, deep); };
+const paintMetal = (p, n, base) => { let c = mix3(RGB[base], [70, 72, 72], sstep(0.45, 0.75, fbm3(p, 0.9, 2, 41)) * 0.6); c = mix3(c, rgb('rust'), sstep(0.62, 0.72, fbm3(p, 0.6, 3, 43)) * 0.85); return lit(c, p, n, solidF, 0.3); };
+const paintEye = (p, n) => { const s = Math.sign(p[0]), d = unit(sub(p, hW([s * EYE[0], EYE[1], EYE[2]]))), g = unit([-s * 0.12, -0.2, 1]), a = Math.acos(Math.min(1, dot(d, g))); let c = mix3(rgb('eye'), [205, 140, 40], sstep(0.5, 1.0, a)); c = mix3(c, rgb('pupil'), sstep(0.43, 0.37, a)); return c; };
+
+// ================================================================== meshing
+const t0 = Date.now(), tick = (m) => console.log(((Date.now() - t0) / 1000).toFixed(1) + ' s  ' + m);
+const skin = new Part(); sculptBand(skin, skinF, [-60, 26, -20], [60, 128, 33], CELL.skin, C('skin')); tick('skin sculpted: ' + skin.tris);
+const jeans = new Part(); sculptBand(jeans, jeansF, [-28, 10, -16], [28, 64, 16], CELL.jeans, C('denim')); tick('jeans: ' + jeans.tris);
+const boots = new Part(); sculptBand(boots, bootF, [-29, -1.6, -17], [29, 28, 26], CELL.boots, C('boot')); tick('boots: ' + boots.tris);
+const shirt = new Part(); sculptBand(shirt, shirtF, [-21, 48, -17], [21, 90, 16], CELL.shirt, C('shirt')); tick('vest: ' + shirt.tris);
+clipPart(shirt, shirtMask);
+clipPart(jeans, (p) => p[1] - (15.6 + 1.3 * (fbm3(p, 0.7, 2, 51) - 0.5))); // a frayed hem
+clipPart(skin, (p) => Math.min(Math.max(2.5 - shirtMask(p), shirtF(p) + 0.35), jeansF(p) + 0.4)); // what the vest and the jeans hide is not drawn
+tick('cut: skin ' + skin.tris + ', vest ' + shirt.tris + ', jeans ' + jeans.tris);
+
+// the vest's ribbed binding round the neck and the armholes (not the torn hem)
+const binding = new Part();
+for (const L of edgeLoops(shirt, 0.7)) {
+  const c = mul(L.pts.reduce((s, p) => add(s, p), [0, 0, 0]), 1 / L.pts.length);
+  if (c[1] < 70 || L.length < 20) continue;
+  tubeAlong(binding, L.pts, L.nrm, [0.42, 0.5], C('shirt'), { nu: 6, closed: true });
+}
+
+// seams on the jeans: thin raised stitching laid on the surface
+const seams = new Part();
+const seamOn = (pts, closed = false, sec = [0.15, 0.27]) => { const on = pts.map((p) => snap(jeansF, p)), nr = on.map((p) => grad(jeansF, p)); tubeAlong(seams, on.map((p, k) => add(p, mul(nr[k], 0.06))), nr, sec, C('stitch'), { nu: 5, closed }); };
+const legAxis = (y) => (y > KNEE[1] ? [0, 1, 2].map((c) => lerp(KNEE[c], HIP[c], (y - KNEE[1]) / (HIP[1] - KNEE[1]))) : [0, 1, 2].map((c) => lerp(ANK[c], KNEE[c], (y - ANK[1]) / (KNEE[1] - ANK[1]))));
+for (const m of [(p) => p, mir]) {
+  { const pts = []; for (let y = 54; y >= 18; y -= 1.5) { const a = legAxis(Math.min(y, 50)); pts.push(m([a[0] + 13, y, a[2] - 0.5])); } seamOn(pts); } // down the outside of the leg
+  { const pts = []; for (let a = -1.45; a <= 1.91; a += 0.1) pts.push(m([11.2 + 12 * Math.sin(a), 42.6 - 2.6 * Math.cos(a), 0.8 + 12 * Math.cos(a)])); seamOn(pts); } // the curved panel seam round the thigh
+  { const pts = []; for (let k = 0; k < 20; k++) { const t = (k / 20) * Math.PI * 2; pts.push(m(add(KNEE, [0.3 + 5.9 * Math.cos(t), 0.3 + 6.5 * Math.sin(t), 10]))); } seamOn(pts, true); } // round the knee panel
+  { const pts = []; for (let k = 0; k < 20; k++) { const t = (k / 20) * Math.PI * 2, sq = (v) => Math.sign(v) * Math.abs(v) ** 0.55; pts.push(m([7 + 3.2 * sq(Math.cos(t)), 49.2 + 3.3 * sq(Math.sin(t)), -15])); } seamOn(pts, true); } // a back pocket
+}
+{ const pts = []; for (let y = 56; y >= 49.5; y -= 1.3) pts.push([1.1 + 1.6 * sstep(53, 49.5, y) ** 2 * -1, y, 13]); seamOn(pts); } // the fly
+
+// the belt, its loops, the buckle, the hip module
+const radial = (F, y, a, r0 = 30) => { let R = r0; while (R > 0 && F([Math.sin(a) * R, y, Math.cos(a) * R]) > 0) R -= 0.4; let lo = R, hi = R + 0.4; for (let k = 0; k < 14; k++) { const mid = (lo + hi) / 2; if (F([Math.sin(a) * mid, y, Math.cos(a) * mid]) > 0) hi = mid; else lo = mid; } return lo; };
+const waistF = (p) => Math.min(jeansF(p), trunkOnly(ax(p))), BELT_Y = 57.3;
+const beltAt = (a, out = 0, dy = 0) => { const R = radial(waistF, BELT_Y, a) + out; return [Math.sin(a) * R, BELT_Y + dy, Math.cos(a) * R]; };
+const belt = new Part(), loops = new Part(), metal = new Part(), glow = new Part();
+{ const N = 72, as = Array.from({ length: N }, (_, k) => (k / N) * Math.PI * 2);
+  tubeAlong(belt, as.map((a) => beltAt(a, 0.5)), as.map((a) => [Math.sin(a), 0, Math.cos(a)]), [0.6, 1.45], C('leather'), { nu: 10, closed: true });
+  for (const dy of [-1.05, 1.05]) tubeAlong(belt, as.map((a) => beltAt(a, 1.05, dy)), as.map((a) => [Math.sin(a), 0, Math.cos(a)]), [0.14, 0.16], C('leatherDark'), { nu: 4, closed: true }); // stitching along both edges
+  for (const a of [0.62, -0.62, 2.25, -2.25, Math.PI]) { const r = [Math.sin(a), 0, Math.cos(a)], pts = [-2.3, -1.6, -0.6, 0.6, 1.6, 2.3].map((dy) => add(beltAt(a, 0), add(mul(r, Math.abs(dy) > 2 ? -0.2 : 1.25), [0, dy, 0]))); tubeAlong(loops, pts, pts.map(() => r), [0.28, 0.75], C('denim'), { nu: 6 }); } // belt loops
+  // the buckle: a square steel frame, a prong, on the front
+  { const c = beltAt(0, 1.35), n = 20, sq = (v) => Math.sign(v) * Math.abs(v) ** 0.4, pts = Array.from({ length: n }, (_, k) => { const t = (k / n) * Math.PI * 2; return add(c, [3.0 * sq(Math.cos(t)), 2.4 * sq(Math.sin(t)), 0]); });
+    tubeAlong(metal, pts, pts.map(() => Z), [0.55, 0.6], C('metal'), { nu: 8, closed: true });
+    capsule(metal, add(c, [-2.6, 0, 0.25]), add(c, [0.6, 0, 0.5]), 0.36, C('metal'), { nu: 8, nv: 6 });
+    blob(metal, add(c, [0, 0, -0.35]), [2.6, 1.9, 0.35], C('leatherDark'), { e: 0.5, nu: 12, nv: 6 }); }
+  // the utility module on his right hip: a worn metal box hung from the belt, a small cyan status light
+  { const a = -1.12, r = [Math.sin(a), 0, Math.cos(a)], t = [Math.cos(a), 0, -Math.sin(a)], M = basis(t, Y, r), c = add(beltAt(a, 0), add(mul(r, 1.9), [0, -3.4, 0])), L = (x, y, z) => add(c, add(mul(t, x), add([0, y, 0], mul(r, z))));
+    blob(metal, c, [2.5, 3.0, 1.6], C('metal'), { e: 0.32, nu: 24, nv: 12, M });
+    blob(metal, L(0, 0.2, 1.35), [1.9, 2.3, 0.5], C('metal'), { e: 0.35, nu: 16, nv: 6, M }); // a raised lid
+    for (const [x, y] of [[-1.8, 2.3], [1.8, 2.3], [-1.8, -2.3], [1.8, -2.3]]) blob(metal, L(x, y, 1.5), [0.3, 0.3, 0.22], C('metal'), { nu: 8, nv: 5, M }); // rivets
+    blob(belt, L(0, 3.2, 0.2), [1.5, 1.9, 0.7], C('leatherDark'), { e: 0.5, nu: 12, nv: 6, M }); // the strap it hangs by
+    blob(glow, L(0.9, -1.2, 1.75), [0.62, 0.36, 0.22], C('glow'), { e: 0.6, nu: 10, nv: 5, M });
+    blob(metal, L(0.9, -1.2, 1.55), [0.95, 0.65, 0.28], C('leatherDark'), { e: 0.5, nu: 10, nv: 5, M }); } // the light's dark surround
+}
+
+// eyes, teeth, hair
+const eyes = new Part(), bits = new Part();
+const GAZE = (s) => unit([-s * 0.12, -0.2, 1]), lids = new Part();
+for (const s of [1, -1]) {
+  const c = [s * EYE[0], EYE[1], EYE[2]], g = GAZE(s), gx = unit(cross(Y, g));
+  blob(eyes, c, [EYE_R, EYE_R, EYE_R], C('eye'), { nu: 24, nv: 24, M: basis(gx, g, cross(gx, g)) });
+  for (const [n0, h] of [[lidUn, LID_U], [lidLn, LID_L]]) {
+    const n = [s * n0[0], n0[1], n0[2]], cap = new Part(); blob(cap, c, [LID_R, LID_R, LID_R], C('lid'), { nu: 26, nv: 16 });
+    clipPart(cap, (p) => dot(sub(p, c), n) - h);
+    for (const L of edgeLoops(cap, 0.6)) tubeAlong(cap, L.pts, L.nrm, [0.34, 0.3], C('lid'), { nu: 6, closed: true }); // a rounded rim
+    lids.pos.push(...cap.pos); lids.nrm.push(...cap.nrm); lids.uv.push(...cap.uv); lids.idx.push(...cap.idx.map((i) => i + lids.count - cap.count));
+  }
+}
+{ const tooth = (t, up, w, h, lean) => { const c = mouthAt(t), tn = unit(sub(mouthAt(t + 0.03), mouthAt(t - 0.03))), nrm = unit(cross(tn, Y)), yy = unit(add(Y, mul(tn, lean))), xx = unit(cross(yy, nrm)), k = mouthTaper(t);
+    blob(bits, add(c, [0, up ? 0.15 + 0.3 * k : -0.9 - 0.45 * k, up ? 0.35 : 0]), [w, h, 0.85], C('tooth'), { e: 0.5, nu: 12, nv: 8, M: basis(xx, yy, cross(xx, yy)) }); };
+  tooth(0.2, true, 1.0, 1.2, 0.1); tooth(0.33, true, 1.3, 1.5, -0.05); tooth(0.47, true, 1.4, 1.65, 0.04); tooth(0.62, true, 1.35, 1.55, -0.07); tooth(0.78, true, 1.05, 1.2, 0.1);
+  tooth(0.4, false, 0.95, 0.95, -0.1); tooth(0.7, false, 0.9, 0.9, 0.12); }
+{ const cc = [0, 106, 0.5], rr = [14.5, 13, 14];
+  for (const [dx, dz, L, bx, bz] of [[0, -0.1, 6.5, 0.2, 0.5], [0.16, 0.05, 5.5, 0.5, 0.3], [-0.14, 0.02, 6, -0.5, 0.4], [0.07, -0.25, 7, 0.3, -0.5], [-0.08, -0.28, 6.2, -0.3, -0.6], [0.22, -0.2, 4.6, 0.6, -0.2], [-0.24, -0.14, 4.8, -0.6, 0.1], [0.02, 0.16, 4.2, 0.1, 0.7], [-0.03, -0.42, 5.4, 0.1, -0.7]]) {
+    const d = unit([dx, 1, dz]), k = 1 / Math.hypot(d[0] / rr[0], d[1] / rr[1], d[2] / rr[2]), b0 = add(cc, mul(d, k - 0.6)), bend = [bx, 0, bz];
+    const pts = [0, 0.25, 0.5, 0.75, 1].map((t) => add(b0, add(mul(d, L * t), mul(bend, L * 0.45 * t * t))));
+    tubeAlong(bits, pts, pts.map(() => unit(cross(d, [1, 0, 0.3]))), (t) => { const r = 0.6 * (1 - t) ** 0.8 + 0.07; return [r, r]; }, C('hair'), { nu: 6 });
+  } }
+for (const part of [eyes, bits, lids]) for (let k = 0; k < part.pos.length; k += 3) { const w = hW([part.pos[k], part.pos[k + 1], part.pos[k + 2]]); part.pos[k] = w[0]; part.pos[k + 1] = w[1]; part.pos[k + 2] = w[2]; }
+tick('details built');
+
+// ================================================================== the skeleton, poses, clips
+const sk = new Skeleton(joints), B = sk.by;
+const hinge = (u, l, e) => unit(cross(sub(B[l].at, B[u].at), sub(B[e].at, B[l].at))); // the axis a knee or an elbow bends about (+: more bent)
+const ELB = { l: hinge('shoulder_l', 'elbow_l', 'wrist_l'), r: hinge('shoulder_r', 'elbow_r', 'wrist_r') };
+const pulse = (t, a, b) => (t <= a || t >= b ? 0 : Math.sin((Math.PI * (t - a)) / (b - a)) ** 2);
+const wave = (t, a, b) => { if (t <= a || t >= b) return 0; const u = (t - a) / (b - a); return Math.sin(2 * Math.PI * u) * sstep(0, 0.15, u) * sstep(1, 0.85, u); };
+// feet: { l: { p: ankle, q: the foot's turn }, r: ... } - the legs are solved to them, so the feet stay where they are put
+function finish(turn, move, feet = {}) {
+  for (const s of ['l', 'r']) {
+    const f = feet[s] || {}, p = f.p || B['ankle_' + s].at;
+    sk.reach(turn, move, 'hip_' + s, 'knee_' + s, 'ankle_' + s, p, f.pole || [s === 'l' ? 0.3 : -0.3, 0, 1]);
+    sk.face(turn, move, 'ankle_' + s, f.q || qId);
+  }
+  return { turn, move };
+}
+const split = (axis, a, parts) => parts.map((k) => qAxis(axis, a * k));
+function stance() {
+  const turn = {}, move = { pelvis: [1, -7.5, -1] };
+  turn.pelvis = qMul(qAxis(Y, 0.18), qAxis(X, 0.1));
+  turn.spine = qAxis(X, 0.2); turn.chest = qMul(qAxis(Y, 0.2), qAxis(X, 0.2));
+  turn.neck = qMul(qAxis(Y, 0.1), qAxis(X, -0.14)); turn.head = qMul(qAxis(Y, 0.16), qAxis(X, -0.26));
+  turn.ear_l = qAxis(Y, -0.12); turn.ear_r = qAxis(Y, 0.18);
+  turn.shoulder_r = qMul(qAxis(Z, -0.3), qAxis(X, 0.15)); turn.elbow_r = qAxis(ELB.r, 0.75); turn.wrist_r = qAxis(mir(hFz), -0.25);
+  const W = sk.world(turn, move);
+  sk.reach(turn, move, 'shoulder_l', 'elbow_l', 'wrist_l', add(W.shoulder_l.p, mul(unit([0.8, -0.18, 0.62]), 35)), [0.5, -1, -0.3]);
+  turn.wrist_l = qAxis(hFz, 0.2);
+  return finish(turn, move, { l: { p: [18, 11, 6], q: qAxis(Y, 0.4) }, r: { p: [-16, 11, -5], q: qAxis(Y, -0.3) } });
+}
+// every joint worked in turn, to judge the rig: head, neck, waist and chest, shoulders, elbows, wrists, a squat (hips, knees, ankles), a leg lifted, the ears
+const RIG = 12;
+function rigTest(t) {
+  const turn = {}, move = {};
+  const hy = 1.15 * wave(t, 0, 1.6), hp = 0.5 * wave(t, 1.6, 2.6), hr = 0.36 * wave(t, 2.6, 3.4);
+  turn.neck = qMul(qAxis(Y, hy * 0.4), qMul(qAxis(X, hp * 0.4), qAxis(Z, hr * 0.4))); turn.head = qMul(qAxis(Y, hy * 0.6), qMul(qAxis(X, hp * 0.6), qAxis(Z, hr * 0.6)));
+  const ty = 0.95 * wave(t, 3.4, 5.0), tb = 0.5 * pulse(t, 5.0, 6.0), sq = pulse(t, 8.0, 9.2), lift = pulse(t, 9.2, 10.4);
+  turn.spine = qMul(qAxis(Y, ty * 0.45), qAxis(X, tb * 0.5)); turn.chest = qMul(qAxis(Y, ty * 0.55), qAxis(X, tb * 0.5));
+  const A = pulse(t, 6.0, 8.0), bend = 1.5 * pulse(t, 6.35, 7.65);
+  turn.shoulder_l = qAxis(X, -1.35 * A); turn.shoulder_r = qAxis(Z, -0.95 * A);
+  turn.elbow_l = qAxis(ELB.l, bend); turn.elbow_r = qAxis(ELB.r, bend);
+  turn.wrist_l = qAxis(hFz, 0.7 * wave(t, 6.2, 7.8)); turn.wrist_r = qAxis(mir(dF), 0.9 * wave(t, 6.2, 7.8));
+  move.pelvis = [-3.5 * lift, -13 * sq, -3 * sq]; turn.pelvis = qAxis(X, 0.28 * sq);
+  const ear = 0.5 * wave(t, 10.4, RIG); turn.ear_l = qAxis(Y, ear); turn.ear_r = qAxis(Y, -ear);
+  return finish(turn, move, { l: { p: add(ANK, [2 * lift, 17 * lift, 15 * lift]), q: qAxis(X, 0.55 * lift) } });
+}
+const ST = stance();
+const clips = [
+  { name: 'stance', num: 0, duration: 0.2, fps: 10, pose: () => ST },
+  { name: 'rig_test', num: 22, duration: RIG, fps: 30, pose: rigTest },
+];
+
+// measured, not trusted (docs/character-modeling.md): the boots' lowest point through each clip, and the biggest turn of any joint in one frame
+{ const bw = []; for (let i = 0; i < boots.count; i += 3) { const p = [boots.pos[i * 3], boots.pos[i * 3 + 1], boots.pos[i * 3 + 2]]; if (p[1] < 4) bw.push([p, bootW(p)]); }
+  for (const c of clips) {
+    let lo = Infinity, hi = -Infinity, snapMax = 0, prev = null; const n = Math.round(c.duration * 30);
+    for (let k = 0; k <= n; k++) {
+      const { turn, move } = c.pose((k / n) * c.duration), W = sk.world(turn, move); let low = Infinity;
+      for (const [p, w] of bw) { let y = 0; for (const [j, x] of w) y += x * add(W[j].p, qRot(W[j].q, sub(p, B[j].at)))[1]; if (y < low) low = y; }
+      const lowL = Math.min(...bw.filter(([p]) => p[0] < 0).map(([p, w]) => w.reduce((s2, [j, x]) => s2 + x * add(W[j].p, qRot(W[j].q, sub(p, B[j].at)))[1], 0))); // the standing (right) foot alone
+      lo = Math.min(lo, lowL); hi = Math.max(hi, lowL);
+      if (prev) for (const j of Object.keys(turn)) { const a = turn[j], b = prev[j] || qId, d = Math.abs(a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3]); snapMax = Math.max(snapMax, 2 * Math.acos(Math.min(1, d))); }
+      if (process.env.SNAP && prev) for (const j of Object.keys(turn)) { const a = turn[j], b = prev[j] || qId, d = Math.abs(a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3]), deg = (2 * Math.acos(Math.min(1, d)) * 180) / Math.PI; if (deg > 12) console.log('  ', c.name, k, j, deg.toFixed(1)); }
+      prev = turn; void low;
+    }
+    console.log(`clip ${c.name}: the standing boot's lowest point ${lo.toFixed(2)} .. ${hi.toFixed(2)} cm; biggest joint turn in a frame ${((snapMax * 180) / Math.PI).toFixed(1)} deg`);
+  } }
+
+// ================================================================== the cloth picture (a small repeating weave) and the file
+const cloth = new Palette(128);
+for (let y = 0; y < 128; y++) for (let x = 0; x < 128; x++) {
+  const warp = 0.5 + 0.5 * Math.sin((x * Math.PI * 2) / 8), weft = 0.5 + 0.5 * Math.sin((y * Math.PI * 2) / 8), over = ((Math.floor(x / 4) + Math.floor(y / 4)) & 1) ? warp : weft;
+  const v = 0.8 + 0.2 * over ** 0.7 - 0.07 * noise3((x % 128) * 0.9, (y % 128) * 0.9, 3) * (x < 120 && y < 120 ? 1 : 0.5);
+  cloth.put(x, y, [255 * v, 255 * v, 255 * v]);
+}
+const materials = [
+  { name: 'skin', gltf: { pbrMetallicRoughness: { metallicFactor: 0, roughnessFactor: 0.6 } } },
+  { name: 'cloth', cloth: true, gltf: { doubleSided: true, pbrMetallicRoughness: { metallicFactor: 0, roughnessFactor: 0.92 } } },
+  { name: 'leather', gltf: { pbrMetallicRoughness: { metallicFactor: 0, roughnessFactor: 0.52 } } },
+  { name: 'metal', gltf: { pbrMetallicRoughness: { metallicFactor: 0.9, roughnessFactor: 0.42 } } },
+  { name: 'eye', gltf: { pbrMetallicRoughness: { metallicFactor: 0, roughnessFactor: 0.08 } } },
+  { name: 'glow', gltf: { emissiveFactor: [0.25, 1, 0.92], pbrMetallicRoughness: { metallicFactor: 0, roughnessFactor: 0.4 } } },
+];
+const vestW = (p) => bodyW(p, { armK: 0.4, off: 1.2 });
+const surfaces = [
+  { name: 'skin', part: skin, mat: 'skin', weights: bodyW, paint: paintSkin },
+  { name: 'vest', part: shirt, mat: 'cloth', weights: vestW, paint: paintShirt },
+  { name: 'vest', part: binding, mat: 'cloth', weights: vestW, paint: (p, n) => { const c = paintShirt(p, n); return [c[0] * 0.9, c[1] * 0.88, c[2] * 0.84]; } },
+  { name: 'jeans', part: jeans, mat: 'cloth', weights: legW, paint: paintJeans },
+  { name: 'jeans', part: seams, mat: 'cloth', weights: legW, paint: paintJeans },
+  { name: 'belt', part: loops, mat: 'cloth', weights: only('pelvis'), paint: paintJeans },
+  { name: 'boots', part: boots, mat: 'leather', weights: bootW, paint: paintBoot },
+  { name: 'belt', part: belt, mat: 'leather', weights: only('pelvis'), paint: paintFlat(0.35, 0.14) },
+  { name: 'belt', part: metal, mat: 'metal', weights: only('pelvis'), paint: paintMetal },
+  { name: 'belt', part: glow, mat: 'glow', weights: only('pelvis'), paint: (p, n, b) => RGB[b] },
+  { name: 'eyes', part: eyes, mat: 'eye', weights: only('head'), paint: paintEye },
+  { name: 'teeth and hair', part: bits, mat: 'skin', weights: only('head'), paint: paintFlat(0.45, 0.1) },
+  { name: 'lids', part: lids, mat: 'skin', weights: only('head'), paint: (p, n) => { const c = mix3(rgb('lid'), rgb('skinDark'), sstep(0.4, 0.7, fbm3(p, 0.3, 2, 61))); const k = 0.9 + 0.1 * n[1]; return [c[0] * k, c[1] * k, c[2] * k]; } },
+];
+let top = 0; for (let k = 1; k < skin.pos.length; k += 3) top = Math.max(top, skin.pos[k]);
+console.log(`height to the top of the head ${(top * S).toFixed(2)} m`);
+saveSkinned({ name: NAME, script: 'build-roblin.mjs', joints, surfaces, materials, scale: S, outDir, clips, clothPng: cloth.png(), clothDensity: 25 });
+tick('saved');
+if (!game) {
+  fs.writeFileSync(path.join(outDir, 'clips.json'), JSON.stringify(clips.filter((c) => c.num).map(({ name, num, duration }) => ({ name, num, duration, loop: false, slow: 0, back: 0 }))));
+  const SZ = 1.25, GD = SZ * 5.5, GAMECAM = { pitch: 0, fov: 26, cam: { pos: [0, SZ * 0.45 + GD * Math.SQRT1_2, GD * Math.SQRT1_2], down: 45 } }; // the game's camera, as tools/render-study.mjs has it (for a figure 1.25 m tall)
+  const st = { clip: 'stance', time: 0 }, face = { dist: 0.86, camY: 0.86, lookY: 0.83, pitch: 0.04 };
+  fs.writeFileSync(path.join(outDir, 'views.json'), JSON.stringify({
+    '02_tpose': { w: 560, h: 520, views: [['5 stance, front', 0, st], ['6 stance, three-quarter', -0.7, st], ['7 stance, side', 1.2, st]] },
+    '03_close': { w: 560, h: 520, views: [['8 face', 0, face], ['9 face, three-quarter', -0.65, face], ['14 face, side', Math.PI / 2, face]] },
+    '05_detail': { w: 560, h: 520, views: [['16 hand', 0, { dist: 0.62, camY: 0.38, lookY: 0.33, lookX: 0.34 }], ['17 vest and shoulders', 0.35, { dist: 0.95, camY: 0.62, lookY: 0.57 }], ['18 jeans', 0.4, { dist: 1.05, camY: 0.32, lookY: 0.27 }]] },
+    '04_game': { w: 460, h: 520, views: [['10 game camera', 0.5, GAMECAM], ['11 game camera, back', Math.PI + 0.5, GAMECAM], ['12 from above', 0, { pitch: 1.2, dist: 3.6 }], ['13 wire, head', -0.6, { wire: true, bg: 0x1c1c1e, ink: '#e8e4da', stand: 0, dist: 0.62, camY: 0.86, lookY: 0.83 }]] },
+    '06_patches': { w: 560, h: 520, views: [['19 belt and hip module', 0.95, { dist: 0.6, camY: 0.5, lookY: 0.44 }], ['20 boots', 0.6, { dist: 0.8, camY: 0.18, lookY: 0.07 }], ['21 back', Math.PI - 0.45, { dist: 1.9, camY: 0.62, lookY: 0.5 }]] },
+  }));
+}

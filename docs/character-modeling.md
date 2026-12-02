@@ -70,6 +70,29 @@ designer approved and rejected *there*. Propose in this direction first, and con
   Don't claim something stays connected after looking from far away.
 - **Shakes are subtle.** A walk and a run are two clips; a light push of the stick is a walk.
 
+## Skinned characters (new here, 2026-12-02: Roblin)
+
+The Kostarium figures are rigid parts on joints. The designer asked for more: a head and a torso that
+turn "as a realistic" one. `tools/lib/skin.mjs` and `tools/build-roblin.mjs` are the worked example:
+
+- **One skin, many joints.** The body is sculpted from distance fields as one surface (scalp to
+  fingertips); each corner follows up to four joints. A corner belongs to the shape it lies on (trunk,
+  neck, head, arm), blended where shapes meet; along a limb the blend is a band across each joint.
+- **Clothes are their own surfaces a little outside the body**, with the body's own weights, cut along
+  a field (neckline, armholes, torn hem). What they hide of the skin is cut away.
+- **Colour is painted per corner** (blotches, dirt, wear, shade in the creases): it needs a dense mesh,
+  which a higher-polygon model has anyway. Cloth also wears a small repeating weave.
+- **The bind pose is the model as built** (an A-pose): no joint has a rest turn. Clips give each joint a
+  quaternion; legs and arms are solved to targets (`Skeleton.reach`), feet stay where they are put.
+- **A skinned model must be cloned with `SkeletonUtils.clone`**, never `scene.clone()` (the copy would
+  stay tied to the first one's joints): `tools/model-viewer.html` does; `src/render/models.js` must
+  when Roblin goes into the game. `src/render/crowd.js` (one draw for many) cannot draw skinned figures.
+- **Thin things need three faces of thickness** or their edges come out ragged (ear rims, eyelids:
+  the lids became clean cut caps with a rim instead of sculpted shells).
+- Roblin: 1.22 m to the top of the head, about 138,000 triangles, 22 joints, 5.9 MB (four times a
+  Kostarium scientist; the face size on each piece is one number, `CELL`). Not yet slimmed for the
+  16 MB single-file build.
+
 ## Flow and tools
 
 - A study in `tests/screens/<name>/`: `node tools/build-<name>.mjs`, then

@@ -29,6 +29,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { CONFIG } from '/src/config.js';
 import { createRetroPass } from '/src/render/retro.js';
 import { installPs1, setPs1, setPs1Resolution } from '/src/render/ps1.js';
@@ -38,7 +39,7 @@ const W = cfg.w || 480, H = cfg.h || 720, ps1 = !!cfg.ps1;
 if (ps1) { installPs1(); setPs1Resolution(W, H, 1); setPs1(true); }
 
 const cache = {};
-const load = async (p) => (await (cache[p] ||= new GLTFLoader().loadAsync('/' + p))).scene.clone(true);
+const load = async (p) => cloneSkinned((await (cache[p] ||= new GLTFLoader().loadAsync('/' + p))).scene); // (a plain clone() leaves a skinned mesh tied to the first copy's joints)
 const playing = []; // views showing a clip: window.__setTime(t) poses them all and draws again
 
 function wireframe(group) {
