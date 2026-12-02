@@ -356,16 +356,16 @@ const KA = -2.0, kR = [Math.sin(KA), 0, Math.cos(KA)], kBack = [-Math.cos(KA), 0
 const kD = unit(add(add([0, -1, 0], mul(kBack, 0.45)), mul(kR, 0.22))), kN = unit(sub(kR, mul(kD, dot(kR, kD)))), kV = cross(kD, kN), K0 = beltAt(KA, 2.5, -0.4);
 const KP = (u, v, n) => add(K0, add(mul(kD, u), add(mul(kV, v), mul(kN, n)))), toK = (p) => { const e = sub(p, K0); return [dot(e, kD), dot(e, kV), dot(e, kN)]; };
 const KN_AT = KP(-4.8, 0, 0); { joints.find((j) => j.name === 'knife').at = KN_AT; } // (the middle of the handle)
-const kBlade = sBox([9.2, 0, 0], [9.1, 1.8, 0.34], 0.2), kGuard = sBox([0, 0, 0], [0.5, 2.3, 0.8], 0.3), kPommel = sSphere([-9.4, 0, 0], 1.5), kHandle = sCap([-0.8, 0, 0], [-8.6, 0, 0], 1.3, 1.4);
-const kSheath = sBox([9.8, 0, 0], [9.8, 2.65, 1.1], 0.9), kTab = sBox([-1.8, 0, -1.0], [2.9, 1.6, 0.45], 0.4);
-const knifeF = (p) => { const k = toK(p); return Math.min(Math.max(kBlade(k), 0.55 * (k[0] - 13.6) + 0.83 * k[1] - 1.2), kGuard(k), kPommel(k)); }; // (the blade's back is cut away to a point)
+const kBlade = sBox([15.6, 0, 0], [15.4, 3.0, 0.4], 0.2), kGuard = sBox([0, 0, 0], [0.55, 3.0, 0.9], 0.3), kPommel = sSphere([-9.4, 0, 0], 1.5), kHandle = sCap([-0.8, 0, 0], [-8.6, 0, 0], 1.3, 1.4);
+const kSheath = sBox([16.3, 0, 0], [16.3, 3.85, 1.2], 0.9), kTab = sBox([-1.8, 0, -1.0], [2.9, 1.6, 0.45], 0.4);
+const knifeF = (p) => { const k = toK(p); return Math.min(Math.max(kBlade(k), 0.55 * (k[0] - 24) + 0.83 * k[1] - 2.2, -k[1] - 1.9 - 1.1 * sstep(2, 19, k[0])), kGuard(k), kPommel(k)); }; // (a small machete, the designer: the blade widens to a belly, its back is cut away to a point)
 const knifeGripF = (p) => kHandle(toK(p)) - 0.12 * (0.5 + 0.5 * Math.sin(toK(p)[0] * 4.2)), sheathF = (p) => { const k = toK(p); return smin(kSheath(k), kTab(k), 0.5); };
 const knife = new Part(), knifeGrip = new Part(), sheath = new Part();
 { const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
-  for (const u of [-12, 22]) for (const v of [-4, 4]) for (const n of [-3, 3]) { const w = KP(u, v, n); for (let c = 0; c < 3; c++) { lo[c] = Math.min(lo[c], w[c] - 1); hi[c] = Math.max(hi[c], w[c] + 1); } }
-  sculptBand(knife, knifeF, lo, hi, 0.22, C('metal')); sculptBand(knifeGrip, knifeGripF, lo, hi, 0.4, C('leatherDark')); sculptBand(sheath, sheathF, lo, hi, 0.4, C('leather')); tick('knife: ' + (knife.tris + knifeGrip.tris + sheath.tris)); }
+  for (const u of [-12, 35]) for (const v of [-5.5, 5.5]) for (const n of [-3, 3]) { const w = KP(u, v, n); for (let c = 0; c < 3; c++) { lo[c] = Math.min(lo[c], w[c] - 1); hi[c] = Math.max(hi[c], w[c] + 1); } }
+  sculptBand(knife, knifeF, lo, hi, 0.3, C('metal')); sculptBand(knifeGrip, knifeGripF, lo, hi, 0.4, C('leatherDark')); sculptBand(sheath, sheathF, lo, hi, 0.4, C('leather')); tick('knife: ' + (knife.tris + knifeGrip.tris + sheath.tris)); }
 blob(metal, KP(2.2, 0, 1.05), [0.45, 0.45, 0.3], C('metal'), { nu: 8, nv: 5, M: basis(kD, kV, kN) }); // a rivet on the sheath
-const paintKnife = (p, n) => { const k = toK(p); let c = k[0] > 0.6 ? mix3([188, 192, 198], [128, 132, 138], sstep(0.4, 0.75, fbm3(p, 0.9, 2, 81))) : [118, 112, 98]; if (k[0] > 0.6) c = mix3(c, [236, 238, 240], sstep(-0.9, -1.7, k[1])); return lit(c, p, n, knifeF, 0.25); }; // (brighter along the edge)
+const paintKnife = (p, n) => { const k = toK(p); let c = k[0] > 0.6 ? mix3([188, 192, 198], [128, 132, 138], sstep(0.4, 0.75, fbm3(p, 0.9, 2, 81))) : [118, 112, 98]; if (k[0] > 0.6) c = mix3(c, [236, 238, 240], sstep(-1.2, -2.2 - 1.0 * sstep(2, 19, k[0]), k[1])); return lit(c, p, n, knifeF, 0.25); }; // (brighter along the edge)
 const paintKnifeGrip = (p, n) => { const k = toK(p), band = 0.5 + 0.5 * Math.sin(k[0] * 4.2); const c = mix3([60, 40, 26], [98, 66, 40], band); return lit(c, p, n, knifeGripF, 0.3); };
 const paintSheath = (p, n) => { const k = toK(p);
   let c = mix3(rgb('leather'), rgb('leatherDark'), sstep(0.35, 0.7, fbm3(p, 0.45, 3, 83)));
@@ -529,7 +529,7 @@ function melee(t) {
   let W = sk.world(turn, move); const S = sheathed(W), dw = qRot(S.q, kD);
   const C = add(W.chest.p, [-7, 9, 4]), rad = [-Math.sin(phi), 0, Math.cos(phi)], go = [Math.cos(phi), 0, Math.sin(phi)]; // (go: the way the cut travels, to his left)
   const bd = unit(add(rad, [0, -0.2, 0])), bv = unit(sub(mul(go, -1), mul(bd, dot(mul(go, -1), bd)))), qArc = qMul(qFromBasis(bd, bv, cross(bd, bv)), qInv(qFromBasis(kD, kV, cross(kD, kV))));
-  const pk = lerp3(add(S.p, mul(dw, -15 * out)), add(C, mul(rad, 34)), up), qk = qMix(S.q, qArc, up);
+  const pk = lerp3(add(add(S.p, mul(dw, -21 * out)), [-11 * out * out, 0, 3 * out * out]), add(C, mul(rad, 34)), up), qk = qMix(S.q, qArc, up);
   // the hand that holds it, and the arm to that hand
   const wq = qMul(qk, qInv(Q_IN_HAND)), wp = sub(pk, qRot(wq, sub(KGRIP_R, B.wrist_r.at)));
   const r0 = W.wrist_r.p, rq0 = W.wrist_r.q, pole0 = sub(W.elbow_r.p, mul(add(W.shoulder_r.p, r0), 0.5));
@@ -687,7 +687,7 @@ if (!game) {
   fs.writeFileSync(path.join(outDir, 'views.json'), JSON.stringify({
     '01_turn': { w: 460, h: 520, views: [['1 front', 0, st], ['2 side', Math.PI / 2, st], ['3 back', Math.PI, st], ['4 three-quarter', -0.6, st]] },
     '07_pistol': { w: 560, h: 520, views: [['30 pistol, his left side', Math.PI / 2, gunV], ['31 pistol, the other side', -Math.PI / 2, gunV], ['32 pistol, from the front', -0.6, { ...gunV, dist: 0.7 }]] },
-    '08_knife': { w: 560, h: 520, views: [['47 knife in its sheath', 2.0, { ...st, dist: 0.6, camY: 0.5, lookY: 0.42 }], ['48 knife, from behind', Math.PI, { ...st, dist: 1.5, camY: 0.6, lookY: 0.5 }], ['49 knife drawn', 0.7, { clip: 'melee', time: 0.33, dist: 1.9, camY: 0.7, lookY: 0.56 }], ['50 the cut', 0.2, { clip: 'melee', time: 0.43, dist: 1.9, camY: 0.7, lookY: 0.56 }], ['51 the cut, game camera', 0.5, { ...GAMECAM, clip: 'melee', time: 0.43 }]] },
+    '08_knife': { w: 560, h: 520, views: [['47 knife in its sheath', 2.0, { ...st, dist: 0.95, camY: 0.45, lookY: 0.34 }], ['48 knife, from behind', Math.PI, { ...st, dist: 1.5, camY: 0.6, lookY: 0.5 }], ['49 knife drawn', 0.7, { clip: 'melee', time: 0.33, dist: 2.5, camY: 0.7, lookY: 0.56 }], ['50 the cut', 0.2, { clip: 'melee', time: 0.43, dist: 1.9, camY: 0.7, lookY: 0.56 }], ['51 the cut, game camera', 0.5, { ...GAMECAM, clip: 'melee', time: 0.43 }]] },
     '02_tpose': { w: 560, h: 520, views: [['5 stance, front', 0, st], ['6 stance, three-quarter', -0.7, st], ['7 stance, side', 1.2, st]] },
     '03_close': { w: 560, h: 520, views: [['8 face', 0, face], ['9 face, three-quarter', -0.65, face], ['14 face, side', Math.PI / 2, face]] },
     '05_detail': { w: 560, h: 520, views: [['16 hand', 0, { dist: 0.62, camY: 0.38, lookY: 0.33, lookX: 0.34 }], ['17 vest and shoulders', 0.35, { dist: 0.95, camY: 0.62, lookY: 0.57 }], ['18 jeans', 0.4, { dist: 1.05, camY: 0.32, lookY: 0.27 }]] },
