@@ -43,7 +43,10 @@ The designer sets it. Every decision of theirs is written here, with its date.
   a tight belt, legs that come down naturally** (the jeans' waist is as wide as he is, no wider).
 - **2026-12-02 (the designer), third look:** "Much better", but the boots clipped the trousers' edge: either
   the trousers go into wider boots or **the trousers go wide over the boots** (built: the second, the
-  programmer's pick - the boot's shaft is wholly inside the leg).
+  programmer's pick - the boot's shaft is wholly inside the leg). Approved: "Yep, this is good."
+- **2026-12-02 (the designer), the face:** "his mouth is like he's always smiling": **the mouth more closed,
+  the teeth visible but not so much, the cheek bones not so stretched on the sides** (built: a narrow,
+  nearly closed mouth with four upper teeth peeking over the lip, a narrower jaw and smaller cheeks).
 
 ## Open
 

@@ -78,7 +78,7 @@ for (const [f, spread, L] of [[3.75, 0.27, 1], [0, 0, 1.08], [-3.75, -0.27, 0.92
 const handF = (q) => { let d = fingerCaps[0](q); for (let k = 1; k < fingerCaps.length; k++) d = Math.min(d, fingerCaps[k](q)); return smin(fPalm(q), d, 1.6); };
 const armAll = (q) => smin(smin(smin(fUpper(q), fBicep(q), 2), smin(fFore(q), fForeB(q), 2), 2.2), handF(q), 2);
 // head
-const fCran = sEll([0, 106, 0.5], [14.5, 13, 14]), fJaw = sEll([0, 97.5, 3.5], [13.8, 10.5, 12.2]), fChin = sEll([0, 90, 9.5], [6.5, 4.5, 5]), fCheek = sSphere([9, 98.5, 10.5], 5.2);
+const fCran = sEll([0, 106, 0.5], [14.5, 13, 14]), fJaw = sEll([0, 97.5, 3.5], [12.3, 10.5, 12.2]), fChin = sEll([0, 90, 9.5], [6.5, 4.5, 5]), fCheek = sSphere([7.4, 99, 10.6], 4.6);
 const fBrow = sCap([2.4, 109.4, 14.3], [10.6, 111.8, 11], 2.9, 1.9), fBridge = sCap([0, 108, 13.5], [0, 103.6, 19], 2.6, 3.0);
 const fNoseA = sCap([0, 103.6, 19], [0, 101.3, 24.6], 3.0, 2.1), fNoseB = sCap([0, 101.3, 24.6], [0, 99.0, 28.8], 2.1, 1.15), fBulb = (q) => Math.min(fNoseA(q), fNoseB(q)), fWing = sSphere([2.9, 100.7, 17.6], 2.2); // (fBulb: the nose's point, drooping a little)
 const EYE = [6.6, 106, 10.6], EYE_R = 3.6, fSocket = sSphere([6.6, 106.1, 11.3], 4.35);
@@ -93,9 +93,9 @@ const fEar = (q) => {
 };
 const faceBare = (q) => smin(smin(smin(fCran(q), fJaw(q), 4), fChin(q), 3), fCheek(q), 3); // the face without brow and nose
 const headBase = (q) => { let d = faceBare(q); d = smin(d, fBrow(q), 3.5); d = smin(d, fBridge(q), 2); d = smin(d, fBulb(q), 1.5); return smin(d, fWing(q), 1.2); };
-// the mouth: a crooked grin (his left corner higher), a lip ridge round an open slot
+// the mouth: nearly closed, a little crooked (his left corner higher), a lip ridge round a thin slot (the designer: not always smiling)
 const MOUTH = (() => {
-  const key = [[-10.2, 95.0], [-5.2, 93.0], [0, 92.5], [5.6, 93.6], [11.2, 97.2]], pts = [];
+  const key = [[-6.0, 93.3], [-3.1, 92.9], [0, 92.8], [3.3, 93.1], [6.6, 94.2]], pts = [];
   const cr = (a, b, c, d, t) => 0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t * t * t);
   for (let k = 0; k < key.length - 1; k++) for (let j = 0; j < 4; j++) { const P = (i) => key[Math.max(0, Math.min(key.length - 1, i))]; pts.push([0, 1].map((c) => cr(P(k - 1)[c], P(k)[c], P(k + 1)[c], P(k + 2)[c], j / 4))); }
   pts.push(key.at(-1));
@@ -104,8 +104,8 @@ const MOUTH = (() => {
 const mouthAt = (t) => { const k = Math.min(MOUTH.length - 1.001, t * (MOUTH.length - 1)), i = Math.floor(k), u = k - i; return [0, 1, 2].map((c) => lerp(MOUTH[i][c], MOUTH[i + 1][c], u)); };
 const mouthTaper = (t) => Math.sin(Math.PI * clamp01(t)) ** 0.45;
 const chain = (pts, rOf, shift = [0, 0, 0]) => { const caps = pts.slice(1).map((p, k) => sCap(add(pts[k], shift), add(p, shift), rOf(k / (pts.length - 1)), rOf((k + 1) / (pts.length - 1)))); return (p) => { let d = 1e9; for (const c of caps) { const v = c(p); if (v < d) d = v; } return d; }; };
-const fLips = chain(MOUTH, (t) => 1.4 + 1.6 * mouthTaper(t)), slotR = (t) => 0.45 + 1.05 * mouthTaper(t);
-const fSlotA = chain(MOUTH, slotR, [0, 0, 1.7]), fSlotB = chain(MOUTH, slotR, [0, 0.1, -1.2]), fSlotC = chain(MOUTH, (t) => 0.6 + 1.8 * mouthTaper(t), [0, 0.2, -3.8]);
+const fLips = chain(MOUTH, (t) => 1.2 + 1.15 * mouthTaper(t)), slotR = (t) => 0.25 + 0.5 * mouthTaper(t);
+const fSlotA = chain(MOUTH, slotR, [0, 0, 1.7]), fSlotB = chain(MOUTH, slotR, [0, 0.1, -1.2]), fSlotC = chain(MOUTH, (t) => 0.5 + 1.3 * mouthTaper(t), [0, 0.2, -3.4]);
 const mouthF = (p) => Math.min(fSlotA(p), fSlotB(p), fSlotC(p));
 const headF = (p) => HS * headRaw(hR(p));
 const headRaw = (p) => {
@@ -300,9 +300,9 @@ for (const s of [1, -1]) {
   }
 }
 { const tooth = (t, up, w, h, lean) => { const c = mouthAt(t), tn = unit(sub(mouthAt(t + 0.03), mouthAt(t - 0.03))), nrm = unit(cross(tn, Y)), yy = unit(add(Y, mul(tn, lean))), xx = unit(cross(yy, nrm)), k = mouthTaper(t);
-    blob(bits, add(c, [0, up ? 0.15 + 0.3 * k : -0.9 - 0.45 * k, up ? 0.35 : 0]), [w, h, 0.85], C('tooth'), { e: 0.5, nu: 12, nv: 8, M: basis(xx, yy, cross(xx, yy)) }); };
-  tooth(0.2, true, 1.0, 1.2, 0.1); tooth(0.33, true, 1.3, 1.5, -0.05); tooth(0.47, true, 1.4, 1.65, 0.04); tooth(0.62, true, 1.35, 1.55, -0.07); tooth(0.78, true, 1.05, 1.2, 0.1);
-  tooth(0.4, false, 0.95, 0.95, -0.1); tooth(0.7, false, 0.9, 0.9, 0.12); }
+    blob(bits, add(c, [0, up ? -0.05 : -0.45 - 0.1 * k, up ? 1.0 : 0.5]), [w, h, 0.85], C('tooth'), { e: 0.5, nu: 12, nv: 8, M: basis(xx, yy, cross(xx, yy)) }); };
+  tooth(0.23, true, 0.9, 1.0, 0.08); tooth(0.41, true, 1.1, 1.2, -0.04); tooth(0.6, true, 1.1, 1.15, 0.05); tooth(0.78, true, 0.9, 1.0, -0.06);
+  tooth(0.32, false, 0.7, 0.75, -0.1); tooth(0.69, false, 0.75, 0.85, 0.12); }
 { const cc = [0, 106, 0.5], rr = [14.5, 13, 14];
   for (const [dx, dz, L, bx, bz] of [[0, -0.1, 6.5, 0.2, 0.5], [0.16, 0.05, 5.5, 0.5, 0.3], [-0.14, 0.02, 6, -0.5, 0.4], [0.07, -0.25, 7, 0.3, -0.5], [-0.08, -0.28, 6.2, -0.3, -0.6], [0.22, -0.2, 4.6, 0.6, -0.2], [-0.24, -0.14, 4.8, -0.6, 0.1], [0.02, 0.16, 4.2, 0.1, 0.7], [-0.03, -0.42, 5.4, 0.1, -0.7]]) {
     const d = unit([dx, 1, dz]), k = 1 / Math.hypot(d[0] / rr[0], d[1] / rr[1], d[2] / rr[2]), b0 = add(cc, mul(d, k - 0.6)), bend = [bx, 0, bz];
