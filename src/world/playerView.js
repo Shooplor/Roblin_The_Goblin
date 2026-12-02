@@ -44,8 +44,8 @@ export function buildPlayer(coat = 0x4a4436, M = { time: 0.3 }, W = { rate: 6 })
   return {
     group: root,
     // p: the player's state; c: his attacks' (or null); dt: seconds
-    update(p, c, dt) {
-      root.position.set(p.x, 0, p.z);
+    update(p, c, dt, y = 0) {
+      root.position.set(p.x, y, p.z);
       lower.rotation.y = p.legYaw;
       upper.rotation.y = p.yaw;
       swing += ((p.moving ? 1 : 0) - swing) * Math.min(1, dt * 10);

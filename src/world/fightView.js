@@ -16,8 +16,9 @@ function many(geo, mat, n, name) {
 }
 const glow = (c, opacity = 1) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
 
-// N: CONFIG.enemies, W: CONFIG.weapon, M: CONFIG.melee
-export function buildFight(N, W, M) {
+// N: CONFIG.enemies, W: CONFIG.weapon, M: CONFIG.melee; high(x, z): how high the ground is there (it is
+// uneven: everything is drawn that much higher)
+export function buildFight(N, W, M, high = () => 0) {
   const group = new THREE.Group();
   group.name = 'fight';
   // ---- the enemies: a squat body and a head, facing where they go
@@ -52,7 +53,7 @@ export function buildFight(N, W, M) {
     group,
     // what happened this frame (stepCombat's events): where the effects start
     on(e) {
-      if (e.what === 'shot') { flashLeft = W.flash; flash.position.set(e.x, W.height, e.z); flash.rotation.set(Math.random() * 3, Math.random() * 3, 0); }
+      if (e.what === 'shot') { flashLeft = W.flash; flash.position.set(e.x, high(e.x, e.z) + W.height, e.z); flash.rotation.set(Math.random() * 3, Math.random() * 3, 0); }
       else if (e.what === 'hit' || e.what === 'kill' || e.what === 'spent') { const b = burst[nextBurst]; nextBurst = (nextBurst + 1) % BURSTS; b.t = 0; b.x = e.x; b.z = e.z; b.big = e.what === 'kill' ? 2.2 : e.what === 'spent' ? 0.6 : 1; }
     },
     // E: the enemies, c: the player's attacks, p: the player; dt seconds
@@ -63,7 +64,7 @@ export function buildFight(N, W, M) {
         // (alive: a bob as it walks; dying: it sinks and shrinks away)
         const k = e.dead >= 0 ? Math.max(0, 1 - e.dead / N.fall) : 1, bob = e.dead >= 0 ? 0 : Math.abs(Math.sin(e.phase * Math.PI * 2)) * 0.07;
         q.setFromAxisAngle(up, e.yaw);
-        m4.compose(v.set(e.x, bob, e.z), q, sc.set(1 + (1 - k) * 0.5, k, 1 + (1 - k) * 0.5));
+        m4.compose(v.set(e.x, high(e.x, e.z) + bob, e.z), q, sc.set(1 + (1 - k) * 0.5, k, 1 + (1 - k) * 0.5));
         bodies.setMatrixAt(i, m4); heads.setMatrixAt(i, m4);
         const f = e.flash > 0 ? 1 : 0;
         bodies.setColorAt(i, col.copy(cBody).lerp(cFlash, f)); heads.setColorAt(i, col.copy(cHead).lerp(cFlash, f));
@@ -76,7 +77,7 @@ export function buildFight(N, W, M) {
       for (const s of c.shots) {
         if (i >= SHOTS) break;
         q.setFromAxisAngle(up, Math.atan2(s.dx, s.dz));
-        shots.setMatrixAt(i++, m4.compose(v.set(s.x, W.height, s.z), q, sc.set(1, 1, 1)));
+        shots.setMatrixAt(i++, m4.compose(v.set(s.x, high(s.x, s.z) + W.height, s.z), q, sc.set(1, 1, 1)));
       }
       for (; i < SHOTS; i++) shots.setMatrixAt(i, NONE);
       shots.instanceMatrix.needsUpdate = true;
@@ -86,14 +87,14 @@ export function buildFight(N, W, M) {
         const B = burst[b];
         B.t = Math.min(1, B.t + dt / 0.14);
         const s = B.t >= 1 ? 0 : (0.4 + B.t * 1.6) * B.big * (1 - B.t * 0.5);
-        bursts.setMatrixAt(b, s ? m4.compose(v.set(B.x, W.height, B.z), q.identity(), sc.set(s, s, s)) : NONE);
+        bursts.setMatrixAt(b, s ? m4.compose(v.set(B.x, high(B.x, B.z) + W.height, B.z), q.identity(), sc.set(s, s, s)) : NONE);
       }
       bursts.instanceMatrix.needsUpdate = true;
       // the swing's arc: across in front of him while the swing lasts, brightest as the blow lands
       const k = c.swing >= 0 ? Math.min(1, c.swing / M.time) : -1;
       sweepMat.opacity = k < 0 ? 0 : 0.75 * Math.sin(Math.PI * Math.min(1, k * 1.15));
       sweep.scale.setScalar(k >= 0 ? 1 : 0);
-      if (k >= 0) { sweep.position.set(p.x, 1.0, p.z); sweep.rotation.y = p.yaw + (0.5 - k) * 0.9; }
+      if (k >= 0) { sweep.position.set(p.x, high(p.x, p.z) + 1.0, p.z); sweep.rotation.y = p.yaw + (0.5 - k) * 0.9; }
     },
     // (the tests: how many of each are showing)
     get state() { return { flash: flashLeft > 0, sweep: sweep.scale.x > 0, bursts: burst.filter((b) => b.t < 1).length }; },

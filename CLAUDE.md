@@ -97,11 +97,12 @@ src/
   config.js         ALL tuning numbers (camera, player, floor, colours, timings)
   core/             math, seeded RNG, timeline (scripted sequences), pixel font
   game/             game logic and state (no DOM, no rendering): flow, the camera, the player
-                    (its two halves), combat (the gun, the melee swing), enemies (stand-ins),
+                    (its two halves), combat (the gun, the melee swing), enemies (stand-ins), ground
+                    (heights, what stands in the way),
                     gait (walk / run), grid (who is near), paths (A* round obstacles)
   render/           model loader, static-matrix speed-up, many figures in one draw (crowd),
                     the PS1 shader (off)
-  world/            what is drawn: the map (arena.js), Roblin (roblinView.js; playerView.js is the stand-in
+  world/            what is drawn: the map (arena.js; its rocks' and bones' shapes: props.js), Roblin (roblinView.js; playerView.js is the stand-in
                     of blocks, used only if his model does not load), the enemies, shots and swing
                     (fightView.js)
   fx/               particles, decals, combat effects (bolts, muzzle flashes, blasts: not wired yet)
@@ -239,6 +240,22 @@ prototypes/<name>/  throwaway experiments, each with a README
   commit and push.
 
 ## Decisions
+
+- 2026-12-02, V0.0.0.9 (the designer: "You will be our environment artist ... make the ground that we are
+  stepping on uneven. The texture is like repeating itself all the time. Make some random rocks here and
+  there, like small pebbles and larger rocks, and some holes and some remains of bones or dead body parts
+  that are in the ground ... in the same style that's already established"): **the land.** The ground is a
+  mesh with heights (`src/game/ground.js`: rolls, bumps, craters and pocks; seeded, the same every run),
+  coloured corner by corner so nothing repeats; the game's rules stay flat ([x, z]) and **only the views
+  lift things to `heightAt`**. Rocks of three sizes, bones, skulls, rib cages, arms: shapes made in code
+  at boot (`src/world/props.js`), laid out by `src/world/arena.js`, one draw per kind. The programmer's
+  choices, NOT the designer's: **the larger rocks (8) and the great rib cages (2) stand in the way** - he
+  and the enemies go round them, rocks stop shots, shots fly through ribs (`keepOff`, `steerRound`; a
+  rock he could walk through would clip him); everything else is only drawn and walked over; the holes are
+  shallow (0.3 m at most) and change nothing but the picture; every count, size and colour
+  (`CONFIG.arena.land`, `.scatter`, `.colors`). The relief is also painted into the ground's colour
+  (`land.relief`): seen from above, the real slopes alone hardly show. A lesson: a bad number (NaN) in
+  one corner's colour turns the whole picture black through the bloom pass.
 
 - 2026-12-02, V0.0.0.8 (the designer, on V0.0.0.7: "feels good, but it should be toned down ... much less
   ... I was thinking that the animation should be good, not that the camera should shake and things like

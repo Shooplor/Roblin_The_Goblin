@@ -88,6 +88,17 @@ The designer sets it. Every decision of theirs is written here, with its date.
   the hands got finger and thumb joints so they can close on a grip; the strides (0.6 m a round walking,
   1.3 m running) are what his short legs reach, shorter than `CONFIG.player.stride`.
 
+- **2026-12-02 (the designer), the land:** "make the ground that we are stepping on uneven. The texture is
+  like repeating itself all the time. Make some random rocks here and there, like small pebbles and larger
+  rocks, and some holes and some remains of bones or dead body parts that are in the ground ... all in the
+  same style that's already established in our game." Built (V0.0.0.9), waiting for the designer's word
+  (pictures 60-77, `tests/screens/land/`): rolling red ground with pale dust drifts and darker patches,
+  shell craters with scorched bowls, rounded chipped rocks with dust settled on top, pebbles and stones,
+  the bones of the fallen lying together (a rib cage or a backbone, a skull, long bones), loose bones and
+  skulls, an arm out of the ground and a skull at the foot of some rocks, two great rib cages. All made in
+  code, rounded and smooth shaded like the figures. Not built: flesh ("dead body parts" are bones only),
+  wreckage and armour ("debris of previous battles").
+
 ## Open
 
 - Which things are real 3D and which are rendered sprites (the character? enemies? the map?).
@@ -99,5 +110,5 @@ The designer sets it. Every decision of theirs is written here, with its date.
 
 ## Stand-ins now in the game (not art: made in code to test the controls)
 
-The red ground and the belt of rocks (`src/world/arena.js`), the enemies as a body and a head, the green shots and the swing's arc
+The enemies as a body and a head, the green shots and the swing's arc
 (`src/world/fightView.js`), every sound.

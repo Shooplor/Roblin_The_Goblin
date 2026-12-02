@@ -21,6 +21,7 @@ import { createPlayer, movePlayer, pushPlayer, onFloor, yawAlong, yawTo } from '
 import { createCombat, stepCombat } from './game/combat.js';
 import { createEnemies, stepEnemies } from './game/enemies.js';
 import { createRng } from './core/rng.js';
+import { createGround, keepOff } from './game/ground.js';
 import { Input } from './input/input.js';
 import { pixelCursors } from './ui/cursor.js';
 import { Sfx } from './audio/sfx.js';
@@ -109,6 +110,7 @@ const sfx = new Sfx();
 const input = new Input(canvas);
 const flow = createFlow('loading');
 const axes = screenAxes(CAM);
+const ground = createGround(A); // (how high the ground is, and what stands on it: the same every run)
 let player = createPlayer(P);
 // the camera: standing still over the whole map (set for the window's shape in resize()), or following him
 const newCamera = () => (CAM.still ? frameMap(CAM, A.size, R.fov, camera.aspect) : createCamera(CAM, [player.x, player.z]));
@@ -163,7 +165,10 @@ const ray = new THREE.Raycaster(), floorPlane = new THREE.Plane(new THREE.Vector
 function cursorOnFloor() {
   if (!input.cursor.inside) return null;
   ray.setFromCamera({ x: input.cursor.x, y: input.cursor.y }, camera);
-  return ray.ray.intersectPlane(floorPlane, hit) ? [hit.x, hit.z] : null;
+  // (the ground is uneven: found on the flat first, then at the height the ground has there, twice)
+  floorPlane.constant = 0;
+  for (let i = 0; i < 3; i++) { if (!ray.ray.intersectPlane(floorPlane, hit)) return null; floorPlane.constant = -ground.heightAt(hit.x, hit.z); }
+  return [hit.x, hit.z];
 }
 // where the player should face this frame: the right stick wins while it is pushed, the mouse takes
 // over as soon as it moves
@@ -181,10 +186,11 @@ function update(dt) {
     if (input.was('pause')) { flow.go('paused'); sfx.play('pause'); }
     const [x, y] = input.stick(CONFIG.pad.dead);
     if (movePlayer(player, x, y, readAim(), dt, P, A, axes)) sfx.play('step'); // (a footstep as a foot lands)
+    keepOff(player, P.radius, ground.solids); // (the larger rocks and the great rib cages are in his way)
     if (hold.enemies) enemies.next = 1; // (the tests: none come, and those there stand - but the dead still fall)
-    stepEnemies(enemies, player, dt, hold.enemies ? STILL : N, A, rng);
+    stepEnemies(enemies, player, dt, hold.enemies ? STILL : N, A, rng, ground.solids);
     // the two attacks: the gun while its button is held, the swing on its button's press
-    for (const e of stepCombat(combat, player, enemies.list, input.is('fire'), input.was('melee'), dt, W, M, N)) {
+    for (const e of stepCombat(combat, player, enemies.list, input.is('fire'), input.was('melee'), dt, W, M, N, ground.solids)) {
       fight.on(e);
       if (e.what === 'shot') {
         tally.shots++; sfx.play('shot');
@@ -202,7 +208,7 @@ function update(dt) {
   } else if (flow.state === 'paused' && input.was('pause')) flow.go('playing');
   else if (flow.state === 'ready' && input.was('padPlay')) { sfx.unlock(); sfx.play('ui'); play(); }
   const vdt = flow.state === 'playing' ? dt : 0;
-  playerView?.update(player, combat, vdt);
+  playerView?.update(player, combat, vdt, ground.heightAt(player.x, player.z));
   fight?.update(enemies, combat, player, vdt);
   placeCamera();
   input.endFrame();
@@ -247,14 +253,14 @@ async function boot() {
   await step(0.1);
   await Promise.all([loadModels(), lettersReady()]);
   await step(0.4);
-  arena = buildArena(A);
+  arena = buildArena(A, ground, R.sun.from);
   scene.add(arena.group);
   // (Roblin's model; the stand-in of blocks only if it did not load)
   playerView = model('roblin') ? buildRoblin(model('roblin'), P, W, M) : buildPlayer(P.coat, M, W);
   scene.add(playerView.group);
-  fight = buildFight(N, W, M); // (the enemies, the shots, the swing: all made now)
+  fight = buildFight(N, W, M, ground.heightAt); // (the enemies, the shots, the swing: all made now)
   scene.add(fight.group);
-  playerView.update(player, combat, 0);
+  playerView.update(player, combat, 0, ground.heightAt(player.x, player.z));
   fight.update(enemies, combat, player, 0);
   placeCamera();
   await step(0.7);
@@ -298,7 +304,9 @@ if (DEBUG) {
     // how many shader programs the renderer has made (play must not add any: no hitch)
     get programs() { return renderer.info.programs?.length ?? -1; },
     // a point on the floor, in page pixels
-    groundOnPage(x, z) { return toPage(new THREE.Vector3(x, 0, z).project(camera)); },
+    groundOnPage(x, z) { return toPage(new THREE.Vector3(x, ground.heightAt(x, z), z).project(camera)); },
+    get land() { return { solids: ground.solids.map((s) => ({ ...s })), craters: ground.craters.map((c) => ({ ...c })), drawn: arena.count }; },
+    heightAt: (x, z) => ground.heightAt(x, z),
     pointOnPage(x, y, z) { return toPage(new THREE.Vector3(x, y, z).project(camera)); },
     debug: {
       // the camera looking at (x, z) from d m, at once (the flicker test's views)

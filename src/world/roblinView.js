@@ -77,9 +77,9 @@ export function buildRoblin(m, P, W, M) {
 
   return {
     group,
-    // p: the player's state; c: his attacks' (or null); dt: seconds
-    update(p, c, dt) {
-      group.position.set(p.x, 0, p.z);
+    // p: the player's state; c: his attacks' (or null); dt: seconds; y: how high the ground is under him
+    update(p, c, dt, y = 0) {
+      group.position.set(p.x, y, p.z);
       group.rotation.y = p.legYaw;
       const ease = (rate) => Math.min(1, dt * rate);
       // the gait: how much of each, forwards or backwards

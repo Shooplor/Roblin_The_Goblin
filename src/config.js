@@ -4,7 +4,7 @@
 export const CONFIG = {
   title: 'Roblin the Goblin', // working name, from the folder (the designer names the game)
   // the version: bumped with every build (0.0.0.N); shown on the start panel and in the pause menu
-  meta: { version: '0.0.0.8' },
+  meta: { version: '0.0.0.9' },
 
   // ---------------------------------------------------------------- the picture
   render: {
@@ -53,14 +53,43 @@ export const CONFIG = {
   // designer, "much less" - the shot is to be felt in his animation, not in a shaking camera.)
   camera: { yaw: 45, pitch: 45, still: false, around: 1.5, headroom: 2.4, distance: 54, follow: 5, kick: 0.05, kickMost: 0.1, kickStop: 16 },
 
-  // ---------------------------------------------------------------- the map (a STAND-IN, made in code)
+  // ---------------------------------------------------------------- the map (made in code: src/world/arena.js)
   // One static map on a desolate red planet (the designer, 2026-12-02): rocks round its edges stop the
   // player going further. size: [x, z] metres he can walk; tile: metres a tile of the ground's texture;
   // ground: metres of ground drawn past the edge. rocks: n how many, size [from, to] metres, band: how
   // deep the belt of rocks is past the edge (m), seed picks them. (32 m: the programmer's guess for a
   // camera that shows all of it - the bigger the map, the smaller he is on the screen.)
-  arena: { size: [32, 32], tile: 4, ground: 40, colors: { floor: 0xb5553a, rock: 0x8a3f2c, rockDark: 0x5e2a20 },
-    rocks: { n: 190, size: [1.2, 3.8], band: 7, seed: 4 } },
+  // colors: the ground (floor), its drifts of pale dust and of darker ground, the scorched bowl of a
+  // crater; rocks from dark to light; bones from clean to stained.
+  arena: { size: [32, 32], tile: 5, ground: 40,
+    colors: { floor: 0xb5553a, floorPale: 0xd08a5c, floorDark: 0x86382a, scorch: 0x4a2620, rock: 0x8a3f2c, rockDark: 0x5e2a20, bone: 0xe6d9b8, boneDark: 0xa8845e },
+    rocks: { n: 190, size: [1.2, 3.8], band: 7, seed: 4 },
+    // THE LAND (the designer, 2026-12-02: uneven ground, rocks, holes, bones; every number here is the
+    // programmer's - src/game/ground.js). seed picks it all. roll / bumps: [how high (m, each way), how
+    // wide (m)] the ground's long rolls and its small bumps. cell: metres between the ground mesh's
+    // lines, out to "fine" metres past the map's edge (wider beyond). relief: the slopes painted into the
+    // ground's colour, so they read from above: [how strongly, the most it darkens, the most it lightens]. clear: metres round where he
+    // starts with nothing standing; edge: how far from the map's edge what stands is kept; gap: the least
+    // room between two things that stand (he and the enemies must get through).
+    // craters / pocks (the holes: big bowls and small ones): n how many, radius [from, to] m, depth
+    // [from, to] as a part of the radius, rim: the ring thrown up round it, as a part of the radius.
+    // rocks: the larger rocks that STAND IN THE WAY (he, the enemies and the shots stop at them): n,
+    // radius [from, to] m. ribs: the great rib cages, in the way too (shots fly through): n, length and
+    // radius (half its width) m.
+    land: { seed: 21, start: [0, 0], clear: 4.5, edge: 2.5, gap: 2.4, cell: 0.16, fine: 2.5,
+      roll: [0.24, 9], bumps: [0.05, 1.7], relief: [2.2, 0.5, 0.4],
+      craters: { n: 6, radius: [1.3, 2.5], depth: [0.12, 0.17], rim: 0.045 },
+      pocks: { n: 20, radius: [0.35, 0.75], depth: [0.13, 0.2], rim: 0.05 },
+      rocks: { n: 8, radius: [0.55, 1.0] }, ribs: { n: 2, length: 2.8, radius: 0.72 } },
+    // WHAT LIES ON IT (only drawn: nothing here is in anyone's way - src/world/arena.js). reach: metres
+    // past the map's edge it is strewn; pebbles / stones: how many, pebble / stone: [from, to] m across;
+    // gather: the part of the pebbles that lies round stones, rocks and craters; rockTall: the least a
+    // rock that stands is tall (m: over a shot's height). fallen: places where a body's bones lie
+    // together; bones / skulls: loose ones; arms: rocks with an arm and a skull at their foot; clear:
+    // metres round the middle with no bones; cageDeep / bigRibsDeep: how deep the rib cages lie (m);
+    // bigRibs: the great rib cage's pairs, each as a part of land.ribs.radius.
+    scatter: { seed: 9, reach: 5, pebbles: 1300, pebble: [0.05, 0.15], stones: 80, stone: [0.2, 0.42], gather: 0.4, rockTall: 1.45,
+      fallen: 6, bones: 9, skulls: 3, arms: 4, clear: 2.5, cageDeep: 0.26, bigRibsDeep: 0.3, bigRibs: [0.7, 0.9, 1, 1, 0.94, 0.8, 0.6] } },
 
   // ---------------------------------------------------------------- the player (a STAND-IN figure of blocks)
   // speed: the run, m/s; radius: the room it takes (kept that far off the walls); turn: how quickly it
@@ -117,8 +146,9 @@ export const CONFIG = {
   // stops (m, from its edge); hp; turn: how quickly it turns; steps: its walk, cycles a second;
   // outside: how far past the map's edge it appears (m); flash: seconds it shows white when hit;
   // knockStop: how quickly a knock dies away; fall: seconds its death takes; rounds: how many times a
-  // frame a crowd is pushed apart (more = less squeezing together).
-  enemies: { max: 28, first: 1.5, every: 0.9, speed: 2.6, radius: 0.5, stop: 0.55, hp: 3, turn: 8, steps: 1.8, outside: 9, flash: 0.1, knockStop: 7, fall: 0.3, rounds: 4, seed: 12, colors: { body: 0x6b4a78, head: 0xd8c8a0, flash: 0xffffff } },
+  // frame a crowd is pushed apart (more = less squeezing together); skirt: how near a rock (m) they
+  // begin to go round it.
+  enemies: { max: 28, first: 1.5, every: 0.9, speed: 2.6, radius: 0.5, stop: 0.55, hp: 3, turn: 8, steps: 1.8, outside: 9, flash: 0.1, knockStop: 7, fall: 0.3, rounds: 4, skirt: 0.3, seed: 12, colors: { body: 0x6b4a78, head: 0xd8c8a0, flash: 0xffffff } },
 
   // ---------------------------------------------------------------- the models
   // .glb models loaded at boot (src/render/models.js): { name: { glb, texture, textures: {...} } }.

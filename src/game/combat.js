@@ -7,7 +7,7 @@
 //   c: { shots: [s], wait (s until the gun can fire again), swing (s into the melee swing, or -1),
 //        struck (the swing's blow has landed), rest (s until the next swing may start) }
 //   s: { x, z, dx, dz (unit), left (m still to fly) }
-//   W: CONFIG.weapon, M: CONFIG.melee, N: CONFIG.enemies
+//   W: CONFIG.weapon, M: CONFIG.melee, N: CONFIG.enemies; solids: what stands on the ground (./ground.js)
 import { angleDelta } from '../core/math.js';
 import { hurtEnemy } from './enemies.js';
 
@@ -39,8 +39,8 @@ export function inSwing(p, e, M, N) {
 // A step of dt seconds. fire: the ranged button is held; melee: the melee button went down this frame.
 // Returns what happened: [{ what: 'shot', x, z, yaw } | { what: 'swing' } | { what: 'strike', n (enemies
 // struck) } | { what: 'hit' | 'kill', e, x, z, by: 'shot' | 'melee' } | { what: 'spent', x, z } (a shot
-// that flew its range)].
-export function stepCombat(c, p, enemies, fire, melee, dt, W, M, N) {
+// that flew its range, or met a rock: then with rock: true)].
+export function stepCombat(c, p, enemies, fire, melee, dt, W, M, N, solids = []) {
   const events = [];
   c.wait = Math.max(0, c.wait - dt);
   c.rest = Math.max(0, c.rest - dt);
@@ -77,7 +77,17 @@ export function stepCombat(c, p, enemies, fire, melee, dt, W, M, N) {
       const t = shotMeets(s.x, s.z, s.dx, s.dz, len, e.x, e.z, N.radius + W.radius);
       if (t >= 0 && (best < 0 || t < best)) { best = t; who = e; }
     }
-    if (who) {
+    // (a rock nearer than any enemy stops it)
+    let rock = -1;
+    for (const o of solids) {
+      if (!o.shots) continue;
+      const t = shotMeets(s.x, s.z, s.dx, s.dz, len, o.x, o.z, o.r);
+      if (t >= 0 && (best < 0 || t < best) && (rock < 0 || t < rock)) rock = t;
+    }
+    if (rock >= 0) {
+      s.x += s.dx * rock; s.z += s.dz * rock; s.left = 0;
+      events.push({ what: 'spent', x: s.x, z: s.z, rock: true });
+    } else if (who) {
       s.x += s.dx * best; s.z += s.dz * best; s.left = 0;
       events.push({ what: hurtEnemy(who, W.damage, s.dx, s.dz, W.knock, N), e: who, x: s.x, z: s.z, by: 'shot' });
     } else {
