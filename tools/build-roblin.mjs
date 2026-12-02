@@ -59,7 +59,7 @@ const toH = (p) => { const d = sub(p, WR); return [dot(d, dF), dot(d, hFz), dot(
 const FK0 = HP(10.2, 0, 0.2), FD1 = unit(add(dF, mul(hPn, 0.22))), FK1 = add(FK0, mul(FD1, 4.8 * 1.08));
 const TK0 = HP(3.8, 4.1, 0.6), TD1 = unit(add(add(mul(hFz, 0.85), mul(dF, 0.5)), mul(hPn, 0.2))), TK1 = add(TK0, mul(TD1, 4.6)), TD2 = unit(add(add(mul(hFz, 0.45), mul(dF, 0.8)), mul(hPn, 0.45)));
 const joints = [
-  { name: 'root', parent: null, at: [0, 0, 0] }, { name: 'gun', parent: 'root', at: GRIP }, { name: 'knife', parent: 'root', at: [0, 0, 0] },
+  { name: 'root', parent: null, at: [0, 0, 0] }, { name: 'gun', parent: 'root', at: GRIP }, { name: 'knife', parent: 'root', at: [0, 0, 0] }, { name: 'knife_1', parent: 'knife', at: [0, 0, 0] }, { name: 'knife_2', parent: 'knife_1', at: [0, 0, 0] }, { name: 'knife_3', parent: 'knife_2', at: [0, 0, 0] },
   { name: 'stain', parent: 'root', at: [0, 0, 0], size: 0.001 }, ...[1, 2, 3, 4, 5].map((k) => ({ name: 'blood_' + k, parent: 'root', at: [0, 0, 0], size: 0.001 })),
   { name: 'pelvis', parent: 'root', at: [0, 52, 0] }, { name: 'spine', parent: 'pelvis', at: [0, 60, 0] }, { name: 'chest', parent: 'spine', at: [0, 69, 0.5] },
   { name: 'neck', parent: 'chest', at: [0, 84, -0.5] }, { name: 'head', parent: 'neck', at: [0, 90.5, 0.5] },
@@ -372,6 +372,11 @@ const KA = -2.0, kR = [Math.sin(KA), 0, Math.cos(KA)], kBack = [-Math.cos(KA), 0
 const kD = unit(add(add([0, -1, 0], mul(kBack, 0.95)), mul(kR, 0.3))), kN = unit(sub(kR, mul(kD, dot(kR, kD)))), kV = cross(kD, kN), K0 = beltAt(KA, 2.5, -0.4);
 const KP = (u, v, n) => add(K0, add(mul(kD, u), add(mul(kV, v), mul(kN, n)))), toK = (p) => { const e = sub(p, K0); return [dot(e, kD), dot(e, kV), dot(e, kN)]; };
 const KN_AT = KP(-4.8, 0, 0); { joints.find((j) => j.name === 'knife').at = KN_AT; } // (the middle of the handle)
+// the blade's own three joints, from the guard to the point (the designer, 2026-12-02: the knife "should slightly scale in size and
+// bend when the attack happens ... with that cartoony style"): knife_1 at the guard (the blade grows from there, the handle
+// stays the hand's size), knife_2 and knife_3 along it; the blade's corners go over from one to the next, so it bends as a curve
+const BLADE_AT = [1, 11, 20]; BLADE_AT.forEach((u, k) => { joints.find((j) => j.name === 'knife_' + (k + 1)).at = KP(u, 0, 0); });
+const bladeW = (p) => { const u = toK(p)[0], a = sstep(1, 3.5, u), b = sstep(7, 15, u), c = sstep(16, 24, u); return [['knife', 1 - a], ['knife_1', a * (1 - b)], ['knife_2', b * (1 - c)], ['knife_3', c]]; };
 const kBlade = sBox([15.6, 0, 0], [15.4, 3.0, 0.4], 0.2), kGuard = sBox([0, 0, 0], [0.55, 3.0, 0.9], 0.3), kPommel = sSphere([-9.4, 0, 0], 1.5), kHandle = sCap([-0.8, 0, 0], [-8.6, 0, 0], 1.3, 1.4);
 const kSheath = sBox([16.3, 0, 0], [16.3, 3.85, 1.2], 0.9), kTab = sBox([-1.8, 0, -1.0], [2.9, 1.6, 0.45], 0.4);
 const knifeF = (p) => { const k = toK(p); return Math.min(Math.max(kBlade(k), 0.55 * (k[0] - 24) + 0.83 * k[1] - 2.2, -k[1] - 1.9 - 1.1 * sstep(2, 19, k[0])), kGuard(k), kPommel(k)); }; // (a small machete, the designer: the blade widens to a belly, its back is cut away to a point)
@@ -538,12 +543,18 @@ const HIT = 0.4, hit = (t) => idle(0, 0, t < 0.07 ? sstep(0, 0.07, t) : 1 - sste
 const KGRIP_R = mir(HP(7.2, 0, 4.0)), mdF = mir(dF), mhFz = mir(hFz); // where the handle lies in his right fist
 const Q_IN_HAND = (() => { const a = mul(mhFz, -1), b = mul(mdF, -1); return qMul(qFromBasis(a, b, cross(a, b)), qInv(qFromBasis(kD, kV, cross(kD, kV)))); })(); // the knife's turn in the wrist's own space
 const MELEE = 0.95, GRAB = 0.15, PUT = 0.8, CUT_FROM = 1.65, CUT_TO = -0.95; // (the cut: angles round him, from straight ahead, + to his right)
+// (the designer, 2026-12-02: "Roblin should plunge a bit forward and pull his knife out ... the knife should slightly scale in size
+// and bend when the attack happens to follow the movement with that cartoony style") - the PLUNGE: he sinks back a little, then
+// throws himself forward onto his front foot as the knife comes out, cuts at the bottom of it and comes back; the blade grows
+// through the cut and trails behind its own handle (bent back, then springing past straight when the cut stops).
+const LUNGE = 25, STEP = 34, BLADE_BIG = 1.25, BLADE_BEND = 0.62; // cm the hips go forward / the front foot steps; how big the blade gets; how far it bends (rad, guard to point)
 function melee(t) {
   const reach = sstep(0, GRAB, t) * (1 - sstep(PUT, MELEE, t)), out = sstep(GRAB, 0.24, t) * (1 - sstep(0.7, PUT, t)), up = sstep(0.2, 0.33, t) * (1 - sstep(0.62, 0.72, t));
   const cut = sstep(0.33, 0.46, t) - sstep(0.5, 0.64, t), phi = lp(CUT_FROM, CUT_TO, cut);
-  const turn = {}, move = { pelvis: [0.5, -6 - 2 * cut, -1 + 7 * cut] };
-  turn.pelvis = qMul(qAxis(Y, -0.15 * up + 0.4 * cut), qAxis(X, 0.08));
-  upper(turn, move, { yaw: -0.3 - 0.45 * up * (1 - cut) + 0.95 * cut, lean: 0.22 + 0.14 * cut, gun: [17 * up, 0.25 + 9 * up, -9 * up], kick: 0.8 * up }); // the pistol goes up out of the knife's way
+  const sink = sstep(0, 0.1, t) * (1 - sstep(0.12, 0.24, t)), lunge = sstep(0.16, 0.36, t) * (1 - sstep(0.58, 0.86, t)); // (sink: gathering himself before he goes)
+  const turn = {}, move = { pelvis: [0.5, -6 - 2 * cut - 5 * lunge - 2 * sink, -1 + 5 * cut + LUNGE * lunge - 4 * sink] };
+  turn.pelvis = qMul(qAxis(Y, -0.15 * up + 0.4 * cut), qAxis(X, 0.08 + 0.14 * lunge - 0.05 * sink));
+  upper(turn, move, { yaw: -0.3 - 0.45 * up * (1 - cut) + 0.95 * cut, lean: 0.22 + 0.14 * cut + 0.2 * lunge - 0.08 * sink, nod: 0.05 - 0.1 * lunge, gun: [17 * up, 0.25 + 9 * up, -9 * up], kick: 0.8 * up }); // the pistol goes up out of the knife's way
   // the knife: in the sheath, pulled out along its own line, then round the cut
   let W = sk.world(turn, move); const S = sheathed(W), dw = qRot(S.q, kD);
   const C = add(W.chest.p, [-7, 9, 4]), rad = [-Math.sin(phi), 0, Math.cos(phi)], go = [Math.cos(phi), 0, Math.sin(phi)]; // (go: the way the cut travels, to his left)
@@ -558,7 +569,14 @@ function melee(t) {
   const open = { fingers: qAxis(hFz, -0.3), fingertips: qAxis(hFz, -0.3), thumb: qId, thumbtip: qId };
   for (const j of Object.keys(open)) turn[j + '_r'] = mq(qMix(qMix(FISTQ[j], open[j], loose), GRIPQ[j], grip));
   if (t >= GRAB && t <= PUT) { turn.knife = qk; move.knife = sub(pk, KN_AT); }
-  return finish(turn, move, { l: footAt('l', 15, 7, 0, 0, 0.2), r: footAt('r', -15, -6, 0, 0.25 * Math.max(0, cut), -0.3) });
+  // the blade: bigger through the cut; bent back behind the way it goes (+), past straight as the cut stops and on the way back (-), then still
+  const bend = BLADE_BEND * (pulse(t, 0.31, 0.47) - 0.45 * pulse(t, 0.455, 0.6) + 0.18 * pulse(t, 0.59, 0.69)), big = 1 + (BLADE_BIG - 1) * (sstep(0.3, 0.37, t) - sstep(0.47, 0.62, t));
+  [0.25, 0.4, 0.35].forEach((k, i) => { turn['knife_' + (i + 1)] = qAxis(kN, -bend * k); });
+  // the feet: the front (left) one steps out and lands on its heel as the cut begins, the back one comes up onto its toes and is dragged a little
+  const stepUp = pulse(t, 0.16, 0.36), stepBack = pulse(t, 0.58, 0.86);
+  const pose = finish(turn, move, { l: footAt('l', 15, 7 + STEP * lunge, 5 * stepUp + 3 * stepBack, -0.3 * stepUp, 0.2), r: footAt('r', -15, -6 + 4 * lunge, 0, 0.25 * Math.max(0, cut) + 0.45 * lunge, -0.3) });
+  pose.size = { knife_1: big };
+  return pose;
 }
 
 // death: the hands go to the stomach and the pistol falls out of the left one; he drops on his knees; he falls on his face
@@ -688,7 +706,7 @@ const surfaces = [
   { name: 'pistol', part: gunCell, mat: 'guncell', weights: only('gun'), paint: paintCell },
   { name: 'blood', part: stain, mat: 'blood', weights: only('stain'), paint: paintBlood },
   ...DROPS.map((part, k) => ({ name: 'blood', part, mat: 'blood', weights: only('blood_' + (k + 1)), paint: paintBlood })),
-  { name: 'knife', part: knife, mat: 'knife', weights: only('knife'), paint: paintKnife },
+  { name: 'knife', part: knife, mat: 'knife', weights: bladeW, paint: paintKnife },
   { name: 'knife', part: knifeGrip, mat: 'knifegrip', weights: only('knife'), paint: paintKnifeGrip },
   { name: 'knife', part: sheath, mat: 'leather', weights: only('pelvis'), paint: paintSheath },
   { name: 'eyes', part: eyes, mat: 'eye', weights: only('head'), paint: paintEye },

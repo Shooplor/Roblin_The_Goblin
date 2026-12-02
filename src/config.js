@@ -185,7 +185,13 @@ export const CONFIG = {
   // (m); arc: how wide, degrees; damage; time: how long the swing lasts (s); hitAt: when in it the blow
   // lands (s) - 0.6 and 0.25 since V0.0.0.5: the whole of Roblin's draw, cut and sheathe, the blow in the middle of
   // the cut (0.32 and 0.1 before; the programmer's numbers); rest: seconds before the next may start; knock: how hard it throws what it hits (m/s).
-  melee: { range: 2.4, arc: 130, damage: 3, time: 0.6, hitAt: 0.25, rest: 0.08, knock: 9, color: 0xfff1c2 },
+  // fx: the crescent of wind the cut leaves (src/fx/slashFx.js; a study, not in the game yet) - height: m above
+  // the ground; ahead: m its middle is in front of him; size: m, half the picture (the crescent's own radius
+  // goes from about half of it to 0.8 as it drifts out); from: the part of the swing (0..1) at which its first
+  // picture shows; step: the part of the swing each picture lasts (0.139 = one pose of the stop-motion's 12 a
+  // second in a swing of 0.6 s); alpha: how solid; add: how much it adds light rather than covers; tint
+  melee: { range: 2.4, arc: 130, damage: 3, time: 0.6, hitAt: 0.25, rest: 0.08, knock: 9, color: 0xfff1c2,
+    fx: { height: 0.98, ahead: 0.35, size: 2.5, from: 0.4, step: 0.139, alpha: 0.85, add: 0.25, tint: 0xfff4e2 } },
 
   // ---------------------------------------------------------------- the enemies (STAND-INS: src/game/enemies.js)
   // They come in from every side at the player and stop when they reach him. They do not hurt him yet

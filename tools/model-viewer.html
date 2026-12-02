@@ -118,7 +118,10 @@ for (const v of cfg.views || [{}]) {
     if (v.stand) { const d = new THREE.Mesh(new THREE.CylinderGeometry(v.stand, v.stand, 0.02, 48), new THREE.MeshStandardMaterial({ color: v.standColor ?? 0xcfc6b2, roughness: 1, envMapIntensity: 0 })); d.position.y = -0.011; holder.add(d); } // (stand: a disc of that radius under the model, so a tilted view reads as a camera looking down)
     if (v.wire) wireframe(m.group);
     // clip: the name of one of the model's clips, shown at `time` (s)
-    if (v.clip) { const clip = (await cache[v.glbs[0]]).animations.find((c) => c.name === v.clip); const mixer = new THREE.AnimationMixer(m.group); const act = mixer.clipAction(clip); act.setLoop(THREE.LoopOnce); act.clampWhenFinished = true; act.play(); mixer.setTime(v.time || 0); playing.push({ mixer, draw: () => renderer.render(scene, camera) }); }
+    if (v.clip) { const clip = (await cache[v.glbs[0]]).animations.find((c) => c.name === v.clip); const mixer = new THREE.AnimationMixer(m.group); const act = mixer.clipAction(clip); act.setLoop(THREE.LoopOnce); act.clampWhenFinished = true; act.play(); mixer.setTime(v.time || 0);
+      // fx: 'slash' - the cut's crescent of wind (src/fx/slashFx.js) drawn with the clip, as the game will (the figure here is his built size: the game's metres are brought down to it)
+      let fx = null; if (v.fx === 'slash') { fx = (await import('/src/fx/slashFx.js')).buildSlashFx(CONFIG.melee); const g = new THREE.Group(); g.scale.setScalar(1 / CONFIG.player.scale); g.add(fx.mesh); m.group.add(g); fx.set((v.time || 0) / clip.duration); }
+      playing.push({ mixer, draw: () => renderer.render(scene, camera), fx, duration: clip.duration }); }
     camera = new THREE.PerspectiveCamera(v.fov || 26, W / H, 0.01, Math.max(40, (v.dist ?? 5.4) * 3)); // (far enough for a building or a sheet of props)
     camera.position.set(0, v.camY ?? 1.2, v.dist ?? 5.4);
     camera.lookAt(v.lookX ?? 0, v.lookY ?? 0.98, 0);
@@ -136,6 +139,6 @@ for (const v of cfg.views || [{}]) {
     composer.render();
   } else renderer.render(scene, camera);
 }
-window.__setTime = (t) => { for (const p of playing) { p.mixer.setTime(t); p.draw(); } };
+window.__setTime = (t) => { for (const p of playing) { p.mixer.setTime(t); p.fx?.set(t / p.duration); p.draw(); } };
 window.__ready = true;
 </script>
