@@ -292,6 +292,10 @@ prototypes/<name>/  throwaway experiments, each with a README
   **the edges of the picture darker** (from 0.4 of the way out, the very corner 0.6 darker) and **the colours coming
   apart towards the edges** (red outwards, blue inwards, 3 pixels of a 720-high picture at the corner, none in the
   middle where the fight is). The nine other mixes, the V key and the name in the corner are gone. The numbers are
+  **The same look, 2026-12-03, V0.0.0.25 (the designer: "Both the vignette and the chromatic aberration are not
+  noticeable at all"):** the edges darken from 0.25 of the way out and the very corner is 0.8 darker; the colours
+  stand 9 pixels apart at the corner (about 4 at the middle of a side). A lesson: an edge effect judged right on a
+  still picture blown up is too weak in play - set it so it is plain at the picture's real size.
   the programmer's. Known: the menus (HTML) are not in the look; enemies coming in from the corners are darker
   there (if they are hard to read: `edge.dark`).
 

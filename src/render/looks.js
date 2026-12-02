@@ -26,7 +26,7 @@ const LooksShader = {
     fps: { value: 12 },                      // how often the grain and the weave change
     look: { value: 0 },                      // 0: the look; -1: nothing
     film: { value: new THREE.Vector3(0.06, 0.6, 0.5) }, // grain, the red glow, the weave (pixels)
-    rim: { value: new THREE.Vector3(0.6, 0.4, 3) },     // how dark the corners, from how far out, the colours apart at the corner (pixels)
+    rim: { value: new THREE.Vector3(0.8, 0.25, 9) },     // how dark the corners, from how far out, the colours apart at the corner (pixels)
     outdoors: { value: 1 },                  // 1: under the sun (the air shimmers, the sun glares); 0: indoors (the hub's room)
   },
   vertexShader: /* glsl */`
