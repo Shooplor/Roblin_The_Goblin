@@ -242,6 +242,13 @@ prototypes/<name>/  throwaway experiments, each with a README
 
 ## Decisions
 
+- 2026-12-02, V0.0.0.14 (the designer: "make all of the rocks a little bit more blocky with a little bit
+  more sharper edges, because now they're too smooth"): **every rock is a block with flat sides and sharp
+  edges** - the belt round the edge, the larger rocks, the stones and the pebbles (one shape maker,
+  `rockGeometry` in `src/world/props.js`: six leaning sides, five corners broken off, each corner lit as its
+  own side). Their sizes, places, colours and what stands in the way are unchanged. How blocky is the
+  programmer's guess. The bones stay rounded.
+
 - 2026-12-02, V0.0.0.13 (the designer, after playing more: "Sandstorm is too strong, make it more mild it
   obstructs the view too much"): **the storm hides about half as much** - `CONFIG.storm` haze [0.03, 0.26],
   most 0.34 (was 0.66), wisps 0.12, lines 0.05, the sun dimmed 0.15. The grains, the timing and the sound are

@@ -36,32 +36,43 @@ export function grainTexture(seed, S = 256) {
   return t;
 }
 
-// A rock, 1 m across before it is sized: a ball pushed in and out, then cut by a few flat planes whose
-// edges stay soft (a worn, chipped stone, not a potato). detail: how fine (1: a pebble's 80 faces, 3: a
-// boulder's 1280). Painted: dust on what faces up, dark underneath and in the dips.
+// A rock, 1 m across before it is sized: a block with flat sides and sharp edges, some corners broken
+// off (the designer, 2026-12-02: "more blocky with sharper edges, now they're too smooth"). detail: how
+// fine (1: a pebble's 80 faces, 3: a boulder's 1280). Painted: dust on what faces up, dark underneath and in the dips.
 export function rockGeometry(seed, detail) {
   const rng = createRng(seed);
   let g = new THREE.IcosahedronGeometry(1, detail);
   g.deleteAttribute('uv'); g.deleteAttribute('normal');
   g = mergeVertices(g, 1e-4); // (one corner where faces meet: smooth, and it cannot split open)
-  const planes = Array.from({ length: 7 }, () => {
-    const n = new THREE.Vector3(rng.range(-1, 1), rng.range(-0.6, 1), rng.range(-1, 1)).normalize();
-    return { n, d: rng.range(0.62, 0.9) };
+  // (the six sides of a leaning, lopsided block, then a few corners broken off)
+  const planes = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]].map(([x, y, z]) => {
+    const foot = y < 0, tilt = foot ? 0.1 : 0.3; // (the foot nearly level: it sits)
+    const n = new THREE.Vector3(x + rng.range(-tilt, tilt), y + rng.range(-tilt, tilt), z + rng.range(-tilt, tilt)).normalize();
+    return { n, d: foot ? rng.range(0.5, 0.6) : rng.range(0.5, 0.78) };
   });
-  const pos = g.attributes.position, v = new THREE.Vector3(), dip = new Float32Array(pos.count);
-  for (let i = 0; i < pos.count; i++) {
-    v.fromBufferAttribute(pos, i);
-    const a = fbm(v.x * 1.3 + v.y * 0.9, v.z * 1.3 - v.y * 0.7, seed, 2), b = fbm(v.x * 4 - v.y * 2.1, v.z * 4 + v.y * 1.7, seed + 9, 2);
-    v.multiplyScalar(1 + 0.2 * a + 0.06 * b);
-    for (const p of planes) { const over = v.dot(p.n) - p.d; if (over > 0) v.addScaledVector(p.n, -over * 0.88); }
-    if (v.y < -0.62) v.y = -0.62 + (v.y + 0.62) * 0.2; // (a flatter foot: it sits)
-    dip[i] = a * 0.7 + b * 0.3;
-    pos.setXYZ(i, v.x * 0.5, v.y * 0.5, v.z * 0.5);
+  for (let i = 0; i < 5; i++) {
+    const n = new THREE.Vector3(rng.range(-1, 1), rng.range(-0.3, 1), rng.range(-1, 1)).normalize();
+    planes.push({ n, d: rng.range(0.7, 0.92) });
   }
-  g.computeVertexNormals();
-  const nor = g.attributes.normal, col = new Float32Array(pos.count * 3), uv = new Float32Array(pos.count * 2);
+  const pos = g.attributes.position, v = new THREE.Vector3(), dip = new Float32Array(pos.count), nor = new Float32Array(pos.count * 3);
   for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i), up = nor.getY(i);
+    v.fromBufferAttribute(pos, i).normalize();
+    const a = fbm(v.x * 1.3 + v.y * 0.9, v.z * 1.3 - v.y * 0.7, seed, 2), b = fbm(v.x * 4 - v.y * 2.1, v.z * 4 + v.y * 1.7, seed + 9, 2);
+    // out along its ray to the first flat side it meets (never past the ball it began as: the room a
+    // rock keeps round itself on the map is measured for that size)
+    let t = 1, face = null;
+    for (const p of planes) { const along = v.dot(p.n); if (along > 1e-3 && p.d / along < t) { t = p.d / along; face = p; } }
+    // (each corner lit as its own side is: flat faces, and a narrow bevel one face wide where two meet)
+    const n = face ? face.n : v;
+    nor[i * 3] = n.x; nor[i * 3 + 1] = n.y; nor[i * 3 + 2] = n.z;
+    t *= 1 + 0.045 * a + 0.02 * b; // (a little unevenness: stone, not a cut gem)
+    dip[i] = a * 0.7 + b * 0.3;
+    pos.setXYZ(i, v.x * t * 0.5, v.y * t * 0.5, v.z * t * 0.5);
+  }
+  g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+  const col = new Float32Array(pos.count * 3), uv = new Float32Array(pos.count * 2);
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i), up = nor[i * 3 + 1];
     const dust = smooth(0.15, 0.85, up) * (0.75 + 0.5 * noise(x * 5 + 3, z * 5, seed + 4)), low = 0.62 + 0.38 * smooth(-0.3, 0.1, y);
     const band = 0.1 * Math.sin((y + 0.25 * dip[i]) * 34); // (layers in the stone)
     const shade = (1 + 0.38 * dip[i] + band + 0.16 * (noise(x * 23 + y * 11, z * 23 - y * 7, seed) - 0.5)) * low;
