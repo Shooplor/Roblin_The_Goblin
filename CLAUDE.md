@@ -245,6 +245,13 @@ prototypes/<name>/  throwaway experiments, each with a README
 
 ## Decisions
 
+- 2026-12-03, V0.0.0.28 (the designer, on the placeholder battle music: "Music is good but maybe TOO tense. Can you tone
+  the tension down please?"): **toned down** (`tools/build-battle-music.mjs`): 128 beats a minute (was 140; the loop
+  is 30 s), **no half steps any more** - the bass and chords go D minor, B flat, F, C (were D with E flat), the line
+  keeps to the scale, the high notes at the end are a fifth apart (were a half step) - and the stabs, the rush of
+  noise and the snare roll are quieter. The drums, the pump and the build over 16 bars are as they were. The
+  programmer's choices of what to soften; still not heard by Claude.
+
 - 2026-12-03, V0.0.0.27 (the designer: "In-game or in-battle music is not dynamic, is not tense enough. So just please
   create a placeholder music for now that will stay there and delete the music that we're using now"): **the battle's
   music is a PLACEHOLDER made by script** (`node tools/build-battle-music.mjs` -> `assets/music/battle.ogg`; the

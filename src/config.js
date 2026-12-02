@@ -4,7 +4,7 @@
 export const CONFIG = {
   title: 'Roblin the Goblin', // working name, from the folder (the designer names the game)
   // the version: bumped with every build (0.0.0.N); shown on the start panel and in the pause menu
-  meta: { version: '0.0.0.27' },
+  meta: { version: '0.0.0.28' },
 
   // ---------------------------------------------------------------- the picture
   render: {
@@ -376,14 +376,14 @@ export const CONFIG = {
   // masterVolume; gap: one sound of a kind at most every so many seconds.
   // music: assets/music/*.ogg - the hub's is the designer's track (shrunk by tools/encode-music.mjs), the
   // battle's a PLACEHOLDER made by tools/build-battle-music.mjs. tracks: each one's file and gain (the
-  // placeholder is 2.4 dB louder than the hub's track: the gains make them as loud as each other); where: which track is heard in which state of the game (src/game/flow.js; none: silence -
+  // placeholder is 2 dB louder than the hub's track: the gains make them as loud as each other); where: which track is heard in which state of the game (src/game/flow.js; none: silence -
   // the splash has the hub's: the designer, 2026-12-03; it begins with the first click, as a browser allows);
   // fade: seconds for one to go and the next to come; paused: how much of it is left under the pause menu;
   // duck: seconds to get there and back.
   audio: {
     masterVolume: 0.7, gap: 0.05,
     music: {
-      tracks: { hub: { file: 'assets/music/hub.ogg', gain: 0.3 }, battle: { file: 'assets/music/battle.ogg', gain: 0.24 } },
+      tracks: { hub: { file: 'assets/music/hub.ogg', gain: 0.3 }, battle: { file: 'assets/music/battle.ogg', gain: 0.23 } },
       where: { ready: 'hub', hub: 'hub', playing: 'battle', paused: 'battle' }, // (paused in the ship: the hub's still - src/main.js)
       fade: 1.2, paused: 0.4, duck: 0.3,
     },

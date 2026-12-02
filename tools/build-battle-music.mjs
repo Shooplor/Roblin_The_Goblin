@@ -1,13 +1,16 @@
 // The battle's PLACEHOLDER music, made by this script (the designer, 2026-12-03: their own battle track was
 // "not dynamic, not tense enough" - a stand-in until the real one). Writes assets/music/battle.ogg: one loop of
-// 16 bars at 140 beats a minute (about 27 s) that goes round without a seam.
+// 16 bars at 128 beats a minute (30 s) that goes round without a seam.
+// (Toned down on 2026-12-03 - the designer: "good but maybe TOO tense": slower (was 140), no half steps any more
+// - the bass and the chords go D minor, B flat, F, C; the line keeps to the scale; the high notes at the end are
+// a calm fifth, not a half step apart - and the stabs, the rush of noise and the snare roll are quieter.)
 // Usage: node tools/build-battle-music.mjs [--wav out.wav]   (needs ffmpeg)
 //
 // What is in it, so the next one to change it need not hear it first (Claude cannot):
-//   a kick on every beat; a bass of sixteenths on D (to E flat and F in some bars: the half step is the
-//   tension), ducked by the kick so it pumps; hats in sixteenths; a snare on 2 and 4 from bar 5; a thin
+//   a kick on every beat; a bass of sixteenths on D (to B flat, F and C in some bars),
+//   ducked by the kick so it pumps; hats in sixteenths; a snare on 2 and 4 from bar 5; a thin
 //   restless line of sixteenths over it, with an echo; from bar 9 chord stabs in a 3-3-2 rhythm and the line
-//   an octave up; from bar 13 a high two-note cluster swelling; a rush of noise and a snare roll into the loop's
+//   an octave up; from bar 13 two high notes a fifth apart swelling; a rush of noise and a snare roll into the loop's
 //   beginning.
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -16,7 +19,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const SR = 48000, BPM = 140, BEAT = 60 / BPM, S16 = BEAT / 4, BARS = 16, BAR = BEAT * 4;
+const SR = 48000, BPM = 128, BEAT = 60 / BPM, S16 = BEAT / 4, BARS = 16, BAR = BEAT * 4;
 const N = Math.round(BARS * BAR * SR); // one loop
 // (two loops are made and the second kept: the first's echoes and tails ring into it, as they will in the game)
 const LEN = N * 2 + SR * 2;
@@ -65,31 +68,31 @@ function stab(t, semis, dur, amp) {
   }));
 }
 
-const ROOT = [0, 0, 1, 0, 0, 0, 3, 1]; // each bar's bass note, half steps over D (an 8-bar round)
-const LINE = [0, 7, 12, 7, 13, 7, 12, 7, 0, 7, 12, 7, 15, 13, 12, 7]; // the restless line, half steps over D4
-const CHORD = [[0, 3, 7], [0, 3, 7], [1, 5, 8], [0, 3, 7], [0, 3, 7], [0, 3, 7], [3, 7, 10], [1, 5, 8]];
+const ROOT = [0, 0, -4, 0, 0, 0, 3, -2]; // each bar's bass note, half steps over D (an 8-bar round)
+const LINE = [0, 7, 12, 7, 10, 7, 12, 7, 0, 7, 12, 7, 14, 12, 10, 7]; // the restless line, half steps over D4
+const CHORD = [[0, 3, 7], [0, 3, 7], [-4, 0, 3], [0, 3, 7], [0, 3, 7], [0, 3, 7], [3, 7, 10], [-2, 2, 5]];
 for (let rep = 0; rep < 2; rep++) for (let bar = 0; bar < BARS; bar++) {
   const t0 = (rep * BARS + bar) * BAR, r = ROOT[bar % 8];
   for (let q = 0; q < 16; q++) {
     const t = t0 + q * S16, onBeat = q % 4 === 0;
     if (onBeat) kick(t);
     if (bar >= 4 && (q === 4 || q === 12)) snare(t);
-    if (bar === BARS - 1 && q >= 12) snare(t, 0.4 + 0.1 * (q - 12)); // the roll into the beginning
+    if (bar === BARS - 1 && q >= 12) snare(t, 0.3 + 0.06 * (q - 12)); // the roll into the beginning
     hat(t, q % 4 === 2 ? 0.5 : bar >= 4 || q % 2 === 0 ? 0.26 : 0, q % 2 ? 0.3 : -0.3);
     const up = (q === 7 || q === 15) ? 12 : 0; // (a jump of an octave before beats 3 and 1)
     bass(t, hz(r + up - 24), S16 * 0.92, onBeat ? 0.4 : 0.28);
     pluck(t, hz(LINE[q] + (bar >= 8 ? 12 : 0)), S16 * 1.6, bar < 4 ? 0.2 : 0.34, q % 2 ? 0.45 : -0.45);
-    if (bar >= 8 && (q === 0 || q === 3 || q === 6 || q === 8 || q === 11 || q === 14)) stab(t, CHORD[bar % 8], S16 * 2.4, 0.36);
+    if (bar >= 8 && (q === 0 || q === 3 || q === 6 || q === 8 || q === 11 || q === 14)) stab(t, CHORD[bar % 8], S16 * 2.4, 0.26);
   }
 }
 // the echo on the line: three sixteenths behind, going from side to side
 { const d = Math.round(S16 * 3 * SR); for (let i = d; i < LEN; i++) { line[0][i] += line[1][i - d] * 0.38; line[1][i] += line[0][i - d] * 0.38; } }
-// from bar 13: two high notes a half step apart, swelling to the loop's end; in the last two bars a rush of noise
+// from bar 13: two high notes a fifth apart, swelling to the loop's end; in the last two bars a rush of noise
 for (let rep = 0; rep < 2; rep++) {
   const a = Math.round((rep * BARS + 12) * BAR * SR), n = Math.round(4 * BAR * SR);
-  for (let i = 0; i < n; i++) { const k = i / n, s = i / SR, e = k * k * Math.min(1, (n - i) / 2000) * 0.12; put(pads, a + i, Math.sin(2 * Math.PI * hz(19) * s) * e, -0.6); put(pads, a + i, Math.sin(2 * Math.PI * hz(20) * s + 1) * e, 0.6); }
+  for (let i = 0; i < n; i++) { const k = i / n, s = i / SR, e = k * k * Math.min(1, (n - i) / 2000) * 0.07; put(pads, a + i, Math.sin(2 * Math.PI * hz(19) * s) * e, -0.6); put(pads, a + i, Math.sin(2 * Math.PI * hz(24) * s + 1) * e, 0.6); }
   const b = Math.round((rep * BARS + 14) * BAR * SR), m = Math.round(2 * BAR * SR); let lp = 0, lp2 = 0;
-  for (let i = 0; i < m; i++) { const k = i / m, c = 0.02 + 0.5 * k * k, x = rnd(); lp += c * (x - lp); lp2 += c * 0.5 * (lp - lp2); put(pads, b + i, (lp - lp2) * k * k * Math.min(1, (m - i) / 1500) * 0.3); }
+  for (let i = 0; i < m; i++) { const k = i / m, c = 0.02 + 0.5 * k * k, x = rnd(); lp += c * (x - lp); lp2 += c * 0.5 * (lp - lp2); put(pads, b + i, (lp - lp2) * k * k * Math.min(1, (m - i) / 1500) * 0.16); }
 }
 // the kick pushes the bass and the chords down for a moment (the pump)
 for (let i = 0; i < LEN; i++) { const tb = (i / SR) % BEAT, duck = 1 - 0.65 * Math.exp(-tb * 11); low[0][i] *= duck; low[1][i] *= duck; pads[0][i] *= 0.6 + 0.4 * duck; pads[1][i] *= 0.6 + 0.4 * duck; }
