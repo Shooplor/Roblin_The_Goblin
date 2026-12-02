@@ -4,7 +4,7 @@
 // starting point"): the air shimmers with heat, more further off (up the picture); the light bleached and orange,
 // the shadows teal, a glare from the sun's corner. Then, from ten mixes of it (V0.0.0.17): "the film one is going
 // great with our scorched one maybe tone the film down a bit. Also some vignette effect in the edges of the screen
-// with some chromatic abberation maybe?" So over Scorched: FILM (grain, a red glow round what is bright, the
+// with some chromatic abberation maybe?" (and 2026-12-03: "some old CRT scanlines ... but not too strong") So over Scorched: FILM (grain, a red glow round what is bright, the
 // frame weaving a hair), the EDGES of the picture darker, and the colours coming apart towards the edges (red
 // pushed outwards, blue inwards; none in the middle, where the fight is). The nine other mixes are gone.
 //
@@ -27,6 +27,7 @@ const LooksShader = {
     look: { value: 0 },                      // 0: the look; -1: nothing
     film: { value: new THREE.Vector3(0.06, 0.6, 0.5) }, // grain, the red glow, the weave (pixels)
     rim: { value: new THREE.Vector3(0.8, 0.25, 9) },     // how dark the corners, from how far out, the colours apart at the corner (pixels)
+    crt: { value: new THREE.Vector2(3, 0.2) },          // an old screen's lines: one every so many pixels (of 720), how dark
     outdoors: { value: 1 },                  // 1: under the sun (the air shimmers, the sun glares); 0: indoors (the hub's room)
   },
   vertexShader: /* glsl */`
@@ -38,6 +39,7 @@ const LooksShader = {
     uniform float time, fps, outdoors;
     uniform int look;
     uniform vec3 film, rim;
+    uniform vec2 crt;
     varying vec2 vUv;
 
     vec2 heat; // (the heat's shimmer: how far this dot of the picture is pushed aside, for every reading of it)
@@ -88,18 +90,24 @@ const LooksShader = {
       c = contrast(c, 1.03);
       // ---- SCORCHED: a glare from the sun's corner
       c += outdoors * vec3(1.0, 0.72, 0.4) * 0.3 * pow(max(0.0, 1.0 - length((vUv - vec2(0.0, 1.0)) * vec2(0.8, 1.0))), 2.5);
+      // ---- AN OLD SCREEN'S LINES: a dark line across every few rows, on the screen's own pixels (a whole number
+      // of them a line, so no ripples), a little weaker over what is bright; the picture lifted to make up for it
+      float every = max(2.0, floor(crt.x * u + 0.5));
+      float line = 0.5 - 0.5 * cos(gl_FragCoord.y / every * 6.2832);
+      c *= (1.0 + crt.y * 0.45) * (1.0 - crt.y * line * (1.0 - 0.4 * lum(clamp(c, 0.0, 1.0))));
       // ---- THE EDGES: darker, from rim.y of the way out to the corner
       c *= 1.0 - rim.x * smoothstep(rim.y, 1.0, r);
       gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0);
     }`,
 };
 
-// CONFIG.render.looks: fps, film { grain, glow, weave }, edge { dark, from, apart }
-export function createLooksPass({ fps, film, edge }) {
+// CONFIG.render.looks: fps, film { grain, glow, weave }, edge { dark, from, apart }, lines { every, dark }
+export function createLooksPass({ fps, film, edge, lines }) {
   const pass = new ShaderPass(LooksShader);
   pass.uniforms.fps.value = fps;
   pass.uniforms.film.value.set(film.grain, film.glow, film.weave);
   pass.uniforms.rim.value.set(edge.dark, edge.from, edge.apart);
+  pass.uniforms.crt.value.set(lines.every, lines.dark);
   pass.setSize = (w, h) => pass.uniforms.res.value.set(w, h);
   // 0: the look; -1: nothing (the tests', to compare)
   pass.look = () => pass.uniforms.look.value;

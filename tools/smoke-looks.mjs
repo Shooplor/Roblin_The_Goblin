@@ -1,4 +1,4 @@
-// Browser test: the LOOK over the picture - Scorched, on film, the edges darker and their colours apart
+// Browser test: the LOOK over the picture - Scorched, on film, an old screen's lines, the edges darker and their colours apart
 // (src/render/looks.js; CONFIG.render.looks). It is on from the start and changes the picture without leaving it
 // black; the edges are darker than the middle; the colours stand apart at the corners and not in the middle; the
 // tryout's V key and its name in the corner are gone; no shader is made in play.
@@ -103,6 +103,23 @@ const fringe = (x, y) => G(async ([x, y]) => {
 // (a corner four times its size, to look at the colours apart and the grain)
 await page.screenshot({ path: path.join(outDir, 'corner-small.png'), clip: { x: 960, y: 480, width: 320, height: 240 } });
 try { execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', path.join(outDir, 'corner-small.png'), '-vf', 'scale=1280:-1:flags=neighbor', path.join(outDir, 'corner.png')]); fs.rmSync(path.join(outDir, 'corner-small.png')); } catch { /* (no ffmpeg) */ }
+// ---- an old screen's lines: down the picture, light and dark rows take turns, every L.lines.every pixels
+// (720 high here); measured as how much of the rows' brightness goes up and down at just that pace
+{
+  const rows = () => G(async () => {
+    await window.__game.debug.tick(0);
+    const src = document.getElementById('view'), c = document.createElement('canvas'); c.width = 200; c.height = 240;
+    const g = c.getContext('2d'); g.drawImage(src, src.width / 2 - 100, src.height / 2 - 120, 200, 240, 0, 0, 200, 240);
+    const p = g.getImageData(0, 0, 200, 240).data, out = [];
+    for (let y = 0; y < 240; y++) { let t = 0; for (let x = 0; x < 200; x++) { const i = (y * 200 + x) * 4; t += p[i] + p[i + 1] + p[i + 2]; } out.push(t / 200 / 765); }
+    return out;
+  });
+  const beat = (r, n) => { let a = 0, b = 0, m = 0; for (const v of r) m += v / r.length; r.forEach((v, y) => { a += (v - m) * Math.cos(y / n * 2 * Math.PI); b += (v - m) * Math.sin(y / n * 2 * Math.PI); }); return 2 * Math.hypot(a, b) / r.length / m; };
+  const on = beat(await rows(), L.lines.every);
+  await G(() => window.__game.debug.look(-1)); const off = beat(await rows(), L.lines.every); await G(() => window.__game.debug.look(0)); await still();
+  check(on > L.lines.dark * 0.2 && on > off * 5, `the screen's lines are in the picture (rows go up and down by ${(on * 100).toFixed(1)}%; without the look ${(off * 100).toFixed(1)}%)`);
+  check(on < 0.3, 'and they are light');
+}
 // ---- the tryout's key is gone: V changes nothing
 await page.keyboard.press('KeyV'); await still(); await still();
 check((await G(() => window.__game.look)) === 0, 'V does nothing any more');

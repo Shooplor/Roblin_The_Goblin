@@ -4,7 +4,7 @@
 export const CONFIG = {
   title: 'Roblin the Goblin', // working name, from the folder (the designer names the game)
   // the version: bumped with every build (0.0.0.N); shown on the start panel and in the pause menu
-  meta: { version: '0.0.0.25' },
+  meta: { version: '0.0.0.26' },
 
   // ---------------------------------------------------------------- the picture
   render: {
@@ -32,8 +32,10 @@ export const CONFIG = {
     // edge: dark - how much darker the very corner (0..1); from - where the darkening begins, of the way from the
     //   middle to the corner (0..1); apart - how far red and blue stand apart at the corner, in pixels of a picture
     //   720 high (nothing in the middle; it grows with the square of the way out).
+    // lines: an old CRT screen's lines (the designer, 2026-12-03: "some old CRT scanlines ... but not too strong") -
+    //   every: one dark line every so many pixels of a picture 720 high (3: 240 lines); dark: how dark it is (0..1).
     // (0.6 / 0.4 / 3 were the first: "not noticeable at all", the designer, 2026-12-03.)
-    looks: { fps: 12, film: { grain: 0.06, glow: 0.6, weave: 0.5 }, edge: { dark: 0.8, from: 0.25, apart: 9 } },
+    looks: { fps: 12, film: { grain: 0.06, glow: 0.6, weave: 0.5 }, edge: { dark: 0.8, from: 0.25, apart: 9 }, lines: { every: 3, dark: 0.2 } },
     ps1: { on: false, fogScale: 1.0, fogColor: 0x141416, vertexSnap: 1, affine: true, lines: 320, scanlines: 0.18, aberration: { center: 0.15, edge: 0.45 } },
     hemiSky: 0xf2d9c4, hemiGround: 0x8a4a34, hemiIntensity: 1.1, // soft light from above, and off the floor
     // the main light and its shadows: from above and a little from the left of the picture, so a figure's

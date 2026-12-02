@@ -296,6 +296,8 @@ prototypes/<name>/  throwaway experiments, each with a README
   noticeable at all"):** the edges darken from 0.25 of the way out and the very corner is 0.8 darker; the colours
   stand 9 pixels apart at the corner (about 4 at the middle of a side). A lesson: an edge effect judged right on a
   still picture blown up is too weak in play - set it so it is plain at the picture's real size.
+  **And V0.0.0.26 (the designer: "add some old CRT scanlines in this shader too, but not too strong"):** a dark line
+  every 3 pixels of a 720-high picture (240 lines), 0.2 dark, on the screen's own pixels (`looks.lines`).
   the programmer's. Known: the menus (HTML) are not in the look; enemies coming in from the corners are darker
   there (if they are hard to read: `edge.dark`).
 
