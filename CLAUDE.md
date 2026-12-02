@@ -242,6 +242,11 @@ prototypes/<name>/  throwaway experiments, each with a README
 
 ## Decisions
 
+- 2026-12-02, V0.0.0.13 (the designer, after playing more: "Sandstorm is too strong, make it more mild it
+  obstructs the view too much"): **the storm hides about half as much** - `CONFIG.storm` haze [0.03, 0.26],
+  most 0.34 (was 0.66), wisps 0.12, lines 0.05, the sun dimmed 0.15. The grains, the timing and the sound are
+  unchanged. A storm is flavour first: it must never get in the way of reading the fight.
+
 - 2026-12-02, V0.0.0.11-12 (the designer: "The player plays with a regular 3D model mode, so not the
   directional sprites ... Add a stop motion effect"; then "toggle between playing with a 3D model and playing
   with a sprite sheet. Toggle it on the R key"; the sheets: "lower it as much as it still looks okay"):

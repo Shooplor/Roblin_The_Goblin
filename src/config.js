@@ -4,7 +4,7 @@
 export const CONFIG = {
   title: 'Roblin the Goblin', // working name, from the folder (the designer names the game)
   // the version: bumped with every build (0.0.0.N); shown on the start panel and in the pause menu
-  meta: { version: '0.0.0.12' },
+  meta: { version: '0.0.0.13' },
 
   // ---------------------------------------------------------------- the picture
   render: {
@@ -202,10 +202,12 @@ export const CONFIG = {
   // THE GRAINS: grains: how many; box: metres round the camera they fill; tall: up to how high (m);
   // streak: seconds of its flight each is drawn as (longer = longer streaks); width: [from, to] pixels;
   // flutter: metres they bob up and down.
+  // (V0.0.0.10 had haze [0.1, 0.52], most 0.66, wisps 0.22, lines 0.07, dim 0.3: the designer, "too strong ... it
+  // obstructs the view too much" - about half of each since V0.0.0.13.)
   // sound: how loud the wind is at a storm's height.
   storm: { seed: 33, first: [8, 12], calm: [24, 40], rise: 6, full: [10, 16], fall: 7,
     speed: 13, gust: 0.25,
-    haze: [0.1, 0.52], most: 0.66, wisps: 0.22, lines: 0.07, height: 5, bright: 1.2, spread: 1.2, dim: 0.3,
+    haze: [0.03, 0.26], most: 0.34, wisps: 0.12, lines: 0.05, height: 5, bright: 1.2, spread: 1.2, dim: 0.15,
     grains: 6000, box: 46, tall: 3.4, streak: 0.017, width: [1.3, 3.2], flutter: 0.12,
     colors: { pale: 0xd08a5c, dark: 0x9a4630, grain: 0xe9ae84, grainDark: 0x8f3f2c },
     sound: 0.22 },
