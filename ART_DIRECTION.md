@@ -97,7 +97,8 @@ The designer sets it. Every decision of theirs is written here, with its date.
   the bones of the fallen lying together (a rib cage or a backbone, a skull, long bones), loose bones and
   skulls, an arm out of the ground and a skull at the foot of some rocks, two great rib cages. All made in
   code, rounded and smooth shaded like the figures. Not built: flesh ("dead body parts" are bones only),
-  wreckage and armour ("debris of previous battles").
+  wreckage and armour ("debris of previous battles"). **The designer: "Keep them solid"** - the larger
+  rocks and the great rib cages stay obstacles.
 
 ## Open
 

@@ -241,6 +241,10 @@ prototypes/<name>/  throwaway experiments, each with a README
 
 ## Decisions
 
+- 2026-12-02 (the designer, on V0.0.0.9: "Keep them solid"): **the larger rocks and the great rib cages
+  stay in the way** - he and the enemies go round them, rocks stop shots. Agreed, no longer only the
+  programmer's choice. Their number, size and places are still the programmer's.
+
 - 2026-12-02, V0.0.0.9 (the designer: "You will be our environment artist ... make the ground that we are
   stepping on uneven. The texture is like repeating itself all the time. Make some random rocks here and
   there, like small pebbles and larger rocks, and some holes and some remains of bones or dead body parts
