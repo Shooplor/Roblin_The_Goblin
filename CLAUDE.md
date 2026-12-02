@@ -242,6 +242,11 @@ prototypes/<name>/  throwaway experiments, each with a README
 
 ## Decisions
 
+- 2026-12-02, V0.0.0.15 (the designer: "Can you apply the stop motion effect to the sandstorm as well?"):
+  **the sandstorm is in stop-motion** - its sand (haze, wisps, grains), strength and gusts move only
+  `CONFIG.storm.stop.fps` (12, the same as Roblin's) times a second and are held between; T switches it
+  with his. The sheet still goes with the camera smoothly, and the wind's sound is not stepped.
+
 - 2026-12-02, V0.0.0.14 (the designer: "make all of the rocks a little bit more blocky with a little bit
   more sharper edges, because now they're too smooth"): **every rock is a block with flat sides and sharp
   edges** - the belt round the edge, the larger rocks, the stones and the pebbles (one shape maker,
