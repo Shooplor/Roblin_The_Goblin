@@ -201,9 +201,9 @@ prototypes/<name>/  throwaway experiments, each with a README
 
 ## Git
 
-- Not a git repository yet (2026-12-02): `git init`, the GitHub repo and the first commit wait for
-  the designer's word. Then: default branch `main`, small working steps, Conventional Commits
-  (`feat:`, `fix:`, `refactor:`, `docs:`, `test:`, `chore:`).
+- A local repository only (the designer, 2026-12-02: "it is just a local folder"): no GitHub remote,
+  so nothing is pushed until there is one. Default branch `main`, small working steps, Conventional
+  Commits (`feat:`, `fix:`, `refactor:`, `docs:`, `test:`, `chore:`).
 - Never commit secrets, `node_modules/` or build output.
 - **Keep the repo clean:** after a build is tested and published, commit and push your own files
   without being asked: the designer wants the uncommitted count at zero.
