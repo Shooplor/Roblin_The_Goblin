@@ -133,6 +133,55 @@ export class Sfx {
       case 'pause':
         this.tone(t, 300, 200, 0.12, 'triangle', 0.08);
         break;
+      // (the ship's and the way down to the planet: stand-ins, as all of these)
+      case 'near': // he has come to a spot that works: a soft blip up
+        this.tone(t, 520, 700, 0.07, 'triangle', 0.05);
+        break;
+      case 'use': // E at a spot: a firm click and a note
+        this.noise(t, 0.04, 1500, 'bandpass', 0.16, 1.2);
+        this.tone(t, 330, 440, 0.09, 'square', 0.05);
+        break;
+      case 'travel': // the camera going in to the window, and back: a soft sweep
+        this.noise(t, 0.5, 900, 'bandpass', 0.1, 0.7);
+        this.tone(t, 140, 260, 0.5, 'sine', 0.06);
+        break;
+      case 'warp': // the light-travel: a long rush that climbs
+        this.noise(t, 3.2, 1400, 'bandpass', 0.12, 0.5);
+        this.tone(t, 60, 420, 3.2, 'sawtooth', 0.035);
+        this.tone(t, 90, 640, 3.2, 'sine', 0.05);
+        break;
+      case 'arrive': // she is there, the door's light comes on: three beeps
+        for (let i = 0; i < 3; i++) this.tone(t + i * 0.16, 880, 880, 0.08, 'square', 0.05);
+        break;
+      case 'sleep': // his eyes closing: a long breath down
+        this.noise(t, 1.4, 500, 'lowpass', 0.07, 0.6);
+        this.tone(t, 220, 110, 1.4, 'sine', 0.05);
+        break;
+      case 'tvOff': // the old TV going off: a zap down and its click
+        this.tone(t, 2400, 80, 0.3, 'sawtooth', 0.07);
+        this.noise(t, 0.05, 3000, 'highpass', 0.2, 1);
+        this.tone(t + 0.3, 70, 40, 0.12, 'sine', 0.18);
+        break;
+      case 'tvOn': // and on again: a thump, the whine climbing
+        this.tone(t, 60, 45, 0.12, 'sine', 0.2);
+        this.tone(t + 0.03, 120, 2600, 0.3, 'sawtooth', 0.05);
+        this.noise(t + 0.05, 0.25, 4000, 'highpass', 0.08, 1);
+        break;
+      case 'teleport': // the beam striking the ground with him in it: a shimmer up over a deep thud
+        this.tone(t, 300, 1800, 0.45, 'triangle', 0.09);
+        this.tone(t + 0.05, 450, 2700, 0.4, 'sine', 0.06);
+        this.noise(t, 0.5, 2400, 'bandpass', 0.14, 0.8);
+        this.tone(t, 110, 40, 0.35, 'sine', 0.22);
+        break;
+      case 'burst': // something breaking out of the ground: a thud of earth and its crumbling
+        this.tone(t, 130, 45, 0.16, 'sine', 0.2);
+        this.noise(t, 0.12, 380, 'lowpass', 0.3, 0.8);
+        this.noise(t + 0.06, 0.3, 1300, 'bandpass', 0.09, 0.7);
+        break;
+      case 'wave': // a wave begins: two notes of a horn
+        this.tone(t, 196, 196, 0.22, 'sawtooth', 0.06);
+        this.tone(t + 0.22, 294, 294, 0.5, 'sawtooth', 0.07);
+        break;
       default: // (an unknown name: nothing, so a typo is heard as silence and found by the tests)
         break;
     }

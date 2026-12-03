@@ -48,7 +48,10 @@ const yawOnPicture = (x, y) => { const a = (CONFIG.camera.yaw * Math.PI) / 180, 
 await page.goto(`http://localhost:${server.address().port}/#debug`);
 await page.waitForFunction(() => window.__game?.ready, null, { timeout: 60000 });
 await button(0);
-check((await G(() => window.__game.state)) === 'playing', 'X on the start panel: the game is on');
+check((await G(() => window.__game.state)) === 'hub', 'X on the start panel: into the ship');
+// (the ship with a controller - Square at its spots, down to the planet - is played in tools/smoke-ship.mjs)
+await G(() => window.__game.debug.battle()); await sleep(200);
+check((await G(() => window.__game.state)) === 'playing', 'and the game is on');
 
 // a light push up the stick: it walks, up the picture, and turns to where it goes (nothing aims yet)
 const pos = () => G(() => window.__game.player);

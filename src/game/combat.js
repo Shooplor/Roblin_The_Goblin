@@ -10,7 +10,7 @@
 //   s: { x, z, dx, dz (unit), left (m still to fly) }
 //   W: CONFIG.weapon, M: CONFIG.melee, N: CONFIG.enemies; solids: what stands on the ground (./ground.js)
 import { angleDelta } from '../core/math.js';
-import { hurtEnemy } from './enemies.js';
+import { hurtEnemy, hittable } from './enemies.js';
 
 export function createCombat() {
   return { shots: [], wait: 0, swing: -1, struck: false, rest: 0, lunge: [0, 1] };
@@ -67,7 +67,7 @@ export function stepCombat(c, p, enemies, fire, melee, dt, W, M, N, solids = [])
       c.struck = true;
       let n = 0;
       for (const e of enemies) {
-        if (e.dead >= 0 || !inSwing(p, e, M, N)) continue;
+        if (!hittable(e) || !inSwing(p, e, M, N)) continue;
         const dx = e.x - p.x, dz = e.z - p.z, d = Math.hypot(dx, dz) || 1;
         const what = hurtEnemy(e, M.damage, dx / d, dz / d, M.knock, N);
         if (what) { n++; events.push({ what, e, x: e.x, z: e.z, by: 'melee' }); }
@@ -88,7 +88,7 @@ export function stepCombat(c, p, enemies, fire, melee, dt, W, M, N, solids = [])
     const len = Math.min(W.speed * dt, s.left);
     let best = -1, who = null;
     for (const e of enemies) {
-      if (e.dead >= 0) continue;
+      if (!hittable(e)) continue;
       const t = shotMeets(s.x, s.z, s.dx, s.dz, len, e.x, e.z, N.radius + W.radius);
       if (t >= 0 && (best < 0 || t < best)) { best = t; who = e; }
     }

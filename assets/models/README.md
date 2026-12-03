@@ -56,6 +56,19 @@ about 14.5 m wide and 11.7 m deep; 90,924 triangles. Nothing moves: no joints of
   `tests/screens/hub/model/`; its pictures: `NUM=156 SHOTS=10_whole,11_cameras,12_left_back,13_right_front node
   tools/render-study.mjs hub 1 --gif`.
 
+## Made in code, not in a file (V0.0.0.30)
+
+Small things the walkable ship needed, built at boot (no `.glb`, no builder to run):
+- **the coffee cup** in Roblin's left hand in his ship - `buildCup` in `src/world/roblinView.js` (`CONFIG.hub.cup`);
+  the pistol's meshes (`roblin_gun`, `roblin_gungrip`, `roblin_guncell`) are hidden while he holds it, and his left
+  arm is bent to it in code (`shoulder_l`, `elbow_l`, `grip_l` - **renaming these breaks it**);
+- **the door's green lamp** (`door_signal`), **the four planets** (`planet0..3`) and **the window's sheet**
+  (`windowSheet`: the light-travel, the planet she arrives over) - `src/world/shipView.js`, standing in the hub's
+  room by the numbers in `CONFIG.hub.signal` / `.travel` (read off the room's builder: move the door or the window
+  there, move them here);
+- **the holes** the enemies break out of (pit, rim, clods) - `src/fx/burstFx.js`; **the teleport's beam** -
+  `src/fx/teleportFx.js`.
+
 ## What the game asked of the main character (kept for the record; the model above answers it)
 
 A PROPOSAL from how the prototype moves him (`src/game/player.js`, the stand-in in

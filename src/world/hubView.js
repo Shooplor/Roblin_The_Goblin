@@ -80,16 +80,18 @@ export function buildHub(m, H) {
   const under = floor ? ray.intersectObject(floor, true)[0] : null;
   const floorY = under ? under.point.y : 0;
 
-  let w = 1, h = 1, slid = false, since = 1;
+  let w = 1, h = 1, slid = false, since = 1, zoom = 0;
   // the camera looks at the room as in the concept; a window narrower than the concept's picture steps back, so
   // the room's whole width stays in it. shift: the picture slid sideways (a part of the window's width), so
   // the room stands clear of the upgrades' column
+  // zoom (0..1): how far it has gone in to the cockpit's window (H.travel.camera: the travel's choice of a planet)
   function place() {
-    const C = H.camera, a = (C.pitch * Math.PI) / 180, d = C.distance * Math.max(1, C.aspect / (w / h));
+    const C = H.camera, Z = H.travel.camera, k = zoom, mix = (a, b) => a + (b - a) * k, narrow = Math.max(1, C.aspect / (w / h));
+    const a = (mix(C.pitch, Z.pitch) * Math.PI) / 180, d = mix(C.distance, Z.distance) * narrow, t = [0, 1, 2].map((i) => mix(C.target[i], Z.target[i]));
     camera.aspect = w / h;
-    camera.position.set(C.target[0], C.target[1] + Math.sin(a) * d, C.target[2] + Math.cos(a) * d);
-    camera.lookAt(...C.target);
-    if (C.shift || C.drop) camera.setViewOffset(w, h, -w * C.shift, -h * C.drop, w, h); else camera.clearViewOffset();
+    camera.position.set(t[0], t[1] + Math.sin(a) * d, t[2] + Math.cos(a) * d);
+    camera.lookAt(...t);
+    if ((C.shift || C.drop) && k < 1) camera.setViewOffset(w, h, -w * C.shift * (1 - k), -h * C.drop * (1 - k), w, h); else camera.clearViewOffset();
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
     slid = !!C.shift;
@@ -99,6 +101,8 @@ export function buildHub(m, H) {
     part: (name) => room.getObjectByName(name),
     get slid() { return slid; },
     setSize(nw, nh) { w = nw; h = nh; place(); },
+    // the camera gone in to the window by k (0 the room's own view .. 1 at the window)
+    zoom(k) { if (k === zoom) return; zoom = k; place(); },
     // every frame the room is shown: dt s on
     update(dt) {
       since += dt;

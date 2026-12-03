@@ -67,9 +67,11 @@ export class Menus {
   get settingsOpen() { return !$('pause').hidden && !$('settingsPanel').hidden; }
   // the settings over the splash (its Settings button); Back returns to it
   settingsFromStart() { this.settingsFrom = 'start'; $('start').hidden = true; $('pause').hidden = false; $('pauseMain').hidden = true; $('settingsPanel').hidden = false; }
-  showPause(show) {
+  // fromShip: paused in the ship - there is no run to give up, so no "Return to hub"
+  showPause(show, fromShip = false) {
     this.settingsFrom = null;
     this.unsureAbandon();
+    $('btnAbandonRun').hidden = fromShip;
     $('pause').hidden = !show;
     $('pauseMain').hidden = false;
     $('settingsPanel').hidden = true;

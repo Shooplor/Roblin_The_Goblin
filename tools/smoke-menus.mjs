@@ -10,6 +10,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import { CONFIG } from '../src/config.js';
+import { openUpgrades, openModes, pickPlanet, travelAndTeleport, quitToSplash } from './lib/play.mjs';
 const { chromium } = createRequire(import.meta.url)('playwright');
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -88,6 +89,8 @@ check(await G(() => window.__game.slidPicture), 'the picture slid aside for the 
 { const pos = await G(() => { const g = window.__game, p = g.player; return g.pointOnPage(p.x, 1, p.z); }), side = await page.locator('.hub-side').boundingBox();
   check(pos[0] > side.x + side.width + 20, `Roblin stands clear of the column (${Math.round(pos[0])} px, the column ends at ${Math.round(side.x + side.width)})`); }
 await shot('hub');
+// the upgrades: at his repair table (E)
+await openUpgrades(page);
 // too poor to buy: denied
 { const n = (await sounds()).length; await page.click('#skill-gun1'); await sleep(100);
   check(await heard('deny', n) && (await G(() => window.__game.profile)).skills.length === 0, 'no points: the upgrade says no'); }
@@ -107,9 +110,11 @@ await shot('hub-tip');
   check(await page.locator('#skill-gun1.owned').count() === 1, 'and shown as owned'); }
 await shot('hub-bought');
 
-// ---- New Battle: the modes
-await page.click('#hubNewBattle'); await sleep(200);
-check(await page.isVisible('#btnStart') && await page.isVisible('#btnEndless') && !(await G(() => window.__game.hubOn)), 'New Battle: the two modes');
+// ---- the travel: the chair, the red planet, the modes
+await page.keyboard.press('Escape'); await sleep(200);
+check(!(await G(() => window.__game.upgradesOn)) && (await state()) === 'hub', 'Esc puts the upgrades away');
+await openModes(page); await sleep(200);
+check(await page.isVisible('#btnStart') && await page.isVisible('#btnEndless'), 'the chair and the red planet: the two modes');
 check(await page.locator('#btnEndless.locked').count() === 1, 'Endless is locked');
 await shot('modes');
 { const n = (await sounds()).length; await page.click('#btnEndless', { force: true }); await sleep(150); check(await heard('deny', n) && (await state()) === 'hub', 'a click on it: no'); }
@@ -119,9 +124,9 @@ await shot('modes-open');
 await key(CONFIG.splash.unlockKey); await sleep(150);
 check(await page.locator('#btnEndless.locked').count() === 1, 'and locks it again');
 await page.click('#modeBack'); await sleep(150);
-check(await G(() => window.__game.hubOn), 'Back: the hub');
-await page.click('#hubNewBattle'); await sleep(150);
-await page.click('#btnStart'); await sleep(300);
+check(!(await page.isVisible('#btnStart')) && (await G(() => window.__game.ship.state)) === 'planets', 'Back: the planets again');
+await pickPlanet(page);
+await travelAndTeleport(page); await sleep(300);
 check((await state()) === 'playing' && !(await page.isVisible('#start')) && !(await page.isVisible('#hubUi')), 'Story: the battle, the menus away');
 { const r = await G(() => window.__game.run); check(Math.abs(r.gun - CONFIG.weapon.damage * 1.03) < 1e-9 && r.melee === CONFIG.melee.damage, `the upgrade is in the run (a shot does ${r.gun})`); }
 check(!(await G(() => window.__game.slidPicture)), 'the picture is back in the middle');
@@ -143,8 +148,8 @@ await shot('paused-sure');
 await page.click('#btnAbandonRun'); await sleep(300);
 check((await state()) === 'hub' && await G(() => window.__game.hubOn), 'a second click: the hub');
 check(((await G(() => window.__game.profile)).thumb || '').startsWith('data:image/jpeg'), 'the slot got a picture of the run');
-await page.click('#hubBack'); await sleep(200);
-check((await state()) === 'ready' && await page.isVisible('#btnContinue') && await page.isVisible('#btnNew'), 'Back: the splash, now with Continue');
+await quitToSplash(page);
+check((await state()) === 'ready' && await page.isVisible('#btnContinue') && await page.isVisible('#btnNew'), 'Esc and Quit to menu: the splash, now with Continue');
 await shot('splash-continue');
 
 // ---- kept over a reload
@@ -155,7 +160,7 @@ check(await page.isVisible('#btnContinue'), 'after a reload: Continue is there')
 await page.click('#btnContinue'); await sleep(300);
 { const p = await G(() => window.__game.profile); check((await state()) === 'hub' && p.level === 2 && p.skills.includes('gun1'), 'one save: straight to its hub, its level and upgrade kept'); }
 check((await page.textContent('#outSfx')) === '35%', 'the settings kept too');
-await page.click('#hubBack'); await sleep(200);
+await quitToSplash(page);
 
 // ---- a second slot, then the choice of two; overwrite and delete
 await page.click('#btnNew'); await sleep(150);
@@ -169,7 +174,7 @@ await page.click('#popSafe'); await sleep(400);
 check((await state()) === 'ready' && (await page.locator('#start .card.full').count()) === 1, 'Back: nothing lost');
 await page.click('#start .card[data-slot="1"]'); await sleep(300);
 check((await state()) === 'hub' && (await G(() => window.__game.slot)) === 1 && (await G(() => window.__game.profile)).level === 1, 'the second slot: its own fresh profile');
-await page.click('#hubBack'); await sleep(200);
+await quitToSplash(page);
 await page.click('#btnContinue'); await sleep(200);
 check(await page.locator('#start .card.full').count() === 2 && await page.locator('#start .card .tag').count() === 1, 'Continue with two saves: pick one, the newest marked');
 await shot('slots-continue');
@@ -186,14 +191,15 @@ await page.click('#slotBack'); await sleep(150);
 // ---- the screen transition, as the designer sees it
 await G(() => { window.__wipe = true; });
 await page.click('#btnContinue'); await sleep(300);
-await page.click('#hubNewBattle'); await sleep(150);
-await page.click('#btnStart'); await sleep(450);
-check((await G(() => window.__game.wipe)) === 'close' && (await state()) === 'hub', 'a mode picked: the screen closes in blocks first');
+await G(() => window.__game.debug.battle()); await sleep(300);
+await page.keyboard.press('Escape'); await sleep(200);
+await page.click('#btnAbandonRun'); await sleep(100); await page.click('#btnAbandonRun'); await sleep(450);
+check((await G(() => window.__game.wipe)) === 'close' && (await state()) !== 'hub', 'Return to hub: the screen closes in blocks first');
 await shot('wipe-closing');
 await sleep(550);
 await shot('wipe-black');
 await page.waitForFunction(() => window.__game.wipe === 'off', null, { timeout: 5000 });
-check((await state()) === 'playing', 'and opens on the battle');
+check((await state()) === 'hub', 'and opens on the ship');
 check(await page.evaluate(() => !document.getElementById('view').style.filter), 'the picture is sharp again');
 await sleep(200);
 await shot('after-wipe');

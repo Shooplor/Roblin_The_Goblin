@@ -22,6 +22,7 @@ import { createCamera, cameraPose, screenAxes, followCamera, frameMap, kickCamer
 import { createPlayer, movePlayer, pushPlayer, keepInArena, onFloor, yawAlong, yawTo } from './game/player.js';
 import { createCombat, stepCombat } from './game/combat.js';
 import { createEnemies, stepEnemies } from './game/enemies.js';
+import { createShip, shipDo, stepShip, spotOpen, spotNear, lidsAt, keepOffWalls, shipHeight } from './game/ship.js';
 import { createRng } from './core/rng.js';
 import { createGround, keepOff } from './game/ground.js';
 import { Input } from './input/input.js';
@@ -37,6 +38,11 @@ import { buildArena } from './world/arena.js';
 import { buildPlayer } from './world/playerView.js';
 import { buildRoblin } from './world/roblinView.js';
 import { buildHub } from './world/hubView.js';
+import { buildShip } from './world/shipView.js';
+import { grainTexture } from './world/props.js';
+import { buildBurstFx } from './fx/burstFx.js';
+import { buildTeleportFx } from './fx/teleportFx.js';
+import { ScreenFx } from './ui/screenFx.js';
 import { buildShotFx } from './fx/shotFx.js';
 import { buildSlashFx } from './fx/slashFx.js';
 import { buildFight } from './world/fightView.js';
@@ -47,7 +53,7 @@ installPs1(); // patch mesh shaders for the PS1 filter (off: CONFIG.render.ps1),
 installStaticMatrices(); // objects that don't move aren't recomputed every frame
 
 const DEBUG = location.hash === '#' + CONFIG.debug.allowHash;
-const R = CONFIG.render, CAM = CONFIG.camera, H = CONFIG.hub, P = CONFIG.player, A = CONFIG.arena, W = CONFIG.weapon, M = CONFIG.melee, N = CONFIG.enemies, S = CONFIG.storm;
+const R = CONFIG.render, CAM = CONFIG.camera, H = CONFIG.hub, P = CONFIG.player, A = CONFIG.arena, W = CONFIG.weapon, M = CONFIG.melee, N = CONFIG.enemies, S = CONFIG.storm, TP = CONFIG.teleport;
 
 // the game's own mouse cursor, everywhere on the page: an arrow, and a hand over what can be worked
 const CURSOR = pixelCursors(CONFIG.cursor);
@@ -145,6 +151,20 @@ let shotFx = null; // (the gun's shot as drawn: src/fx/shotFx.js)
 let slashFx = null, slashT = -1; // (the cut's crescent of wind: src/fx/slashFx.js; slashT: s since the last swing began)
 let arena = null, playerView = null, fight = null, stormView = null; // built in boot()
 let hubView = null; // (the hub's room, a scene of its own: src/world/hubView.js; null if its model did not load - then the map is the hub's picture)
+// ROBLIN'S SHIP, walked through (the designer, 2026-12-03; the rules: src/game/ship.js): what the room is doing,
+// its clock, the spot he is near, whether a controller is in his hands (the prompts show its square), the planet
+// under the cursor, how high the floor is under him (eased up the steps)
+let shipView = null, burstFx = null, teleportFx = null; // built in boot()
+let ship = createShip(), shipClock = 0, nearSpot = null, byPad = false, hotPlanet = -1, hubY = 0;
+let pausedFrom = 'playing'; // (the pause menu was opened in the fight, or in the ship: 'hub')
+// the ARRIVAL that opens a battle begun at the ship's door: { t: s since the picture began to come back, struck:
+// the beam has come down } - until it is over he cannot be moved and no enemy comes. null: none (or over)
+let intro = null, beamT = -1; // (beamT: s since the beam struck, -1: no beam)
+const cupAt = new THREE.Vector3(), GREEN = new THREE.Color(TP.colour);
+// (in the ship he walks, never runs - whatever the stick's push; the room's own walls keep him in, not the map's
+// edge; and the room's camera looks straight down its length: up the picture is -z, right is +x)
+const PH = { ...P, walk: H.walk.speed, walkUpTo: 2, runFrom: 3 }, ROOM = { size: [80, 80] }, HAXES = { up: [0, -1], right: [1, 0] };
+const screenFx = new ScreenFx(canvas, document.getElementById('hud'), CONFIG.wave);
 // where the pistol's mouth is DRAWN now (shots and their flash start there): on his model
 const mouth = new THREE.Vector3();
 function mouthNow() {
@@ -214,7 +234,7 @@ function updateWipe(dt) {
 
 const menus = new Menus(settings, {
   onClick: click,
-  onResume: () => flow.go('playing'),
+  onResume: () => flow.go(pausedFrom),
   // Quit to menu: the slot keeps a picture of where he stood; the splash
   onQuit: () => { leaveRun(); slot = null; profile = null; flow.go('ready'); },
   // Return to hub: the run given up
@@ -231,9 +251,14 @@ const splash = new Splash({
   onNew: (i) => { slot = i; profile = newProfile(); writeProfile(); goHub(); },
   // a slot opened: its hub
   onLoad: (i) => { const p = readSlot(i); if (!p) { sfx.play('deny'); return; } slot = i; profile = p; goHub(); },
-  // the hub's New Battle, a mode picked
-  onMode: (mode) => wipeTo(() => startRun(mode), 'DEPLOYING', mode === 'endless' ? 'Endless mode' : 'Story mode'),
-  onModeBack: () => { $('start').hidden = true; hub.show(profile); },
+  // the travel: the planet picked, then a mode - off she goes (the light-travel in the window). Without the
+  // room's model there is no ship to fly: straight into the battle
+  onMode: (mode) => {
+    $('start').hidden = true;
+    if (!hubView) { wipeTo(() => startRun(mode), 'DEPLOYING', mode === 'endless' ? 'Endless mode' : 'Story mode'); return; }
+    if (shipDo(ship, 'mode', mode)) sfx.play('warp');
+  },
+  onModeBack: () => { $('start').hidden = true; shipDo(ship, 'back'); },
   onSettings: () => menus.settingsFromStart(),
   onDelete: (i) => { store.del(SLOT + i); if (slot === i) { slot = null; profile = null; } sfx.play('slotDelete'); },
   endlessOpen,
@@ -252,15 +277,14 @@ document.addEventListener('contextmenu', (e) => e.preventDefault());
 const hub = new Hub({
   onClick: click, onHover: () => sfx.play('hover'), onDeny: () => sfx.play('deny'),
   onRise: () => sfx.play('rise'), onLevel: () => sfx.play('levelUp'),
-  // New Battle: the two modes' windows (the splash's), Endless locked until this slot has won the Story
-  onNewBattle: () => { hub.hide(); $('start').hidden = false; splash.show('mode'); },
-  onBack: () => { hub.hide(); profile = null; slot = null; flow.go('ready'); },
+  onUpgradesBack: () => shipDo(ship, 'back'),
   onBuySkill: (id) => { if (!buySkill(CONFIG, profile, id)) { sfx.play('deny'); return false; } writeProfile(); sfx.play('success'); return true; },
 });
-// The hub: Roblin standing in his room in the wreck, his plate and upgrades over it
+// The hub: Roblin in his ship, a cup of coffee in his hand; his plate over it
 function goHub() {
   newRun();
-  if (hubView) { player.x = H.stand[0]; player.z = H.stand[1]; player.yaw = player.legYaw = H.face; }
+  ship = createShip(); nearSpot = null; hotPlanet = -1; screenFx.tv(0); screenFx.lids(0);
+  if (hubView) { player.x = H.stand[0]; player.z = H.stand[1]; player.yaw = player.legYaw = H.face; hubY = shipHeight(player.x, player.z, H.walk.steps); hubView.zoom(0); }
   if (flow.state !== 'hub') flow.go('hub');
   $('start').hidden = true;
   hub.show(profile);
@@ -275,9 +299,12 @@ function giveXp(n) {
   if (hub.on) { hub.show(profile); hub.celebrate(gainFrom); gainFrom = null; }
 }
 document.addEventListener('keydown', (e) => { if (e.code === CONFIG.splash.xpKey && flow.state === 'hub' && hub.on && !e.repeat) giveXp(CONFIG.splash.xpGift); });
+// the modes' windows over the room (the planet was picked; without the room: E in the hub)
+function showModes() { $('start').hidden = false; splash.show('mode'); }
 // A new battle for the slot's profile, with what its upgrades add (both modes are the same fight for now:
 // there are no waves yet)
-function startRun(mode) {
+// arrive: it was begun at the ship's door - it opens with the picture coming back on and the beam bringing him
+function startRun(mode, arrive = false) {
   runMode = mode;
   const mods = modsOf(CONFIG, profile?.skills);
   Wrun = { ...W, damage: W.damage * (1 + (mods.gun || 0)) };
@@ -285,18 +312,17 @@ function startRun(mode) {
   newRun();
   if (profile) { profile.games++; writeProfile(); }
   hub.hide();
+  intro = arrive ? { t: 0, struck: false } : null;
+  if (arrive) playerView?.beam?.(0, 0, 1, GREEN); // (not there yet: the beam brings him)
   flow.go('playing');
 }
-// (a controller cannot work the menus yet: X on the splash goes straight into a Story battle - the newest
-// slot's, or a new one in the first slot; X in the hub starts one)
+// (a controller cannot work the menus yet: X on the splash goes straight into the ship - the newest slot's, or a
+// new one in the first slot. In the ship it can do everything but choose the mode: its travel is the Story's)
 function padStart() {
   click();
-  if (flow.state === 'ready') {
-    const saves = SLOTS.map(readSlot), i = saves.reduce((b, s, k) => (s && (b < 0 || s.at > saves[b].at) ? k : b), -1);
-    slot = i < 0 ? 0 : i; profile = saves[slot] || newProfile(); writeProfile();
-    flow.go('hub');
-  }
-  startRun('story');
+  const saves = SLOTS.map(readSlot), i = saves.reduce((b, s, k) => (s && (b < 0 || s.at > saves[b].at) ? k : b), -1);
+  slot = i < 0 ? 0 : i; profile = saves[slot] || newProfile(); writeProfile();
+  goHub();
 }
 
 // The whole screen from the first click (the designer, 2026-12-02; src/ui/fullscreen.js) - if the settings'
@@ -305,7 +331,7 @@ function padStart() {
 // that asks: ?fullscreen.) The settings' box shows whether the game is on the whole screen now, and a click
 // on it asks for it or leaves it; a page in a frame that doesn't allow it just stays as it is.
 const screenState = CONFIG.screen.full && settings.fullscreen && (!DEBUG || location.search.includes('fullscreen'))
-  ? fullscreenOnFirstClick({ keepEscape: CONFIG.screen.keepEscape, onLeave: () => { input.pressed.delete('Escape'); if (flow.state === 'playing') { flow.go('paused'); sfx.play('pause'); } } })
+  ? fullscreenOnFirstClick({ keepEscape: CONFIG.screen.keepEscape, onLeave: () => { input.pressed.delete('Escape'); if (flow.state === 'playing') { pausedFrom = 'playing'; flow.go('paused'); sfx.play('pause'); } } })
   : null;
 const isFull = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
 function fullscreen(on) {
@@ -324,9 +350,11 @@ menus.fullscreenState(isFull());
 // sun's shimmer over it), the map otherwise. Roblin's figure goes with it - he stands in the room. Nothing is
 // made here: both were drawn once behind the loading cover.
 let roomOn = false;
-function showNow(room = !!hubView && flow.state === 'hub' && hub.on) {
+const inShip = () => flow.state === 'hub' || (flow.state === 'paused' && pausedFrom === 'hub');
+function showNow(room = !!hubView && inShip()) {
   if (room === roomOn) return;
   roomOn = room;
+  playerView.holding?.(room ? 'cup' : 'gun'); // (a cup of coffee in his ship, the pistol on the planet)
   worldPass.scene = room ? hubView.scene : scene; worldPass.camera = room ? hubView.camera : camera;
   (room ? hubView.scene : scene).add(playerView.group);
   renderer.toneMappingExposure = room ? H.exposure : R.exposure;
@@ -338,20 +366,21 @@ const viewCamera = () => (roomOn ? hubView.camera : camera);
 // room's model: the map's picture; the room's camera slides its own - CONFIG.hub.camera.shift)
 let slid = false;
 function slidePicture() {
-  const want = !hubView && flow.state === 'hub' && hub.on;
+  const want = !hubView && inShip();
   if (want === slid) return;
   slid = want;
   const w = window.innerWidth, h = window.innerHeight;
   if (want) camera.setViewOffset(w, h, -w * CONFIG.look.hub.shift, 0, w, h); else camera.clearViewOffset();
 }
 flow.onChange((to) => {
+  const overShip = to === 'paused' && pausedFrom === 'hub'; // (the pause menu over the ship)
   // (the music of where he is now: the hub's, the battle's - quieter under the pause menu - or none)
-  sfx.music(CONFIG.audio.music.where[to] || null, to === 'paused' ? CONFIG.audio.music.paused : 1);
+  sfx.music(overShip ? CONFIG.audio.music.where.hub : CONFIG.audio.music.where[to] || null, to === 'paused' ? CONFIG.audio.music.paused : 1);
   $('start').hidden = to !== 'ready';
-  if (to === 'ready') splash.show('menu');
-  if (to !== 'hub') hub.hide();
-  menus.showPause(to === 'paused');
-  $('hud').hidden = !(to === 'playing' || to === 'paused');
+  if (to === 'ready') { splash.show('menu'); screenFx.tv(0); screenFx.lids(0); canvas.style.cursor = ''; }
+  if (to !== 'hub' && !overShip) hub.hide();
+  menus.showPause(to === 'paused', overShip);
+  $('hud').hidden = !(to === 'playing' || (to === 'paused' && !overShip));
 });
 function newRun() {
   battleT = 0; sfx.musicStage(1); // (every battle's music starts bare)
@@ -359,6 +388,108 @@ function newRun() {
   combat = createCombat(); enemies = createEnemies(N); rng = createRng(N.seed);
   tally.shots = tally.swings = tally.hits = tally.kills = 0;
   stormRng = createRng(S.seed); storm = createStorm(S, stormRng);
+  intro = null; beamT = -1; slashT = -1; screenFx.wave(''); playerView?.beam?.(1, 1, 0);
+}
+
+// ------------------------------------------------------------------ the ship
+// One frame of Roblin in his ship: he walks, the spot he is near shows its prompt, E works it; the travel, the
+// sleep, the upgrades and the teleport as src/game/ship.js orders them. (Only while the flow is in 'hub'.)
+function updateShip(dt) {
+  shipClock += dt;
+  // (whose hands: a controller's button or stick, or a key / the mouse - the prompt shows that one's key)
+  if ([...input.pressed].some((c) => c.startsWith('Pad')) || input.pads.some((g) => Math.hypot(g.axes[0] || 0, g.axes[1] || 0) > 0.5)) byPad = true;
+  else if (input.pressed.size || input.cursor.moved) byPad = false;
+  // without the room's model there is no ship: E (or the controller's X) opens the modes, as New Battle did
+  if (!hubView) { if ((input.was('use') || input.was('padPlay')) && $('start').hidden && !wipe.on) { click(); showModes(); } return; }
+
+  const was = ship.state;
+  if (was === 'walk') {
+    const [x, y] = input.stick(CONFIG.pad.dead);
+    if (movePlayer(player, x, y, null, dt, PH, ROOM, HAXES)) sfx.play('step');
+    keepOffWalls(player, H.walk.radius, H.walk.walls);
+    const near = spotNear(player, H.spots, (id) => spotOpen(ship, id));
+    if (near && near !== nearSpot) sfx.play('near');
+    nearSpot = near;
+    if (input.was('use')) {
+      if (near && shipDo(ship, 'use', near)) {
+        shipView.used(); sfx.play('use');
+        if (near === 'hammock') sfx.play('sleep');
+        else if (near === 'chair') sfx.play('travel');
+        else if (near === 'door') { sfx.play('tvOff'); hub.hide(); }
+      } else if (!near) sfx.play('deny');
+    } else if (input.was('pause')) { pausedFrom = 'hub'; flow.go('paused'); sfx.play('pause'); return; }
+  } else {
+    movePlayer(player, 0, 0, null, dt, PH, ROOM, HAXES); // (he comes to a stand)
+    if (was === 'upgrades' && (input.was('use') || input.was('back'))) { shipDo(ship, 'back'); sfx.play('ui'); }
+    else if (was === 'planets') {
+      // the planets before the window: the one under the cursor (the mouse), or the first (the controller)
+      const w = window.innerWidth, h = window.innerHeight;
+      hotPlanet = -1;
+      if (byPad) hotPlanet = 0;
+      else if (input.cursor.inside) for (let i = 0; i < H.travel.planets.colours.length; i++) { const [px, py, r] = shipView.planetOnPage(i, w, h); if (Math.hypot(input.cursor.px - px, input.cursor.py - py) <= r * 1.15) hotPlanet = i; }
+      if (input.was('back')) { shipDo(ship, 'back'); sfx.play('travel'); }
+      else if (input.was('pick') && hotPlanet === 0) {
+        shipDo(ship, 'planet'); sfx.play('success');
+        // (a controller cannot work the modes' windows: its travel is the Story's)
+        if (byPad) { if (shipDo(ship, 'mode', 'story')) sfx.play('warp'); } else showModes();
+      } else if (input.was('pick') && hotPlanet > 0) { shipView.deny(hotPlanet); sfx.play('deny'); }
+    }
+    // ('modes': the splash's windows are up and take the clicks and Esc themselves - onMode / onModeBack)
+  }
+  for (const e of stepShip(ship, dt, H.travel, H.sleep, TP)) {
+    if (e.what === 'arrived') sfx.play('arrive');
+    else if (e.what === 'dark') { startRun(ship.mode || 'story', true); return; } // (under the dark: the planet)
+  }
+  if (ship.state !== 'planets') hotPlanet = -1;
+  if (ship.state !== 'walk') nearSpot = null;
+  canvas.style.cursor = hotPlanet === 0 ? 'var(--cursor-hand, pointer)' : '';
+  hub.upgrades(ship.state === 'upgrades');
+  hubView.zoom(ship.zoom);
+  screenFx.lids(ship.state === 'sleep' ? lidsAt(ship.t, H.sleep) : 0);
+  screenFx.tv(ship.state === 'tvOff' ? ship.t / TP.off : 0);
+  // (asleep, the music sinks; awake, it comes back)
+  sfx.music(CONFIG.audio.music.where.hub, ship.state === 'sleep' ? H.sleep.music : 1);
+  // up the steps to the cockpit and down again, eased
+  hubY += (shipHeight(player.x, player.z, H.walk.steps) - hubY) * Math.min(1, dt * H.walk.climb);
+}
+// what the room's added parts are told each frame (src/world/shipView.js)
+const roomNow = { near: null, pad: false, picking: false, hot: -1, warp: 0, there: 0, arrived: false, cupAt: null, time: 0 };
+function drawShip(dt) {
+  const T = H.travel, sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+  const going = ship.warp >= 0 && !ship.arrived;
+  roomNow.near = flow.state === 'hub' ? nearSpot : null; roomNow.pad = byPad;
+  roomNow.picking = ship.state === 'planets' || ship.state === 'modes'; roomNow.hot = hotPlanet;
+  // the light-travel comes up, rushes, and thins out as the planet comes into the window
+  roomNow.warp = going ? sm(0, 0.5, ship.warp) * (1 - sm(T.warp - 0.7, T.warp, ship.warp)) : 0;
+  roomNow.there = ship.arrived ? 1 : going ? sm(T.warp - 0.7, T.warp, ship.warp) : 0;
+  roomNow.arrived = ship.arrived; roomNow.time = shipClock;
+  roomNow.cupAt = playerView.cupTop && playerView.holding() === 'cup' ? playerView.cupTop(cupAt) : null;
+  shipView.update(roomNow, dt);
+}
+// The ARRIVAL: the picture comes back on over the planet, the green beam strikes where he will stand and brings
+// him, the green leaves him - then "WAVE 1" and the fight is his. Returns true while it lasts.
+function updateIntro(dt) {
+  if (!intro) return false;
+  if (intro.t === 0) sfx.play('tvOn');
+  intro.t += dt;
+  screenFx.tv(1 - intro.t / TP.on);
+  if (!intro.struck && intro.t >= TP.beamAt) { intro.struck = true; sfx.play('teleport'); screenFx.flash(TP.colour, TP.flash); }
+  if (intro.t >= TP.done) {
+    intro = null; screenFx.tv(0);
+    screenFx.wave('WAVE 1'); sfx.play('wave'); // (there are no waves yet: it always reads 1)
+    return false;
+  }
+  return true;
+}
+// (the beam and how it draws him, each frame of a battle: also after the arrival, while the last sparks die)
+function drawArrival(dt) {
+  if (intro) beamT = intro.t - TP.beamAt; else if (beamT >= 0) beamT += dt;
+  if (beamT > TP.glow + 1) beamT = -1;
+  const here = flow.state === 'playing' || (flow.state === 'paused' && pausedFrom !== 'hub');
+  const t = here && (intro || beamT >= 0) ? beamT : -1;
+  teleportFx?.update(t, player.x, ground.heightAt(player.x, player.z), player.z, camera);
+  if (!playerView?.beam || roomOn) return;
+  if (intro || t >= 0) { const b = teleportFx.body(intro ? beamT : t); playerView.beam(b.wide, b.tall, b.glow, GREEN); } else playerView.beam(1, 1, 0);
 }
 
 // ------------------------------------------------------------------ the frame
@@ -398,13 +529,16 @@ function update(dt) {
   input.poll(); // (the controller)
   if (input.was('toggleUi')) document.body.classList.toggle('noUi');
   if (input.was('stopMotion') && playerView?.stopMotion) { playerView.stopMotion(!playerView.stopMotion()); sfx.play('ui'); }
-  if (flow.state === 'playing') {
-    if (input.was('pause')) { flow.go('paused'); sfx.play('pause'); }
+  if (flow.state === 'hub') updateShip(dt);
+  else if (flow.state === 'playing' && updateIntro(dt)) { /* the arrival: nothing is his to move yet, and nothing comes */ }
+  else if (flow.state === 'playing') {
+    if (input.was('pause')) { pausedFrom = 'playing'; flow.go('paused'); sfx.play('pause'); }
     const [x, y] = input.stick(CONFIG.pad.dead);
     if (movePlayer(player, x, y, readAim(), dt, P, A, axes)) sfx.play('step'); // (a footstep as a foot lands)
     keepOff(player, P.radius, ground.solids); // (the larger rocks and the great rib cages are in his way)
     if (hold.enemies) enemies.next = 1; // (the tests: none come, and those there stand - but the dead still fall)
-    stepEnemies(enemies, player, dt, hold.enemies ? STILL : N, A, rng, ground.solids);
+    // (each breaks out of the ground: heard)
+    for (const e of stepEnemies(enemies, player, dt, hold.enemies ? STILL : N, A, rng, ground.solids)) if (e.what === 'spawn') sfx.play('burst');
     // the two attacks: the gun while its button is held, the swing on its button's press
     for (const e of stepCombat(combat, player, enemies.list, input.is('fire'), input.was('melee'), dt, Wrun, Mrun, N, ground.solids)) {
       shotFx.on(e);
@@ -421,20 +555,23 @@ function update(dt) {
     }
     if (combat.swing >= 0) { keepInArena(player, P, A); keepOff(player, P.radius, ground.solids); } // (the cut launches him forward: not out of the map, not into a rock)
     if (!hold.storm) stepStorm(storm, dt, S, stormRng); // (it only blows: no rule of the fight changes)
-    if (!CAM.still) followCamera(cam, [player.x, player.z], CAM, dt);
+    if (!CAM.still && !hold.camera) followCamera(cam, [player.x, player.z], CAM, dt);
     settleCamera(cam, CAM, dt);
-  } else if (flow.state === 'paused' && input.was('pause')) flow.go('playing');
-  else if ((flow.state === 'ready' || (flow.state === 'hub' && hub.on)) && !wipe.on && input.was('padPlay')) padStart();
+  } else if (flow.state === 'paused' && input.was('pause')) flow.go(pausedFrom);
+  else if (flow.state === 'ready' && !wipe.on && input.was('padPlay')) padStart();
+  screenFx.update(dt);
   slidePicture();
   showNow();
-  const vdt = flow.state === 'playing' || flow.state === 'hub' ? dt : 0; // (in the hub he stands and breathes)
-  playerView?.update(player, combat, vdt, roomOn ? hubView.floorY : ground.heightAt(player.x, player.z));
-  if (roomOn) hubView.update(dt);
+  const vdt = flow.state === 'playing' || flow.state === 'hub' ? dt : 0;
+  drawArrival(vdt);
+  playerView?.update(player, roomOn ? null : combat, vdt, roomOn ? hubY : ground.heightAt(player.x, player.z));
+  if (roomOn) { hubView.update(dt); drawShip(vdt); }
   fight?.update(enemies, combat, player, vdt);
   if (slashT >= 0) slashT += vdt; // (the crescent goes by the time since the swing began: it outlives the swing)
   slashFx?.set(slashT >= 0 ? slashT / M.time : -1, player.x, ground.heightAt(player.x, player.z), player.z, player.yaw);
   const stopOn = playerView?.stopMotion?.() ?? true; // (the shots and the sand are in stop-motion with him: the same switch)
   shotFx?.update(combat, vdt, mouthNow(), camera, W.fx.stop.on && stopOn);
+  burstFx?.update(enemies, camera, vdt, stopOn, P.view.stop.fps); // (the holes they break out of, their earth and dust)
   // the storm: its sand over the picture, the sun dimmed by it, the wind heard (not in the menus)
   const gust = gustOf(storm.t, S);
   stormView?.update(storm, cam.x, cam.z, gust, S.stop.on && stopOn);
@@ -467,7 +604,7 @@ let last = performance.now();
 // (the tests' film clock, only with #debug: while on, each frame moves the game on by what tick() asks
 // and nothing else - frames on exact game time, however slow the pictures are taken)
 const film = { on: false, dt: 0, t: 0, drawn: null };
-const hold = { enemies: false, storm: false }, STILL = { ...N, speed: 0 }; // (the tests: no more enemies come, and those there stand still)
+const hold = { enemies: false, storm: false, camera: false }, STILL = { ...N, speed: 0 }; // (the tests: no more enemies come, and those there stand still)
 function frame(now) {
   requestAnimationFrame(frame);
   // seconds since the last frame, clamped: a background tab must not cause a huge jump
@@ -494,7 +631,7 @@ async function boot() {
   arena = buildArena(A, ground, R.sun.from);
   scene.add(arena.group);
   // (Roblin's model; the stand-in of blocks only if it did not load)
-  playerView = model('roblin') ? buildRoblin(model('roblin'), P, W, M) : buildPlayer(P.coat, M, W);
+  playerView = model('roblin') ? buildRoblin(model('roblin'), P, W, M, H.cup) : buildPlayer(P.coat, M, W);
   scene.add(playerView.group);
   fight = buildFight(N, W, M, ground.heightAt); // (the enemies, the shots, the swing: all made now)
   scene.add(fight.group);
@@ -504,10 +641,20 @@ async function boot() {
   slashFx = buildSlashFx(M); // (the cut's crescent of wind: made now, shrunk to nothing until a cut)
   renderer.initTexture(slashFx.sheet);
   scene.add(slashFx.mesh);
+  // the holes the enemies break out of: the ground is drawn first of all and the pits right after it (they are
+  // seen THROUGH it: src/fx/burstFx.js), then everything else
+  // (the pebbles with the ground: one lying where a hole opens is then not seen hanging over the pit)
+  arena.group.traverse((o) => { if (o.name === 'ground' || /^pebble/.test(o.name)) o.renderOrder = -2; });
+  burstFx = buildBurstFx(N, ground.heightAt, grainTexture(A.land?.seed ?? 7), R.sun.from);
+  renderer.initTexture(burstFx.sheet);
+  scene.add(burstFx.group);
+  teleportFx = buildTeleportFx(TP); // (the beam that brings him down: made now, nothing of it until then)
+  for (const t of teleportFx.textures) renderer.initTexture(t);
+  scene.add(teleportFx.group);
   stormView = buildStorm(S); // (the sandstorm's haze and grains: there from the start, see-through in the calm)
   stormView.setSize(window.innerWidth, window.innerHeight);
   scene.add(stormView.group);
-  if (model('hub')) { hubView = buildHub(model('hub'), H); hubView.setSize(window.innerWidth, window.innerHeight); }
+  if (model('hub')) { hubView = buildHub(model('hub'), H); hubView.setSize(window.innerWidth, window.innerHeight); shipView = buildShip(hubView, H); }
   playerView.update(player, combat, 0, ground.heightAt(player.x, player.z));
   fight.update(enemies, combat, player, 0);
   shotFx.update(combat, 0, null, camera);
@@ -522,8 +669,9 @@ async function boot() {
   // the hub's room the same way, with Roblin standing in it: its lamps make shaders of their own for it and for him
   if (hubView) {
     castShadows(hubView.scene);
-    showNow(true);
-    playerView.update({ ...player, x: H.stand[0], z: H.stand[1] }, combat, 0, hubView.floorY);
+    showNow(true); // (with the cup in his hand, its steam, the door's light: all as they will be)
+    playerView.update({ ...player, x: H.stand[0], z: H.stand[1] }, null, 0, hubView.floorY);
+    drawShip(0);
     castShadows(hubView.scene);
     renderer.setRenderTarget(composer.readBuffer);
     try { await (renderer.compileAsync ? renderer.compileAsync(hubView.scene, hubView.camera) : renderer.compile(hubView.scene, hubView.camera)); } catch { /* on first draw instead */ }
@@ -568,7 +716,14 @@ if (DEBUG) {
     // the menus: the slot played and its profile (a copy), the run's mode and numbers, the hub and the wipe
     get slot() { return slot; }, get profile() { return profile && JSON.parse(JSON.stringify(profile)); },
     get run() { return { mode: runMode, gun: Wrun.damage, melee: Mrun.damage }; },
-    get hubOn() { return hub.on; }, get wipe() { return wipe.state; }, get slidPicture() { return slid || (roomOn && hubView.slid); },
+    get hubOn() { return hub.on; }, get upgradesOn() { return hub.upgradesOn; }, get wipe() { return wipe.state; },
+    // the ship: what it is doing, the spot he is near, what the room's added parts show, the screen's effects,
+    // the arrival, the holes
+    get ship() { return { ...ship, near: nearSpot, pad: byPad, hot: hotPlanet, y: hubY, holding: playerView.holding?.() ?? null, view: shipView?.state ?? null }; },
+    get screenFx() { return screenFx.state; },
+    get intro() { return intro ? { ...intro } : null; }, get beam() { return { t: beamT, ...teleportFx.state, scale: playerView.group.scale.toArray() }; },
+    get holes() { return enemies.holes.map((h) => ({ ...h })); }, get bursts() { return burstFx.state; },
+    planetOnPage(i) { return shipView.planetOnPage(i, window.innerWidth, window.innerHeight); }, get slidPicture() { return slid || (roomOn && hubView.slid); },
     // the hub's room: is it what is drawn, its parts and lamps by name, where its floor is under him
     get room() { return hubView && { on: roomOn, roblinIn: playerView.group.parent === hubView.scene, parts: (() => { const n = []; hubView.room.traverse((o) => { if (o.name) n.push(o.name); }); return n; })(), lamps: hubView.lamps.map((l) => ({ name: l.name, shadow: l.castShadow, intensity: l.intensity })), floorY: hubView.floorY }; },
     get hubScene() { return hubView?.scene; }, get hubCamera() { return hubView?.camera; },
@@ -591,13 +746,19 @@ if (DEBUG) {
       put(x, z) { player.x = x; player.z = z; if (!CAM.still) { cam.x = x; cam.z = z; } },
       // the enemies: none come and none move (hold), all gone (clear), one put at (x, z) with hp
       hold(on) { hold.enemies = on; },
+      camHold(on) { hold.camera = on; }, // (the camera stays where view() put it)
       giveXp(n) { giveXp(n); }, // (XP for the slot's profile now)
       look(n) { looks.setLook(n); }, // (the look over the picture: 0 on, -1 nothing at all - to compare)
       // the weather: a storm begins now (true) or dies down now (false); stormHold: the weather's clock stands
       storm(on) { callStorm(storm, on); },
       stormHold(on) { hold.storm = on; },
       clear() { enemies.list.length = 0; },
-      enemy(x, z, hp = N.hp) { const e = { id: enemies.id++, x, z, yaw: 0, hp, flash: 0, vx: 0, vz: 0, dead: -1, phase: 0 }; enemies.list.push(e); return e.id; },
+      enemy(x, z, hp = N.hp) { const e = { id: enemies.id++, x, z, yaw: 0, hp, flash: 0, vx: 0, vz: 0, dead: -1, phase: 0, rise: 0, under: false }; enemies.list.push(e); return e.id; },
+      // a battle at once, as the tests that are not about the ship need it (no travel, no arrival)
+      battle(mode = 'story') { startRun(mode); },
+      // the ship: he is stood at (x, z); she has travelled already (the door works)
+      shipPut(x, z) { player.x = x; player.z = z; hubY = shipHeight(x, z, H.walk.steps); },
+      shipArrive(mode = 'story') { ship.mode = mode; ship.warp = H.travel.warp; ship.arrived = true; },
     },
   };
 }

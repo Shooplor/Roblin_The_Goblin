@@ -1,4 +1,4 @@
-// The fight as drawn - STAND-INS made in code: the enemies (a body and a head each). (The gun's shot, its flash and where
+// The fight as drawn - STAND-INS made in code: the enemies (a body and a head each; the holes they break out of: src/fx/burstFx.js). (The gun's shot, its flash and where
 // it lands: src/fx/shotFx.js; the cut's crescent of wind: src/fx/slashFx.js.) Everything is made at boot and reused (nothing made during play: no garbage, no shader
 // compiled): each kind is ONE draw, its unused copies shrunk to nothing.
 import * as THREE from 'three';
@@ -17,7 +17,7 @@ function many(geo, mat, n, name) {
 // N: CONFIG.enemies, W: CONFIG.weapon, M: CONFIG.melee; high(x, z): how high the ground is there (it is
 // uneven: everything is drawn that much higher)
 export function buildFight(N, W, M, high = () => 0) {
-  const group = new THREE.Group();
+  const group = new THREE.Group(), B = N.burst;
   group.name = 'fight';
   // ---- the enemies: a squat body and a head, facing where they go
   const bodyGeo = new THREE.CapsuleGeometry(N.radius * 0.8, 0.6, 3, 10); bodyGeo.translate(0, 0.7, 0);
@@ -37,7 +37,9 @@ export function buildFight(N, W, M, high = () => 0) {
         // (alive: a bob as it walks; dying: it sinks and shrinks away)
         const k = e.dead >= 0 ? Math.max(0, 1 - e.dead / N.fall) : 1, bob = e.dead >= 0 ? 0 : Math.abs(Math.sin(e.phase * Math.PI * 2)) * 0.07;
         q.setFromAxisAngle(up, e.yaw);
-        m4.compose(v.set(e.x, high(e.x, e.z) + bob, e.z), q, sc.set(1 + (1 - k) * 0.5, k, 1 + (1 - k) * 0.5));
+        // (breaking out of the ground: up from deep in its hole, thin enough to come through it, with a hop at the top)
+        const u = e.rise > 0 ? Math.max(0, (B.time - e.rise - B.open) / (B.time - B.open)) : 1 /* (the ground breaks open first: B.open s) */, out = 1 - (1 - u) ** 3, lift = e.rise > 0 ? -B.deep * (1 - out) + B.hop * Math.sin(Math.PI * u) * u : 0, thin = 0.55 + 0.45 * u * u;
+        m4.compose(v.set(e.x, high(e.x, e.z) + bob + lift, e.z), q, sc.set((1 + (1 - k) * 0.5) * thin, k, (1 + (1 - k) * 0.5) * thin));
         bodies.setMatrixAt(i, m4); heads.setMatrixAt(i, m4);
         const f = e.flash > 0 ? 1 : 0;
         bodies.setColorAt(i, col.copy(cBody).lerp(cFlash, f)); heads.setColorAt(i, col.copy(cHead).lerp(cFlash, f));

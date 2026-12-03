@@ -126,7 +126,7 @@ test('inSwing_edgeOfTheArc', () => {
   assert.ok(!inSwing(p, foe(Math.sin(b) * 1.8, Math.cos(b) * 1.8), M, N));
 });
 
-test('enemies_comeFromEverySide_towardsThePlayer_andStopAtHim', () => {
+test('enemies_comeUpOnEverySideOfHim_goTowardsThePlayer_andStopAtHim', () => {
   const E = createEnemies(N), p = createPlayer(P, [0, 0]), rng = createRng(3), sides = new Set();
   for (let t = 0; t < 60; t += 1 / 30) for (const ev of stepEnemies(E, p, 1 / 30, N, A, rng)) { const e = ev.e; sides.add(Math.abs(e.x) > Math.abs(e.z) ? (e.x > 0 ? 'e' : 'w') : e.z > 0 ? 's' : 'n'); }
   assert.equal(sides.size, 4, 'from all four sides');

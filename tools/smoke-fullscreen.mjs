@@ -48,8 +48,7 @@ await page.click('#btnSurvive'); await sleep(600);
 check(await full(), 'the first click (a button of the splash) takes the game to the whole screen');
 check(await page.isVisible('#start .card[data-slot="0"]'), 'and the same click does its own work: the save slots are up');
 await page.click('#start .card[data-slot="0"]'); await sleep(300);
-await page.click('#hubNewBattle'); await sleep(200);
-await page.click('#btnStart'); await sleep(400);
+await G(() => window.__game.debug.battle()); await sleep(400); // (the ship's own way down: tools/smoke-ship.mjs)
 check((await state()) === 'playing' && (await full()), 'through the hub into the battle, still on the whole screen');
 const s = await scr();
 console.log('the screen:', JSON.stringify(s));

@@ -84,10 +84,8 @@ check((await G(() => window.__game.programs)) === programs, 'no shader made by g
 // without the menus over it (U), to judge the room itself
 await page.keyboard.press('u'); await sleep(200); await shot('hub-room-only'); await page.keyboard.press('u'); await sleep(100);
 
-// ---- the modes' screen and a battle: the map again, he on it
-await page.click('#hubNewBattle'); await sleep(300);
-check(!(await room()).on, 'New Battle (the modes): the map behind them');
-await page.click('#btnStart'); await sleep(500);
+// ---- a battle: the map again, he on it (the ship's own way down: tools/smoke-ship.mjs)
+await G(() => window.__game.debug.battle()); await sleep(500);
 { const r = await room(), p = await G(() => window.__game.player);
   check((await state()) === 'playing' && !r.on && !r.roblinIn, 'the battle: the map drawn, Roblin on it');
   check(Math.abs(p.x - CONFIG.player.start[0]) < 0.5 && Math.abs(p.z - CONFIG.player.start[1]) < 0.5, 'he starts the battle at the map\'s start, not at his place in the room'); }
@@ -110,8 +108,10 @@ await shot('hub-square');
 await page.setViewportSize({ width: 1920, height: 1080 }); await sleep(500); await shot('hub-1080');
 // ---- Back: the splash, the map
 await page.setViewportSize({ width: 1280, height: 720 }); await sleep(300);
-await page.click('#hubBack'); await sleep(300);
-check((await state()) === 'ready' && !(await room()).on, 'Back: the splash, the map behind it');
+await page.keyboard.press('Escape'); await sleep(250);
+check((await state()) === 'paused' && (await room()).on, 'Esc in the ship: paused, the room still drawn');
+await page.click('#btnQuit'); await sleep(300);
+check((await state()) === 'ready' && !(await room()).on, 'Quit to menu: the splash, the map behind it');
 check((await G(() => window.__game.programs)) === programs, 'no shader made at all');
 
 await browser.close();

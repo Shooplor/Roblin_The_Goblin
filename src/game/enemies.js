@@ -1,24 +1,51 @@
 // The enemies: STAND-INS for the prototype (the designer, 2026-12-02: "enemies come out of all sides").
-// They walk in from the map's edges at the player, keep out of each other and stop when they reach him.
+// They BURST OUT OF THE GROUND (the designer, 2026-12-03: "Enemies should burst out of the ground leaving holes
+// behind them") anywhere on the map - never close to Roblin, never under a rock - and leave a hole that stays.
+// Then they go at the player, keep out of each other and stop when they reach him.
 // They do NOT hurt him yet: health, dying and the waves are not designed (docs/concept.md). Pure and
 // tested (tests/enemies.test.js): no DOM, no three.js; a seeded RNG.
-//   E: { list: [e], next (s until the next comes), id }
+//   E: { list: [e], next (s until the next comes), id, holes: [h] }
 //   e: { id, x, z, yaw, hp, flash (s left of its hit flash), vx, vz (a knock, dying away), dead (s since
-//        it died, or -1: alive), phase (its walk) }
+//        it died, or -1: alive), phase (its walk), rise (s still to go of its climb out of the ground: it
+//        stands where its hole is), under (still under the ground: nothing can hit it) }
+//   h: { id, x, z, age (s since it broke open), out (s since it began to fill up, or -1: it stays) }
 //   N: CONFIG.enemies, A: CONFIG.arena
 import { damp, angleDelta } from '../core/math.js';
 import { keepOff, steerRound } from './ground.js';
 
 export function createEnemies(N) {
-  return { list: [], next: N.first, id: 0 };
+  return { list: [], next: N.first, id: 0, holes: [], hid: 0 };
 }
 
-// One more, on the map's edge: a random side, a random place along it
-export function spawnEnemy(E, N, A, rng) {
-  const hx = A.size[0] / 2 + N.outside, hz = A.size[1] / 2 + N.outside, side = rng.int(0, 3), t = rng.range(-1, 1);
-  const [x, z] = side === 0 ? [t * hx, -hz] : side === 1 ? [t * hx, hz] : side === 2 ? [-hx, t * hz] : [hx, t * hz];
-  const e = { id: E.id++, x, z, yaw: 0, hp: N.hp, flash: 0, vx: 0, vz: 0, dead: -1, phase: rng.next() };
+// can it be hit: alive, and no longer under the ground
+export const hittable = (e) => e.dead < 0 && !e.under;
+
+// Where the next one breaks out: [x, z] anywhere on the map - B.edge m in from its edge, at least B.clear m from
+// the player (p), clear of what stands on the ground, and (while there is room) B.apart m from the holes there are.
+export function burstSpot(E, p, N, A, rng, solids = []) {
+  const B = N.burst, hx = A.size[0] / 2 - B.edge, hz = A.size[1] / 2 - B.edge;
+  let last = null;
+  for (let n = 0; n < 40; n++) {
+    const x = rng.range(-hx, hx), z = rng.range(-hz, hz);
+    if (Math.hypot(x - p.x, z - p.z) < B.clear) continue;
+    if (solids.some((s) => Math.hypot(x - s.x, z - s.z) < s.r + N.radius + 0.4)) continue;
+    last = [x, z];
+    if (n < 25 && E.holes.some((h) => Math.hypot(x - h.x, z - h.z) < B.apart)) continue;
+    return last;
+  }
+  // (nowhere fits - the player is huge or the map is full: the map's corner furthest from him)
+  return last || [p.x > 0 ? -hx : hx, p.z > 0 ? -hz : hz];
+}
+
+// One more: it breaks out of the ground (its hole is left there) and takes N.burst.time s to climb out
+export function spawnEnemy(E, N, A, rng, p = { x: 0, z: 0 }, solids = []) {
+  const B = N.burst, [x, z] = burstSpot(E, p, N, A, rng, solids);
+  const e = { id: E.id++, x, z, yaw: Math.atan2(p.x - x, p.z - z), hp: N.hp, flash: 0, vx: 0, vz: 0, dead: -1, phase: rng.next(), rise: B.time, under: true };
   E.list.push(e);
+  E.holes.push({ id: E.hid++, x, z, age: 0, out: -1 });
+  // (more holes than may stay: the oldest that still stays begins to fill up)
+  const stay = E.holes.filter((h) => h.out < 0);
+  if (stay.length > B.holes) stay[0].out = 0;
   return e;
 }
 
@@ -30,11 +57,16 @@ export function stepEnemies(E, p, dt, N, A, rng, solids = []) {
   const alive = E.list.reduce((n, e) => n + (e.dead < 0 ? 1 : 0), 0);
   if (E.next <= 0) {
     E.next = N.every;
-    if (alive < N.max) events.push({ what: 'spawn', e: spawnEnemy(E, N, A, rng) });
+    if (alive < N.max) events.push({ what: 'spawn', e: spawnEnemy(E, N, A, rng, p, solids) });
   }
+  // the holes: each a little older; one that fills up is gone when it is full
+  for (const h of E.holes) { h.age += dt; if (h.out >= 0) h.out += dt; }
+  if (E.holes.some((h) => h.out >= N.burst.close)) E.holes = E.holes.filter((h) => h.out < N.burst.close);
   for (const e of E.list) {
     e.flash = Math.max(0, e.flash - dt);
     if (e.dead >= 0) { e.dead += dt; continue; }
+    // (still climbing out of its hole: it does not go anywhere yet)
+    if (e.rise > 0) { e.rise = Math.max(0, e.rise - dt); e.under = e.rise > N.burst.time - N.burst.safe; if (e.rise > 0) continue; }
     // at the player, stopping when it touches him
     const dx = p.x - e.x, dz = p.z - e.z, d = Math.hypot(dx, dz), reach = N.radius + N.stop;
     if (d > 1e-6) {
@@ -47,7 +79,7 @@ export function stepEnemies(E, p, dt, N, A, rng, solids = []) {
   }
   // they keep out of each other (pushed apart, half each) and out of the player (all of it theirs);
   // a few rounds, so a crowd pressing in from every side settles instead of squeezing together
-  const L = E.list.filter((e) => e.dead < 0);
+  const L = E.list.filter((e) => e.dead < 0 && !(e.rise > 0));
   for (let round = 0; round < N.rounds; round++) for (let i = 0; i < L.length; i++) {
     const a = L[i];
     for (let j = i + 1; j < L.length; j++) {
@@ -72,7 +104,7 @@ export function stepEnemies(E, p, dt, N, A, rng, solids = []) {
 // Hurt by dmg, knocked along [kx, kz] (a unit direction) at `knock` m/s. Returns 'hit' or 'kill'
 // (null: it was dead already).
 export function hurtEnemy(e, dmg, kx, kz, knock, N) {
-  if (e.dead >= 0) return null;
+  if (!hittable(e)) return null;
   e.hp -= dmg;
   e.flash = N.flash;
   e.vx += kx * knock; e.vz += kz * knock;

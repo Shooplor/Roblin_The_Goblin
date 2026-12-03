@@ -315,3 +315,17 @@ button { cursor: var(--cursor-hand, pointer); }
 .hub-side { width: calc(640 * var(--u)); }
 /* U: the UI off (for pictures) */
 body.noUi .hub { visibility: hidden; }
+
+/* ---- what happens to the whole picture (src/ui/screenFx.js; the designer, 2026-12-03): the old TV's line as it
+   turns off and on, the eyelids of the sleep, the teleport's green flash, "WAVE 1" at the top centre */
+.fx-tvline { position: absolute; left: 50%; top: 50%; width: 100%; height: 3px; transform: translate(-50%, -50%); background: #fff; box-shadow: 0 0 12px 3px #dff, 0 0 40px 10px rgba(160, 255, 220, 0.55); opacity: 0; pointer-events: none; z-index: 30; }
+.fx-lids { position: absolute; inset: 0; opacity: 0; pointer-events: none; z-index: 30; }
+.fx-flash { position: absolute; inset: 0; opacity: 0; mix-blend-mode: screen; pointer-events: none; z-index: 29; }
+.wave { --u: min(calc(100vw / 2000), calc(100vh / 1125)); position: absolute; left: 50%; top: calc(34 * var(--u)); transform: translateX(-50%); font-family: 'Goblin One', 'Black Ops One', var(--font-ui); font-size: calc(54 * var(--u)); letter-spacing: 0.08em; line-height: 1; white-space: nowrap; color: #ece7da; text-shadow: 0 calc(5 * var(--u)) 0 #000, 0 0 calc(22 * var(--u)) rgba(0, 0, 0, 0.8); }
+.wave:empty { display: none; }
+.wave.pop { animation: wavePop var(--pop, 1.4s) steps(14) both; transform-origin: 50% 0; }
+@keyframes wavePop { 0% { transform: translateX(-50%) scale(0.2); opacity: 0; color: #f0a832; } 12% { transform: translateX(-50%) scale(2.1); opacity: 1; color: #f0a832; } 20% { transform: translateX(-50%) scale(1.85); } 72% { transform: translateX(-50%) scale(1.9); color: #f0a832; } 100% { transform: translateX(-50%) scale(1); color: #ece7da; } }
+/* the upgrades' own BACK (they are up only at the repair table) */
+.hub-sec .ups-back { margin-top: calc(14 * var(--u)); height: calc(47 * var(--u)); padding: 0 calc(34 * var(--u)); font-size: calc(30 * var(--u)); letter-spacing: 0.16em; color: var(--cream); background: #000; border: 2px solid #cfcfcf; transition: transform 0.08s steps(2); }
+.hub-sec .ups-back:hover, .hub-sec .ups-back:focus-visible { transform: translateY(calc(-3 * var(--u))); border-color: var(--amber); color: var(--amber); outline: none; }
+.hub-sec .ups-back:active { transform: translateY(calc(2 * var(--u))); }

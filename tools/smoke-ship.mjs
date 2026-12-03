@@ -1,0 +1,271 @@
+// Browser test: ROBLIN'S SHIP, walked through, and the way from it down to a battle (the designer, 2026-12-03) -
+// played with real keys, the mouse and a faked controller, the way a player goes:
+//   he walks (never runs) with a cup of coffee and its steam, the walls and things stop him, the steps lift him;
+//   each spot shows its prompt in the room and works on E: the repair table (the upgrades), the hammock (the
+//   eyelids close, dark, open), the chair (the camera to the window, four planets - one to pick -, the modes,
+//   the light-travel, the door's green light), the door (only once she has travelled: the old TV off, on over
+//   the planet, the beam brings him, "WAVE 1");
+//   Esc in the ship pauses (no "Return to hub" there); a controller's Square is E; no shader is made anywhere.
+// Pictures go to tests/screens/shipwalk. Usage: node tools/smoke-ship.mjs [outDir] [--page p --root dir]   (SMOKE_GPU=1: see smoke.mjs)
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module';
+import { CONFIG } from '../src/config.js';
+const { chromium } = createRequire(import.meta.url)('playwright');
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const args = process.argv.slice(2);
+const flagged = new Set(['--page', '--root'].flatMap((f) => (args.includes(f) ? [args.indexOf(f), args.indexOf(f) + 1] : [])));
+const outDir = path.resolve(args.find((a, i) => !flagged.has(i) && !a.startsWith('--')) || path.join(root, 'tests', 'screens', 'shipwalk'));
+const pageArg = args.includes('--page') ? args[args.indexOf('--page') + 1] : 'index.html';
+const pageRoot = args.includes('--root') ? path.resolve(args[args.indexOf('--root') + 1]) : root;
+fs.mkdirSync(outDir, { recursive: true });
+for (const f of fs.readdirSync(outDir)) if (/^\d\d-.*\.png$/.test(f)) fs.rmSync(path.join(outDir, f)); // (the last run's pictures: their numbers may have moved)
+
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.json': 'application/json', '.glb': 'model/gltf-binary', '.mp3': 'audio/mpeg' };
+const server = http.createServer((req, res) => {
+  const url = decodeURIComponent(req.url.split('?')[0].split('#')[0]);
+  const file = path.join(pageRoot, url === '/' ? pageArg : url);
+  if (!file.startsWith(pageRoot) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) { res.writeHead(404); res.end(); return; }
+  res.writeHead(200, { 'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream' });
+  fs.createReadStream(file).pipe(res);
+});
+await new Promise((r) => server.listen(0, r));
+
+const gpu = process.env.SMOKE_GPU === '1';
+const browser = await chromium.launch({ ...(gpu ? { channel: process.env.SMOKE_CHANNEL || 'msedge' } : {}), args: gpu ? ['--ignore-gpu-blocklist', '--enable-gpu'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+const errors = [];
+page.on('console', (m) => { if (m.type() === 'error' && !/favicon|fonts\.g/.test(m.location().url)) errors.push(m.text()); if (m.type() === 'warning' && /model .* not loaded/.test(m.text())) errors.push(m.text()); });
+page.on('pageerror', (e) => errors.push(String(e)));
+// (three.js from node_modules, not the CDN: the test runs without the network)
+await page.route('https://cdn.jsdelivr.net/npm/three@0.160.0/**', (route) => route.fulfill({ path: path.join(root, 'node_modules', 'three', route.request().url().split('three@0.160.0/')[1]), contentType: 'text/javascript' }));
+// a fake DualSense controller, in the browser's standard layout (it lies still until the test's end)
+await page.addInitScript(() => {
+  window.__pads = [];
+  navigator.getGamepads = () => window.__pads;
+});
+const sleep = (ms) => page.waitForTimeout(ms);
+const G = (fn, arg) => page.evaluate(fn, arg);
+const check = (ok, what) => { if (!ok) errors.push('check failed: ' + what); else console.log('ok:', what); };
+let shotN = 1;
+const shot = async (name) => { await page.screenshot({ path: path.join(outDir, String(shotN++).padStart(2, '0') + '-' + name + '.png') }); console.log('shot', name); };
+const H = CONFIG.hub, TP = CONFIG.teleport;
+
+await page.goto(`http://localhost:${server.address().port}/#debug`);
+await page.waitForFunction(() => window.__game?.ready, null, { timeout: 90000 });
+const programs = await G(() => window.__game.programs);
+const state = () => G(() => window.__game.state);
+const ship = () => G(() => window.__game.ship);
+const pos = () => G(() => window.__game.player);
+const sounds = () => G(() => window.__game.sounds);
+const until = (fn, arg, ms = 8000) => page.waitForFunction(fn, arg, { timeout: ms }).then(() => true, () => false);
+// he is walked to (x, z) with the keys, as a player would: W is up the picture (-z), D right (+x)
+const KEYS = { w: false, a: false, s: false, d: false };
+const hold = async (k, on) => { if (KEYS[k] === on) return; KEYS[k] = on; if (on) await page.keyboard.down(k); else await page.keyboard.up(k); };
+async function walkTo(x, z, near = 0.18, ms = 9000) {
+  const t0 = Date.now();
+  for (;;) {
+    const p = await pos(), dx = x - p.x, dz = z - p.z;
+    if (Math.hypot(dx, dz) <= near || Date.now() - t0 > ms) break;
+    await hold('d', dx > near * 0.6); await hold('a', dx < -near * 0.6); await hold('s', dz > near * 0.6); await hold('w', dz < -near * 0.6);
+    await sleep(30);
+  }
+  for (const k of Object.keys(KEYS)) await hold(k, false);
+  await sleep(250);
+  const p = await pos();
+  return Math.hypot(x - p.x, z - p.z);
+}
+
+// ---- into the ship
+await sleep(300);
+await page.click('#btnSurvive'); await sleep(150);
+await page.click('#start .card[data-slot="0"]'); await sleep(700);
+{ const s = await ship();
+  check((await state()) === 'hub' && s.state === 'walk', 'a slot picked: the ship, and he can walk');
+  check(s.holding === 'cup' && s.view.steam, 'a cup of coffee in his hand, steam over it');
+  check(!(await page.$('#hubNewBattle')) && !(await page.$('#hubBack')), 'no NEW BATTLE and no BACK button any more');
+  check((await page.isVisible('.hub-plate')) && !(await G(() => window.__game.upgradesOn)), 'his plate is up, the upgrades are not');
+  check(s.near === null && s.view.prompt === null, 'in the middle of the room: no prompt'); }
+await shot('ship');
+// (the cup and its steam from near by: the room's camera brought in for one picture, then put back)
+const closeUp = async (name, dx = 0.9, dy = 2.0, dz = 3.4) => {
+  await G(([dx, dy, dz]) => { const g = window.__game, c = g.hubCamera, p = g.player, y = g.ship.y; c.clearViewOffset(); c.position.set(p.x + dx, y + dy, p.z + dz); c.lookAt(p.x, y + 1.0, p.z); c.updateProjectionMatrix(); c.updateMatrixWorld(); }, [dx, dy, dz]);
+  await sleep(200); await shot(name);
+  await G(() => window.dispatchEvent(new Event('resize'))); await sleep(100);
+};
+await closeUp('cup-close');
+await closeUp('cup-side', -3.2, 1.6, 1.2);
+
+// ---- he walks: with the walk, never the run; steps are heard; the hull stops him
+{ const a = await pos();
+  await page.keyboard.down('a'); await sleep(900);
+  const b = await pos();
+  await page.keyboard.up('a'); await sleep(300);
+  check(b.x < a.x - 0.8 && Math.abs(b.z - a.z) < 0.05, `A: he walks to the left of the picture (${(a.x - b.x).toFixed(2)} m)`);
+  check(Math.abs(b.speed - H.walk.speed) < 0.05, `at his walk, not the run (${b.speed.toFixed(2)} m/s)`);
+  check((await sounds()).includes('step'), 'his steps are heard');
+  await shot('walking'); await page.keyboard.down('d'); await sleep(500); await closeUp('cup-walking'); await page.keyboard.up('d');
+  await page.keyboard.down('s'); await sleep(2600); await page.keyboard.up('s'); await sleep(200);
+  const c = await pos();
+  check(c.z < 4.7 - 0.35 - H.walk.radius + 0.05 && c.z > 3.2, `S held: the hull stops him (z ${c.z.toFixed(2)})`);
+  const d = await ship();
+  check(d.near === null, 'at the door before she has travelled: no prompt (the door does not work yet)'); }
+
+// ---- the repair table: E - UPGRADES
+check((await walkTo(-3.0, 1.2)) < 0.4 && (await walkTo(-4.2, -0.9)) < 0.4, 'he walks to his repair table');
+{ const s = await ship();
+  check(s.near === 'bench' && s.view.prompt === 'bench' && s.view.promptK === 1, 'near the table: its prompt hangs over it');
+  check((await sounds()).includes('near'), 'coming near is heard');
+  await shot('prompt-upgrades');
+  await page.keyboard.press('e'); await sleep(250);
+  check((await ship()).state === 'upgrades' && (await G(() => window.__game.upgradesOn)) && (await sounds()).includes('use'), 'E: the upgrades are up (and heard)');
+  await G(() => window.__game.debug.giveXp(400)); await sleep(200);
+  await page.keyboard.down('a'); await sleep(300); await page.keyboard.up('a');
+  await shot('upgrades');
+  const first = Object.keys(CONFIG.progress.skills)[0];
+  await page.click('#skill-' + first); await sleep(200);
+  check(!!(await G(() => window.__game.profile)).skills?.[first] || (await G(() => window.__game.profile)).skills?.includes?.(first), 'an upgrade can be bought there');
+  await page.keyboard.press('Escape'); await sleep(250);
+  check((await ship()).state === 'walk' && (await state()) === 'hub' && !(await G(() => window.__game.upgradesOn)), 'Esc: they are put away (and the game is not paused)');
+  await page.keyboard.press('e'); await sleep(200); await page.click('#hubUpgradesBack'); await sleep(200);
+  check((await ship()).state === 'walk', 'E again and their BACK: put away too'); }
+
+// ---- the hammock: E - SLEEP
+check((await walkTo(-3.0, 1.2)) < 0.4 && (await walkTo(2.6, 2.5)) < 0.4 && (await walkTo(4.45, 2.4, 0.2)) < 0.45, 'he walks to his hammock, between the crates');
+{ const s = await ship();
+  check(s.near === 'hammock' && s.view.prompt === 'hammock', 'near the hammock: its prompt');
+  await shot('prompt-sleep');
+  await page.keyboard.press('e');
+  await sleep(H.sleep.close * 1000 * 0.75);
+  const half = (await G(() => window.__game.screenFx)).lids;
+  check((await ship()).state === 'sleep' && half > 0.2 && half < 1, `E: his eyelids are closing (${half.toFixed(2)})`);
+  await shot('eyelids-closing');
+  check(await until(() => window.__game.screenFx.lids === 1), 'they shut: the whole screen is black');
+  await shot('asleep');
+  check((await until(() => window.__game.ship.state === 'walk')) && (await G(() => window.__game.screenFx)).lids === 0, 'and he wakes: the eyes are open, he can walk again');
+ }
+
+// ---- the chair: E - TRAVEL
+check((await walkTo(2.6, 2.5)) < 0.4 && (await walkTo(0, 0.5)) < 0.4 && (await walkTo(0, -3.75, 0.2)) < 0.45, 'he walks up the steps to his chair');
+{ const s = await ship();
+  check(s.y > 0.4, `the steps lifted him to the cockpit's deck (${s.y.toFixed(2)} m)`);
+  check(s.near === 'chair' && s.view.prompt === 'chair', 'at the chair: its prompt');
+  await shot('prompt-travel');
+  await page.keyboard.press('e'); await sleep(300);
+  check((await ship()).state === 'toWindow', 'E: the camera goes in to the window');
+  check(await until(() => window.__game.ship.state === 'planets' && window.__game.ship.view.planets.every((k) => k === 1)), 'four planets stand before the window');
+  await sleep(300); await shot('planets');
+  // a greyed-out one: under the cursor nothing lights, a click does nothing
+  const locked = await G(() => window.__game.planetOnPage(2));
+  await page.mouse.move(locked[0], locked[1], { steps: 3 }); await sleep(150);
+  await page.mouse.click(locked[0], locked[1]); await sleep(250);
+  check((await ship()).state === 'planets' && (await sounds()).slice(-3).includes('deny'), 'a grey planet cannot be picked (it says no)');
+  // the red one
+  const mars = await G(() => window.__game.planetOnPage(0));
+  await page.mouse.move(mars[0], mars[1], { steps: 3 }); await sleep(250);
+  check((await ship()).hot === 0 && (await ship()).view.hot === 0, 'the red planet lights under the cursor');
+  await shot('planet-hover');
+  await page.mouse.click(mars[0], mars[1]); await sleep(400);
+  check((await ship()).state === 'modes' && (await page.isVisible('#btnStart')) && (await page.isVisible('#btnEndless')), 'clicked: the Story and Endless windows');
+  await shot('modes');
+  await page.click('#modeBack'); await sleep(250);
+  check((await ship()).state === 'planets' && !(await page.isVisible('#btnStart')), 'their BACK: the planets again');
+  await page.mouse.move(mars[0] + 3, mars[1], { steps: 2 }); await sleep(150);
+  await page.mouse.click(mars[0], mars[1]); await sleep(300);
+  await page.click('#btnStart'); await sleep(200);
+  check((await ship()).state === 'fromWindow' && (await ship()).warp >= 0 && (await sounds()).includes('warp'), 'Story picked: the camera goes back, she is off (heard)');
+  check(await until(() => window.__game.ship.state === 'walk'), 'and he can walk again while she flies');
+  await sleep(700);
+  check((await ship()).view.warp > 0.8, 'the light-travel shows in the window');
+  await shot('light-travel');
+  check(await until(() => window.__game.ship.arrived, null, 9000), 'she arrives');
+  await sleep(200);
+  const v = (await ship()).view;
+  check(v.there === 1 && v.warp === 0 && (await sounds()).includes('arrive'), 'the planet is in the window, the arrival is heard');
+  const blink = await G(() => new Promise((res) => { const seen = new Set(); const t0 = performance.now(); const f = () => { seen.add(window.__game.ship.view.signal); if (performance.now() - t0 > 900) res([...seen]); else requestAnimationFrame(f); }; f(); }));
+  check(blink.includes(true) && blink.includes(false), 'the green light at the door flashes');
+  await shot('arrived'); }
+
+// ---- the door: E - TELEPORT TO SURFACE
+check((await walkTo(0, -1.6, 0.25)) < 0.5 && (await walkTo(-2.5, 3.3)) < 0.4, 'he walks to the door');
+{ const s = await ship();
+  check(s.near === 'door' && s.view.prompt === 'door', 'at the door: its prompt');
+  await until(() => window.__game.ship.view.signal); await shot('prompt-teleport');
+  check((await G(() => window.__game.programs)) === programs, 'no shader made in the ship');
+  await page.keyboard.press('e'); await sleep(Math.round(TP.off * 1000 * 0.45));
+  const tv = (await G(() => window.__game.screenFx)).tv;
+  check((await ship()).state === 'tvOff' && tv > 0 && (await sounds()).includes('tvOff'), `E: the old TV goes off (${tv.toFixed(2)}; heard)`);
+  await shot('tv-off');
+  check(await until(() => window.__game.state === 'playing'), 'under the dark: the battle');
+  check(!!(await G(() => window.__game.intro)) && !(await G(() => window.__game.room)).on, 'it opens with the arrival, on the planet');
+  await shot('tv-on');
+  const before = await pos();
+  await page.keyboard.down('d');
+  check(await until(() => window.__game.intro?.struck), 'the beam strikes');
+  await sleep(60); await shot('beam-1'); await sleep(120); await shot('beam-2'); await sleep(160); await shot('beam-3');
+  check((await G(() => window.__game.enemies)).length === 0, 'no enemy comes during the arrival');
+  check(await until(() => !window.__game.intro), 'the arrival ends');
+  const fx = await G(() => window.__game.screenFx), snd = await sounds();
+  check(fx.wave === 'WAVE 1' && (await page.isVisible('.wave')), '"WAVE 1" is written');
+  { const b = await page.locator('.wave').boundingBox(); check(Math.abs(b.x + b.width / 2 - 640) < 30 && b.y < 140, `at the top centre (${Math.round(b.x + b.width / 2)}, ${Math.round(b.y)})`); }
+  check(['tvOn', 'teleport', 'wave'].every((n) => snd.includes(n)), 'the TV coming on, the beam and the wave are heard');
+  await shot('wave-1');
+  await sleep(500); await page.keyboard.up('d');
+  const after = await pos();
+  check(Math.hypot(before.x - CONFIG.player.start[0], before.z - CONFIG.player.start[1]) < 0.01 && Math.hypot(after.x - before.x, after.z - before.z) > 0.5, 'he could not be moved during the arrival, and can now');
+  check((await ship()).holding === 'gun', 'the pistol is in his hand again');
+  await sleep(TP.glow * 1000 + 800);
+  const bm = await G(() => window.__game.beam);
+  check(bm.scale.every((v) => Math.abs(v - 1) < 1e-6) && !bm.on, 'the beam is gone, he is his own size');
+  await sleep(1200); await shot('battle');
+  check((await G(() => window.__game.programs)) === programs, 'no shader made by the teleport or the battle\'s beginning'); }
+
+// ---- back in the ship: Esc pauses (no run to give up there), and she must travel again
+await page.keyboard.press('Escape'); await sleep(200);
+await page.click('#btnAbandonRun'); await sleep(100); await page.click('#btnAbandonRun'); await sleep(700);
+{ const s = await ship();
+  check((await state()) === 'hub' && s.state === 'walk' && !s.arrived && s.holding === 'cup', 'Return to hub: the ship, the cup, and she has not travelled'); 
+  await page.keyboard.press('Escape'); await sleep(250);
+  check((await state()) === 'paused' && (await page.isVisible('#btnResume')) && !(await page.isVisible('#btnAbandonRun')) && (await G(() => window.__game.room)).on, 'Esc in the ship: the pause menu over the room, without "Return to hub"');
+  await shot('paused-in-ship');
+  await page.keyboard.press('Escape'); await sleep(250);
+  check((await state()) === 'hub' && (await ship()).state === 'walk', 'Esc again: the ship'); }
+
+// ---- a controller: Square is E, the prompt shows a square, X picks the planet (the Story)
+await G(() => { window.__pads = [{ index: 0, id: 'DualSense Wireless Controller (STANDARD GAMEPAD)', mapping: 'standard', connected: true, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) }]; });
+const button = async (b) => { await G((b) => { window.__pads[0].buttons[b].pressed = true; }, b); await sleep(120); await G((b) => { window.__pads[0].buttons[b].pressed = false; }, b); await sleep(120); };
+const stick = (x, y) => G(([x, y]) => { window.__pads[0].axes[0] = x; window.__pads[0].axes[1] = y; }, [x, y]);
+await G(() => window.__game.debug.shipPut(-4.2, -0.2));
+{ await stick(0, -1); await sleep(450); await stick(0, 0); await sleep(250);
+  const s = await ship();
+  check(s.pad && s.near === 'bench' && Math.abs((await pos()).z + 0.2) > 0.3, 'the left stick walks him; the prompt is the controller\'s');
+  await shot('prompt-pad');
+  await button(2);
+  check((await ship()).state === 'upgrades', 'Square: the upgrades');
+  await button(1);
+  check((await ship()).state === 'walk', 'O: put away');
+  await G(() => window.__game.debug.shipPut(0, -3.7)); await sleep(150);
+  await button(2);
+  check(await until(() => window.__game.ship.state === 'planets'), 'Square at the chair: the planets');
+  await sleep(200); await button(0);
+  check((await ship()).mode === 'story' && (await ship()).warp >= 0 && ['modes', 'fromWindow', 'walk'].includes((await ship()).state) && !(await page.isVisible('#btnStart')), 'X: the red planet, the Story - off she goes');
+  check(await until(() => window.__game.ship.arrived, null, 9000), 'she arrives');
+  await G(() => window.__game.debug.shipPut(-2.5, 3.3)); await sleep(200);
+  await button(2);
+  check(await until(() => window.__game.state === 'playing' && !window.__game.intro, null, 9000), 'Square at the door: down to the planet'); }
+check((await G(() => window.__game.programs)) === programs, 'no shader made at all');
+
+// ---- Quit to menu from the ship
+await page.keyboard.press('Escape'); await sleep(200);
+await page.click('#btnAbandonRun'); await sleep(100); await page.click('#btnAbandonRun'); await sleep(700);
+await page.keyboard.press('Escape'); await sleep(250);
+await page.click('#btnQuit'); await sleep(300);
+check((await state()) === 'ready' && (await page.isVisible('#btnContinue')), 'Esc and Quit to menu in the ship: the splash');
+
+await browser.close();
+server.close();
+if (errors.length) { console.log('ERRORS:\n' + errors.join('\n')); process.exit(1); }
+console.log('ship test passed');

@@ -13,6 +13,9 @@
 // The pistol and the machete are joints of their own (so they can fall, or leave the sheath): here they
 // are carried by code - the pistol by the left wrist, the machete by the pelvis (sheathed) or by the
 // right wrist (while the cut's clip has it in his hand).
+// IN HIS SHIP he holds a cup of coffee in place of the pistol (the designer, 2026-12-03): holding('cup') puts
+// the pistol away and a cup in his left fist; the left arm is then bent by code (shoulder and elbow turned so
+// the wrist comes to a point in front of his belly) and the cup is kept upright whatever the hand does.
 import * as THREE from 'three';
 import { gaitWeights } from '../game/gait.js';
 import { angleDelta } from '../core/math.js';
@@ -22,8 +25,22 @@ const CARRIED = new Set(['root', 'gun', 'knife', 'stain', 'blood_1', 'blood_2', 
 const GAITS = ['idle', 'walk', 'run', 'walk_back', 'run_back'];
 const Y = new THREE.Vector3(0, 1, 0);
 
-// m: model('roblin') from src/render/models.js; P: CONFIG.player, W: CONFIG.weapon, M: CONFIG.melee
-export function buildRoblin(m, P, W, M) {
+// The cup: an enamel mug with its handle and the coffee in it, made in code (K: CONFIG.hub.cup; metres as drawn)
+function buildCup(K) {
+  const R = K.radius, T = K.tall, cup = new THREE.Group();
+  cup.name = 'cup';
+  const enamel = new THREE.MeshStandardMaterial({ color: K.colour, roughness: 0.5, metalness: 0.05 }), dark = new THREE.MeshStandardMaterial({ color: K.rim, roughness: 0.6, metalness: 0.2 });
+  const wall = [[0, 0], [R * 0.8, 0], [R * 0.9, T * 0.06], [R, T * 0.5], [R, T], [R * 0.88, T], [R * 0.86, T * 0.2], [0, T * 0.2]].map(([r, y]) => new THREE.Vector2(r, y));
+  const body = new THREE.Mesh(new THREE.LatheGeometry(wall, 24), enamel);
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(R * 0.94, R * 0.08, 8, 24), dark); rim.rotation.x = Math.PI / 2; rim.position.y = T;
+  const handle = new THREE.Mesh(new THREE.TorusGeometry(T * 0.3, R * 0.13, 8, 16, Math.PI * 1.15), enamel); handle.position.set(R * 0.97, T * 0.5, 0); handle.rotation.z = -Math.PI * 0.575;
+  const coffee = new THREE.Mesh(new THREE.CircleGeometry(R * 0.89, 24), new THREE.MeshStandardMaterial({ color: K.coffee, roughness: 0.15, metalness: 0 })); coffee.rotation.x = -Math.PI / 2; coffee.position.y = T * 0.84;
+  cup.add(body, rim, handle, coffee);
+  return cup;
+}
+
+// m: model('roblin') from src/render/models.js; P: CONFIG.player, W: CONFIG.weapon, M: CONFIG.melee; K: CONFIG.hub.cup
+export function buildRoblin(m, P, W, M, K = null) {
   const V = P.view, group = new THREE.Group();
   group.name = 'player';
   const fig = m.scene;
@@ -37,8 +54,15 @@ export function buildRoblin(m, P, W, M) {
     mt.metalness = Math.min(mt.metalness, V.metal); // (no sky to mirror here: bare metal would go black)
     mt.needsUpdate = true;
   });
+  const lit = []; let glowWas = 0; // (his materials and their own glow: the teleport lights him green)
+  fig.traverse((o) => { if (o.isMesh && o.material.emissive && !lit.some(([mt]) => mt === o.material)) lit.push([o.material, o.material.emissive.clone()]); });
   const bone = (n) => fig.getObjectByName(n);
-  const B = { pelvis: bone('pelvis'), spine: bone('spine'), chest: bone('chest'), wristL: bone('wrist_l'), wristR: bone('wrist_r'), gun: bone('gun'), knife: bone('knife') };
+  const B = { pelvis: bone('pelvis'), spine: bone('spine'), chest: bone('chest'), wristL: bone('wrist_l'), wristR: bone('wrist_r'), gun: bone('gun'), knife: bone('knife'), shoulderL: bone('shoulder_l'), elbowL: bone('elbow_l'), gripL: bone('grip_l') };
+  // the pistol's meshes (put away while he holds the cup) and the cup (there only then)
+  const gunMeshes = ['roblin_gun', 'roblin_gungrip', 'roblin_guncell'].map(bone).filter(Boolean);
+  const cup = K ? buildCup(K) : null;
+  if (cup) { cup.visible = false; group.add(cup); }
+  let has = 'gun';
 
   // the clips, cut in two: each joint's tracks go to its half; the carried joints' tracks are left out
   const half = (clip, lower) => new THREE.AnimationClip(clip.name + (lower ? '_lower' : '_upper'), clip.duration,
@@ -91,6 +115,31 @@ export function buildRoblin(m, P, W, M) {
     q.setFromAxisAngle(Y, a); qi.copy(qp).invert();
     b.quaternion.copy(k.clips).premultiply(qp).premultiply(q).premultiply(qi); k.mine.copy(b.quaternion);
   };
+  // the left arm bent so its wrist comes to `to` (a point in the world), the elbow towards `pole`: the shoulder
+  // turned, then the elbow (two joints, solved outright). The joints are turned from where they are, so it holds
+  // whether or not the clips wrote them this frame.
+  const pa = new THREE.Vector3(), pb = new THREE.Vector3(), pc = new THREE.Vector3(), want = new THREE.Vector3(), dirA = new THREE.Vector3(), dirB = new THREE.Vector3(), side = new THREE.Vector3(), qw = new THREE.Quaternion(), qpw = new THREE.Quaternion(), qd = new THREE.Quaternion();
+  const swing = (b, from, to) => { // the joint turned (in the world) so that `from` comes to lie along `to`
+    qd.setFromUnitVectors(dirA.copy(from).normalize(), dirB.copy(to).normalize());
+    b.getWorldQuaternion(qw); b.parent.getWorldQuaternion(qpw);
+    b.quaternion.copy(qpw.invert()).multiply(qd).multiply(qw);
+    b.updateMatrixWorld(true);
+  };
+  const bendArm = (to, pole) => {
+    B.shoulderL.getWorldPosition(pa); B.elbowL.getWorldPosition(pb); B.wristL.getWorldPosition(pc);
+    const l1 = pa.distanceTo(pb), l2 = pb.distanceTo(pc);
+    want.copy(to).sub(pa);
+    const d = Math.min(Math.max(want.length(), Math.abs(l1 - l2) + 1e-3), (l1 + l2) * 0.999);
+    want.normalize();
+    const along = (l1 * l1 - l2 * l2 + d * d) / (2 * d), off = Math.sqrt(Math.max(0, l1 * l1 - along * along));
+    side.copy(pole).addScaledVector(want, -pole.dot(want)).normalize();
+    const elbow = side.multiplyScalar(off).addScaledVector(want, along).add(pa), wrist = want.multiplyScalar(d).add(pa);
+    swing(B.shoulderL, pb.sub(pa), pc.copy(elbow).sub(pa));
+    B.elbowL.getWorldPosition(pb); B.wristL.getWorldPosition(pc);
+    swing(B.elbowL, pc.sub(pb), wrist.sub(pb));
+  };
+  const left = new THREE.Vector3(), ahead = new THREE.Vector3(), hand = new THREE.Vector3(), aim3 = new THREE.Vector3();
+  const off3 = (out, [l, u, a]) => out.addScaledVector(left, l).addScaledVector(Y, u).addScaledVector(ahead, a);
   // a carried joint put where `by` has it (where: its place in by's own space)
   const carry = (b, by, where) => { mat.multiplyMatrices(by.matrixWorld, where); inv.copy(b.parent.matrixWorld).invert(); mat.premultiply(inv); mat.decompose(b.position, b.quaternion, b.scale); };
 
@@ -99,6 +148,18 @@ export function buildRoblin(m, P, W, M) {
     // where the pistol's mouth is now, in the world (after update): into `out`
     muzzle(out) { return out.copy(mouth).applyMatrix4(B.gun.matrixWorld); },
     get poses() { return poses; }, // (the tests: how many times he was posed anew)
+    // what is in his left hand: 'gun' (the fight) or 'cup' (his ship); asked without a word: which?
+    holding(what) { if (what && what !== has && cup) { has = what; cup.visible = has === 'cup'; for (const g of gunMeshes) g.visible = has !== 'cup'; posed = false; } return has; },
+    // where the cup's mouth is now, in the world (after update): into `out` - the steam rises from there
+    cupTop(out) { cup.getWorldPosition(out); out.y += K.tall; return out; },
+    // the teleport's beam bringing him: drawn `wide` and `tall` times his size, lit from inside by `glow`
+    // (0..1) of `colour` (a THREE.Color). (1, 1, 0): as he is.
+    beam(wide, tall, glow, colour) {
+      group.scale.set(wide, tall, wide);
+      if (glow === glowWas) return;
+      glowWas = glow;
+      for (const [mt, own] of lit) mt.emissive.copy(own).lerp(colour ?? own, glow);
+    },
     // the stop-motion on or off while playing (T); asked without a word: is it on?
     stopMotion(on) { if (on !== undefined) stop = !!on; return stop; },
     // p: the player's state; c: his attacks' (or null); dt: seconds; y: how high the ground is under him
@@ -138,6 +199,15 @@ export function buildRoblin(m, P, W, M) {
       qp.copy(B.pelvis.quaternion).multiply(B.spine.quaternion); turnUpright(B.chest, twist);
       // the pistol in his left hand; the machete in its sheath, or in his right hand through the cut
       group.updateMatrixWorld(true);
+      if (has === 'cup') {
+        // the cup: the arm bent to hold it before his belly, the cup itself upright beside his fist
+        left.set(Math.cos(p.yaw), 0, -Math.sin(p.yaw)); ahead.set(Math.sin(p.yaw), 0, Math.cos(p.yaw));
+        B.shoulderL.getWorldPosition(hand); off3(hand, K.hold);
+        bendArm(hand, off3(aim3.set(0, 0, 0), K.elbow));
+        B.gripL.getWorldPosition(hand); off3(hand, K.inHand);
+        cup.position.copy(group.worldToLocal(hand)); cup.rotation.y = p.yaw - group.rotation.y;
+        cup.updateMatrixWorld(true);
+      }
       carry(B.gun, B.wristL, gunInHand);
       const held = kc > 0.5 && cutT >= V.grab && cutT <= V.put;
       carry(B.knife, held ? B.wristR : B.pelvis, held ? knifeInHand : knifeOnHip);

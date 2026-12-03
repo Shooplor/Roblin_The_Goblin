@@ -54,6 +54,31 @@ guess (`src/config.js`):
 **The weather** (the designer, 2026-12-02; in the game since V0.0.0.10): sandstorms that come in waves,
 partly hide the fight and are mostly flavour: grains of red sand, 2D wind. They change no rule.
 
+## Built since: the ship and the way down (V0.0.0.30, 2026-12-03)
+
+The designer's words: "When we start the game we should be able to move our goblin through his ship and interact on
+E with the environment."
+
+- **The hub is his ship, walked through.** He walks (the battle's keys / the left stick) with **a cup of hot
+  coffee** in place of the pistol, 2D steam over it.
+- **Spots that work on E** (the controller: Square), each with its prompt hung in the room:
+  - **the chair - "E - Travel"**: the camera goes in to the window; **four planets**, only the Mars-like one can
+    be picked, three are grey ("so that we tease more planets"); then the mode (Story / Endless); the camera comes
+    back, **light-travel** in the window; then **a green light at the exit door flashes**;
+  - **the door - "E - Teleport to surface"** (once she is there): **an old TV turning off, then on** over the
+    planet, **a green 3D + 2D effect** of him teleporting down, then **"WAVE 1" at the top centre**;
+  - **the hammock - "E - Sleep"**: first-person eyelids close to black, and open. "In the future we will add
+    positive and negative effects from sleeping";
+  - **the repair table - "E - Upgrades"**: the upgrades.
+- **Enemies burst out of the ground** and leave holes: "a nicely animated 3D burst with a realistic-looking deep
+  hole leaving a crater-like shape. Don't make the holes too big, the enemies will be small bug-like creatures."
+  Anywhere on the map, never close to him, and the holes stay (the designer's answers).
+- The hub's NEW BATTLE and BACK buttons are gone (the designer's answer): the chair and the door are the way in,
+  Esc -> Quit to menu the way out.
+
+Open on it: the planets' names and looks; what sleeping does; whether the ship stays where she flew to when he comes
+back from a battle; which thing in the room stands for which upgrade; the bugs themselves.
+
 ## Open (ask, propose, then build)
 
 - **The sandstorms:** how often, how long, how much they hide (all first guesses: `CONFIG.storm`); whether

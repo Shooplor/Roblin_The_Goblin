@@ -19,7 +19,12 @@ export const BINDINGS = {
   fire: ['Mouse0', 'Pad7'],
   melee: ['Mouse2', 'Space', 'Pad5'],
   pause: ['Escape', 'KeyP', 'Pad9'], // (Options)
-  padPlay: ['Pad0', 'Pad9'], // X or Options on the start panel: play
+  padPlay: ['Pad0', 'Pad9'], // X or Options on the start panel: into the ship
+  // in the ship: E / Square works the spot he stands at; Esc / O goes back out of what is open; the planet is
+  // picked with the mouse, or X / Square (the designer, 2026-12-03: Square is the controller's E)
+  use: ['KeyE', 'Pad2'],
+  back: ['Escape', 'Pad1'],
+  pick: ['Mouse0', 'Pad0', 'Pad2'],
   toggleUi: ['KeyU'], // the UI off and on (for pictures)
   stopMotion: ['KeyT'], // Roblin's model in stop-motion or smooth (CONFIG.player.view.stop)
 

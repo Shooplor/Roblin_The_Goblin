@@ -31,7 +31,9 @@ experience, experience brings skill points, skill points buy **permanent upgrade
 +3% damage; active, like a dash). Two attacks: a **gun on a held button**, a **melee swing on a
 press**. The look to come (`ART_DIRECTION.md`): 2D renderings of 3D models mixed with real 3D as in
 the first Diablo, stop-motion animation, a dirty shader over it. **Built so far (V0.0.0.1):** the
-first prototype - movement, aim, both attacks, stand-in enemies that cannot hurt him; since V0.0.0.5
+first prototype - movement, aim, both attacks, stand-in enemies that cannot hurt him (since V0.0.0.30 they break
+out of the ground and leave holes); since V0.0.0.30 **the hub is his ship, walked through** (the chair's travel, the
+door's teleport, the hammock, the repair table's upgrades: see Decisions); since V0.0.0.5
 **Roblin himself** (his model, pistol, machete and clips: `assets/models/README.md`). **Don't invent
 the game: ask, propose, build what is agreed.**
 
@@ -98,20 +100,20 @@ src/
   main.js           boot, the main loop, the glue between the parts
   config.js         ALL tuning numbers (camera, player, floor, colours, timings)
   core/             math, seeded RNG, timeline (scripted sequences), pixel font
-  game/             game logic and state (no DOM, no rendering): flow, the camera, the player
+  game/             game logic and state (no DOM, no rendering): flow, the ship he walks through (ship.js), the camera, the player
                     (its two halves), combat (the gun, the melee swing), enemies (stand-ins), ground
                     (heights, what stands in the way),
                     gait (walk / run), grid (who is near), paths (A* round obstacles)
   render/           model loader, static-matrix speed-up, many figures in one draw (crowd),
                     the PS1 shader (off), the look over the picture (looks.js: Scorched on film, darker edges with the colours apart)
-  world/            what is drawn: the hub's room (hubView.js; its lamps: hubLights.data.js, written by its builder), the map (arena.js; its rocks' and bones' shapes: props.js), Roblin (roblinView.js; playerView.js is the stand-in
+  world/            what is drawn: the hub's room (hubView.js; its lamps: hubLights.data.js, written by its builder; what the walkable ship adds - prompts, steam, planets, the window, the door's light: shipView.js), the map (arena.js; its rocks' and bones' shapes: props.js), Roblin (roblinView.js; playerView.js is the stand-in
                     of blocks, used only if his model does not load), the enemies, shots and swing
                     (fightView.js)
-  fx/               the gun's shot (shotFx.js: flash, bolt, trail, where it lands); the cut's crescent of wind (slashFx.js); particles, decals and the
+  fx/               the gun's shot (shotFx.js: flash, bolt, trail, where it lands); the cut's crescent of wind (slashFx.js); the holes the enemies break out of (burstFx.js); the teleport's beam (teleportFx.js); particles, decals and the
                     earlier games' combat effects (not wired)
   input/            keyboard, mouse, controller -> abstract actions
   ui/               the pixel cursor; the splash and its save slots, the hub, the settings and pause menu, the
-                    screen transition, the mouse's back button (the make of Gaia's Stand's: the base to restyle)
+                    screen transition, the whole picture's effects (screenFx.js: the old TV off and on, the eyelids, WAVE 1), the mouse's back button (the make of Gaia's Stand's: the base to restyle)
   audio/            sound (Web Audio API): the synthesised sounds, the wind, the music and which track plays where
 assets/             models, images, sounds, music (assets/music/*.ogg) - lowercase_with_underscores names
 docs/               concept.md, engine.md and short design notes
@@ -132,7 +134,7 @@ prototypes/<name>/  throwaway experiments, each with a README
 - **Determinism:** game logic takes a seeded RNG (`src/core/rng.js`), never `Math.random()`.
 - **Input goes through actions:** keys map to actions in `src/input/input.js`. Read mouse press /
   release positions from `input.downAt` / `input.upAt`, not from the cursor at frame time.
-- **Explicit state machines** for game flow (`src/game/flow.js`: loading -> ready -> hub -> playing <-> paused) and for complex things (enemy states,
+- **Explicit state machines** for game flow (`src/game/flow.js`: loading -> ready -> hub <-> paused, hub -> playing <-> paused; the ship's own inside 'hub': `src/game/ship.js`) and for complex things (enemy states,
   a run, the hub). List the states and allowed transitions.
 - **Clean up Three.js resources** (dispose geometries, materials, textures) when removing objects or
   restarting. Pool what comes and goes often (shots, enemies, effects): nothing made during play.
@@ -244,6 +246,51 @@ prototypes/<name>/  throwaway experiments, each with a README
   commit and push.
 
 ## Decisions
+
+- 2026-12-03, V0.0.0.30 (the designer: "When we start the game we should be able to move our goblin through his ship and
+  interact on E with the environment ... instead of holding a GUN he can hold a cup of coffee that is hot with a 2D
+  steam animation"; the four answers of that day: the hub's buttons removed, Square is the controller's E, holes
+  anywhere and they stay, straight into the build): **the hub is ROBLIN'S SHIP, walked through, and the way into a
+  battle goes through it.** The rules are `src/game/ship.js` (pure, `tests/ship.test.js`; the room's states and
+  their ways are listed there and pointed to from `src/game/flow.js`), what is drawn is `src/world/shipView.js`
+  (added to the hub's room), the glue `updateShip` / `drawShip` in `src/main.js`; every number is in
+  `CONFIG.hub.walk / spots / prompt / cup / travel / sleep / signal`, `CONFIG.teleport`, `CONFIG.enemies.burst`,
+  `CONFIG.wave` - all the programmer's.
+  (1) **He walks** with the battle's keys and the left stick (never runs; his walk clip), with **a cup of coffee**
+  in his left hand in place of the pistol (made in code in `src/world/roblinView.js`, his arm bent to it; `holding`)
+  and **2D steam** over it. The hull and the things in the room stop him (`hub.walk.walls`: lines on the floor read
+  off the room's builder - **change the room, change them**), the steps lift him to the cockpit's deck (`steps`).
+  (2) **Four spots work on E / Square**, each with a prompt hung in the room over it (a picture in the room, not a
+  HUD element; the controller's shows a square), popping up when he comes near and flashing when used:
+  **the chair "E - TRAVEL"** - the camera goes in to the window, four planets stand before it (only the red one can
+  be picked: it lights and grows under the cursor; a grey one shakes and says no), then the Story / Endless
+  windows, then the camera comes back and the window shows **the light-travel** (3.6 s), then the red planet, and
+  **a green lamp at the door flashes** (a small model made in code and a light made at boot);
+  **the door "E - TELEPORT TO SURFACE"** (only once she has arrived) - **the old TV goes off** (the picture falls to
+  a line and a dot: `src/ui/screenFx.js`), the battle is made under the dark, **the TV comes on** over the planet,
+  **a green beam brings him** (`src/fx/teleportFx.js`: the beam, rings, a 2D flare on the ground and sparks; he
+  grows out of it glowing green; a green flash over the picture), then **"WAVE 1" at the top centre** (the splash's
+  Goblin One; there are no waves yet, it always reads 1) - only then can he be moved and do the enemies come
+  (`intro` in `src/main.js`); **the hammock "E - SLEEP"** - eyelids close to black and open again (nothing else
+  yet: the designer will add good and bad effects of sleeping); **the repair table "E - UPGRADES"** - the upgrades'
+  box, which is now up only there (E, Esc or its BACK puts it away).
+  (3) **NEW BATTLE and BACK are gone.** Esc in the ship opens the pause menu (Settings, Quit to menu; no "Return to
+  hub" there); the flow has `hub <-> paused`. The plate (level, XP, points) is always up.
+  (4) **The enemies break out of the ground** (`spawnEnemy` / `burstSpot` in `src/game/enemies.js`): anywhere on
+  the map, never nearer than 5 m to him, never under a rock; for the first 0.3 s nothing can hit them
+  (`hittable`), after 0.6 s they walk. Each leaves **a hole that stays** (60 at most, then the oldest fills up):
+  `src/fx/burstFx.js` - a pit going down into the dark (the ground is never cut: the pit is drawn right after the
+  ground with the depth test turned round, and only through its ragged mouth), a rim of thrown-up earth like a small
+  crater, clods that fly and stay lying, 2D dust. The hole's mouth is 0.8 m across.
+  Nothing of all this is made in play (the smoke tests check no shader is compiled). Tests: `tools/smoke-ship.mjs`
+  (the whole way with real keys, the mouse and a faked controller), `tools/smoke-burst.mjs`; the other tests get
+  into a battle at once with `debug.battle()` (`tools/lib/play.mjs`). **TEMPORARY:** X in the ship still gives XP.
+  Known / not built: the ship flies again from nothing every time he comes back to it; a controller cannot choose the
+  mode (its travel is the Story's) and cannot buy upgrades; he walks over the holes (they are only drawn); the
+  stand-in enemies are much fatter than the holes they come out of (the real ones will be small bugs); the planets
+  have no names; nothing but the spots reacts (no sitting in the chair, no lying in the hammock); the prompts', the
+  planets' and "WAVE 1"'s looks are stand-ins; in the hub's room he is never run (no run key); without the room's
+  model E in the hub opens the modes and a mode starts the battle.
 
 - 2026-12-03, V0.0.0.29 (the designer, on the toned-down placeholder: "This is better but it can start even slower and
   progress slowly as the waves progress"): **the battle's music is in LAYERS that come in stage by stage.**

@@ -6,7 +6,9 @@
 //   the plate (top left): his name, LEVEL N, the XP bar, the skill points to spend
 //   UPGRADES: every upgrade as a tile (bought for points, kept for good) - a click buys it
 //   a tile under the cursor: its name and text in a box beside the column
-//   NEW BATTLE (lower right): then the modes' windows (the splash's); BACK (bottom left): the splash
+// Since the ship can be walked (the designer, 2026-12-03) the plate is always up, the UPGRADES only while he is
+// at his repair table (E there; their own BACK, E or Esc puts them away), and there is no NEW BATTLE and no BACK:
+// the way into a battle is the chair and then the door, the way to the splash is Esc -> Quit to menu.
 // Sizes at 2000 x 1125 (--u), as the splash's.
 // Left in Gaia's Stand, being that game's own: the cards and their draft, the level rewards' diamonds
 // over the HQ, the upgrades' portraits.
@@ -22,7 +24,7 @@ function skillTag(S) {
 }
 
 export class Hub {
-  // h: { onNewBattle(), onBack(), onBuySkill(id) -> true if bought, onClick(), onDeny(), onHover(),
+  // h: { onUpgradesBack(), onBuySkill(id) -> true if bought, onClick(), onDeny(), onHover(),
   //      onRise() / onLevel() (the XP show's sounds) }
   constructor(h) {
     this.h = h;
@@ -35,10 +37,8 @@ export class Hub {
     this.side.append(this.plate, this.ups);
     this.tip = el('div', 'hub-tip');
     this.tip.hidden = true;
-    this.battle = this.btn('NEW BATTLE', 'hub-battle', () => h.onNewBattle(), 'hubNewBattle');
-    this.back = this.btn('BACK', 'hub-back', () => h.onBack(), 'hubBack');
-    for (const b of [this.battle, this.back]) b.addEventListener('pointerenter', () => this.h.onHover?.());
-    this.root.append(this.side, this.tip, this.battle, this.back);
+    this.ups.hidden = true;
+    this.root.append(this.side, this.tip);
     document.getElementById('game').append(this.root);
   }
   btn(label, cls, fn, id) {
@@ -49,6 +49,9 @@ export class Hub {
   }
   get on() { return !this.root.hidden; }
   show(profile) { this.p = profile; this.root.hidden = false; this.tip.hidden = true; this.fill(); }
+  // the upgrades up (at the repair table) or put away
+  get upgradesOn() { return this.on && !this.ups.hidden; }
+  upgrades(on) { if (this.ups.hidden === !on) return; this.ups.hidden = !on; this.tip.hidden = true; if (on) this.fill(); }
   hide() { this.root.hidden = true; this.tip.hidden = true; cancelAnimationFrame(this.anim); }
   // a tile under the cursor: its box beside the column, level with it
   hover(tile, name, text, foot) {
@@ -124,7 +127,9 @@ export class Hub {
       b.addEventListener('click', (e) => { e.currentTarget.blur(); if (skillProblem(CONFIG, this.p, sid)) { this.h.onDeny?.(); return; } if (this.h.onBuySkill(sid)) { this.fill(); this.flash('skill-' + sid); } });
       grid.append(b);
     }
-    U.append(grid);
+    const back = this.btn('BACK', 'ups-back', () => this.h.onUpgradesBack?.(), 'hubUpgradesBack');
+    back.addEventListener('pointerenter', () => this.h.onHover?.());
+    U.append(grid, back);
   }
   // a bought upgrade flashes
   flash(id) { const e = document.getElementById(id); if (!e) return; e.classList.remove('flash'); void e.offsetWidth; e.classList.add('flash'); }

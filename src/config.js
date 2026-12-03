@@ -4,7 +4,7 @@
 export const CONFIG = {
   title: 'Roblin the Goblin', // working name, from the folder (the designer names the game)
   // the version: bumped with every build (0.0.0.N); shown on the start panel and in the pause menu
-  meta: { version: '0.0.0.29' },
+  meta: { version: '0.0.0.30' },
 
   // ---------------------------------------------------------------- the picture
   render: {
@@ -219,7 +219,7 @@ export const CONFIG = {
       hole: 0.4, pit: 0.8, rim: [0.95, 0.13], open: 0.14,
       clods: { n: 7, size: [0.07, 0.17], far: [0.65, 1.6], up: [3.2, 5.4], fall: 15 },
       dust: { n: 5, size: 1.1, life: 0.6, alpha: 0.75, tint: 0xb98258 },
-      colours: { lip: 0x4a2418, deep: 0x040202, earth: 0x5e2a20, dry: 0xb5553a } },
+      colours: { lip: 0x4a2418, deep: 0x040202, earth: 0x7c3828, dry: 0xc0603f } },
     max: 28, first: 1.5, every: 0.9, speed: 2.6, radius: 0.5, stop: 0.55, hp: 3, turn: 8, steps: 1.8, outside: 9, flash: 0.1, knockStop: 7, fall: 0.3, rounds: 4, skirt: 0.3, seed: 12, colors: { body: 0x6b4a78, head: 0xd8c8a0, flash: 0xffffff } },
 
   // ---------------------------------------------------------------- the sandstorms (src/game/storm.js, src/world/stormView.js)
@@ -322,19 +322,19 @@ export const CONFIG = {
       chair: { at: [0, -3.95], near: 1.25, sign: [0, 3.15, -4.7], label: 'TRAVEL' },
       hammock: { at: [4.75, 1.0], near: 1.5, sign: [5.0, 2.55, -0.4], label: 'SLEEP' },
       bench: { at: [-4.2, -1.95], near: 1.55, sign: [-4.5, 2.75, -2.9], label: 'UPGRADES' },
-      door: { at: [-2.75, 4.0], near: 1.4, sign: [-2.75, 3.2, 4.5], label: 'TELEPORT TO SURFACE' },
+      door: { at: [-2.75, 4.0], near: 1.4, sign: [-2.6, 2.75, 4.3], label: 'TELEPORT TO SURFACE' },
     },
     // the prompt (a picture in the room, not a HUD element): tall - how tall its letters' row is (m); pop: s it
     // takes to come up; bob: m it rides up and down, speed: times a second; used: s its flash lasts when E is pressed.
-    prompt: { tall: 0.42, pop: 0.16, bob: 0.05, speed: 0.7, used: 0.22, ink: '#f0a832', back: 'rgba(12, 11, 9, 0.86)', edge: '#f0a832' },
+    prompt: { tall: 0.056, pop: 0.16, bob: 0.05, speed: 0.7, used: 0.22, ink: '#f0a832', back: 'rgba(12, 11, 9, 0.86)', edge: '#f0a832' },
     // THE COFFEE in his hand in place of the pistol (the designer: "a cup of coffee that is hot with a 2D steam
     // animation"). cup: its size (m) and colours; hold: where his left wrist is held, from his left shoulder - m
     // to his left, up, ahead; elbow: which way the elbow points (left, up, ahead); inHand: where the cup's
     // middle is from the grip of his fist (left, up, ahead). steam: wide / tall (m), lift: m over the cup's
-    // mouth, fps: how often its picture changes, frames, alpha.
+    // mouth, fps: how often its picture changes, frames, alpha, tint (a dull grey: white bloomed into a flame).
     cup: { radius: 0.075, tall: 0.15, colour: 0xdacaa4, rim: 0x6a5a48, coffee: 0x2a160c,
       hold: [-0.02, -0.34, 0.33], elbow: [0.5, -0.5, -0.7], inHand: [-0.1, -0.02, 0.02],
-      steam: { wide: 0.3, tall: 0.5, lift: 0.04, fps: 8, frames: 8, alpha: 0.6 } },
+      steam: { wide: 0.3, tall: 0.5, lift: 0.04, fps: 8, frames: 8, alpha: 0.5, tint: 0xa8a29a } },
     // TRAVEL (the chair): the camera goes in to the window in `in` s and back in `out` s; warp: s the
     // light-travel lasts in the window. camera: where it looks from at the window (as hub.camera). planets: four
     // in a row before the glass - only the first can be picked (the designer: "only our Mars-like planet ... 3 more
@@ -343,7 +343,7 @@ export const CONFIG = {
     // window: the sheet over the glass that shows the light-travel and, once there, the planet - at, half sizes.
     travel: { in: 0.9, out: 0.9, warp: 3.6,
       camera: { target: [0, 2.8, -6.5], distance: 9.5, pitch: 5 },
-      planets: { at: [0, 2.95, -6.1], gap: 0.92, radius: 0.33, spin: 0.05, hover: 1.18, grey: 0.82,
+      planets: { at: [0, 3.0, -6.1], gap: 0.6, radius: 0.25, spin: 0.05, hover: 1.18, grey: 0.82,
         colours: [[0xc0542e, 0x6e2a1c, 0xe8a070], [0x4e8a6a, 0x1e4a48, 0xb8e0a8], [0x6a78c8, 0x2a2e6a, 0xd8d8f8], [0xc8b070, 0x6a5430, 0xf4e8c0]] },
       window: { at: [0, 2.85, -6.46], half: [1.93, 1.08] } },
     // SLEEP (the hammock): the eyelids take `close` s to shut, it stays dark `dark` s, they open in `open` s;
@@ -366,7 +366,7 @@ export const CONFIG = {
   // beam: its radius and height (m); rings: how many rise up it; sparks: how many; colour; bright: times its
   // colour (it blooms); flash: how strong the green flash over the whole picture is.
   teleport: { off: 0.42, dark: 0.5, on: 0.45, beamAt: 0.5, land: 0.5, glow: 0.9, done: 1.5, fps: 12,
-    beam: { radius: 0.62, tall: 11 }, rings: 3, sparks: 26, colour: 0x38ff5a, bright: 1.7, flash: 0.35 },
+    beam: { radius: 0.62, tall: 11 }, rings: 3, sparks: 26, colour: 0x0cff4c, bright: 1.15, flash: 0.35 },
 
   // ---------------------------------------------------------------- letters and the cursor
   letters: { line: 9, lineSmall: 8, family: 'Jersey 10', wait: 4 }, // (src/core/pixelfont.js)

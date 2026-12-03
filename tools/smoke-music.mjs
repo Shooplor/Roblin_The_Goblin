@@ -7,6 +7,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import { CONFIG } from '../src/config.js';
+import { openModes, travelAndTeleport } from './lib/play.mjs';
 const { chromium } = createRequire(import.meta.url)('playwright');
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -64,9 +65,9 @@ check(true, 'both tracks unpacked: ' + (await music()).loaded.join(', '));
 await sleep(M.fade * 1000 + 300);
 check((await music()).now === 'hub', 'the hub track plays');
 { const p = await loud(); check(p > 0.005, `and is heard (peak ${p.toFixed(3)})`); }
-await page.click('#hubNewBattle'); await sleep(200);
+await openModes(page); await sleep(200);
 check((await music()).now === 'hub', 'picking a mode: still the hub track');
-await page.click('#btnStart'); await sleep(300);
+await travelAndTeleport(page); await sleep(300);
 check((await state()) === 'playing' && (await music()).now === 'battle', 'the battle: its track');
 await sleep(M.fade * 2000 + 500);
 const full = await loud(2500);
