@@ -4,7 +4,7 @@
 export const CONFIG = {
   title: 'Roblin the Goblin', // working name, from the folder (the designer names the game)
   // the version: bumped with every build (0.0.0.N); shown on the start panel and in the pause menu
-  meta: { version: '0.0.0.41' },
+  meta: { version: '0.0.0.42' },
 
   // ---------------------------------------------------------------- the picture
   render: {
@@ -599,7 +599,7 @@ export const CONFIG = {
     // the hub: gain - the XP's show back from a battle: delay s before it starts, fill s for each fill of the
     // bar, pause s after each level up; shift: the picture slid right by this share of its width, so Roblin
     // stands clear of the column on the left
-    hub: { gain: { delay: 0.7, fill: 1.0, pause: 0.75 }, shift: 0.22 },
+    hub: { gain: { delay: 0.7, fill: 1.0, pause: 0.75, fps: 12 }, shift: 0.22 }, // (gain.fps: the XP bar rises in so many poses a second)
   },
 
   // #debug in the address turns the tests' hooks on (window.__game)

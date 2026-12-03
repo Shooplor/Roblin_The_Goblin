@@ -198,13 +198,13 @@ export function buildShip(hub, H) {
   const signal = new THREE.PointLight(SG.colour, 0, SG.reach, 2);
   signal.name = 'door_signal_light'; signal.position.set(SG.at[0], SG.at[1] + 0.25, SG.at[2] - 0.15);
   group.add(signal);
-  let lit = false;
+  let lit = false, poseT = 0, posed = 0; // (poseT: s since the room's added parts were last posed; posed: how often - the tests')
 
   const v = new THREE.Vector3(), right = new THREE.Vector3();
   const toPage = (w, h) => [((v.x + 1) / 2) * w, ((1 - v.y) / 2) * h];
   return {
     group, prompt, strip, steam, sheet, signal, planets: planets.map((p) => p.m),
-    get state() { return { prompt: pShown, promptK: pK, signal: lit, warp: sheetMat.uniforms.warp.value, there: sheetMat.uniforms.there.value, planets: planets.map((p) => p.k), sel: selK, hot: planets.findIndex((p) => p.hot > 0.5), steam: steam.scale.x > 0.01 }; },
+    get state() { return { prompt: pShown, promptK: pK, signal: lit, warp: sheetMat.uniforms.warp.value, there: sheetMat.uniforms.there.value, planets: planets.map((p) => p.k), sel: selK, posed, hot: planets.findIndex((p) => p.hot > 0.5), steam: steam.scale.x > 0.01 }; },
     // the prompt was used (E): it flashes
     used() { pUsed = H.prompt.used; },
     // a greyed-out planet was clicked: it shakes its head
@@ -220,9 +220,18 @@ export function buildShip(hub, H) {
     // S: what the room is doing { near (spot id or null), pad (a controller is used), picking (the planets are
     // up), sel (which planet is shown), hot (the planet under the cursor, or -1), warp (0..1 how strong the light-travel is), there (0..1 the
     // planet shown), arrived (the door's light flashes), cupAt (a Vector3: the cup's mouth, or null), time (s,
-    // the room's clock), stop (in stop-motion: the clock the pictures go by is stepped) }; dt: seconds
+    // the room's clock), stop (in stop-motion: posed only fps times a second), fps }; dt: seconds
     update(S, dt) {
       const P = H.prompt;
+      // the steam over the cup: the next picture SF.fps times a second; it goes with his hand every frame (his place is not held)
+      steamT += dt;
+      if (S.cupAt) { steam.position.copy(S.cupAt); steam.position.y += SF.lift; steam.scale.set(SF.wide, SF.tall, 1); steamMap.offset.x = (Math.floor(steamT * SF.fps) % SF.frames) / SF.frames; }
+      else steam.scale.setScalar(NONE);
+      // STOP-MOTION: everything else here - the prompt's coming and flash, the planets' turning, sliding and
+      // growing, the light-travel in the window, the door's lamp - is posed S.fps times a second and held between
+      poseT += dt;
+      if (S.stop && posed && poseT < 1 / (S.fps || 12) - 1e-6) return;
+      dt = poseT; poseT = 0; posed++;
       // the prompt: it comes up over the spot he is near, rides a little, flashes when used
       pT += dt; pUsed = Math.max(0, pUsed - dt);
       if (S.near && S.near !== pId) { pId = S.near; pK = 0; }
@@ -245,10 +254,6 @@ export function buildShip(hub, H) {
         prompt.position.set(...sp.sign); strip.position.set(...sp.sign);
         prompt.material.color.setScalar(1 + 1.2 * (pUsed / P.used)); strip.material.color.setScalar(1 + 1.2 * (pUsed / P.used));
       } else { prompt.scale.setScalar(NONE); strip.scale.setScalar(NONE); }
-      // the steam over the cup: the next picture SF.fps times a second
-      steamT += dt;
-      if (S.cupAt) { steam.position.copy(S.cupAt); steam.position.y += SF.lift; steam.scale.set(SF.wide, SF.tall, 1); steamMap.offset.x = (Math.floor(steamT * SF.fps) % SF.frames) / SF.frames; }
-      else steam.scale.setScalar(NONE);
       // the planets: they come up as the camera reaches the window; the one under the cursor grows
       turn = (turn + dt * TP.spin) % 1;
       const sel = S.sel ?? 0, step = dt / TP.turn;

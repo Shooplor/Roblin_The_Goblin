@@ -37,8 +37,9 @@ export function buildGnawers(model, N, high = () => 0) {
         let row, y = 0, k = 1, glow = 1;
         if (e.dead >= 0) {
           row = horde.frame('death', hold(e.dead));
-          glow = Math.max(V.corpse.glow, 1 - e.dead / V.corpse.dim);
-          const s = Math.max(0, (e.dead - (N.fall - V.corpse.sink)) / V.corpse.sink); // (the last of its time: into the ground)
+          const dead = hold(e.dead); // (its light going out and its sinking are posed with it)
+          glow = Math.max(V.corpse.glow, 1 - dead / V.corpse.dim);
+          const s = Math.max(0, (dead - (N.fall - V.corpse.sink)) / V.corpse.sink); // (the last of its time: into the ground)
           y = -V.corpse.deep * s * s; k = 1 - 0.25 * s;
         } else if (e.rise > 0) row = horde.frame('emerge', hold((B.time - e.rise) * (C.emerge.duration / B.time)));
         else {

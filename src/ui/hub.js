@@ -112,7 +112,9 @@ export class Hub {
       if (!st) { this.fill(); return; }
       if (st.started == null) { this.plate.classList.remove('flash'); st.started = now; if (st.to > start) this.h.onRise?.(); }
       const k = Math.min(1, (now - st.started) / T.fill);
-      cur.xp = start + (st.to - start) * (1 - Math.pow(1 - k, 2));
+      // (the bar rises in poses, like everything in the game: shown as it was at its last twelfth of a second)
+      const kp = k >= 1 ? 1 : Math.floor((now - st.started) * T.fps + 1e-4) / T.fps / T.fill;
+      cur.xp = start + (st.to - start) * (1 - Math.pow(1 - kp, 2));
       this.plateOf(cur);
       if (k >= 1) {
         if (st.up) {

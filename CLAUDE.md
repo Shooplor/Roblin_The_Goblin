@@ -248,6 +248,29 @@ prototypes/<name>/  throwaway experiments, each with a README
 
 ## Decisions
 
+- 2026-12-03, V0.0.0.42 (the designer: "is the stop motion being applied to everything in the game by default?" -
+  "check everywhere and apply it everywhere where it makes sense"): **STOP-MOTION IS THE RULE FOR EVERYTHING THAT
+  MOVES BY ITSELF** - 12 poses a second (`CONFIG.player.view.stop.fps`), held between, one switch (T). `held(t)` and
+  `stopNow()` in `src/main.js` are the one clock and the one switch: **a new moving thing goes through them.**
+  **Put into poses with this build:** the splash's ship floating, its sky (stars, clouds, twinkle), the wreckage
+  and the shooting star (`splashView.update(t, f, fps)`); in the ship the planets (turning, sliding, growing), the
+  light-travel and the planet in the window, the prompts' coming and flash, the door's lamp (`shipView.update`
+  runs its whole picture only when a pose is due: `S.stop`, `S.fps`); the old TV going off and on, the eyelids,
+  the teleport's green flash over the picture; Roblin growing out of the beam; a dead Gnawer's sinking and its
+  light going out; the storm's dimming of the sun (`stormView.k`); the heat's shimmer of the look (`held` in
+  `src/render/looks.js`); in the HTML "WAVE 1", the planets' card, the subtitles' coming, the first time's keys
+  going, the level's and skill point's pop (`steps()` per stretch between keyframes: about 12 a second), the XP
+  bar's rise (`CONFIG.look.hub.gain.fps`). **Already in poses before:** Roblin, the Gnawers' clips, the shots, the
+  holes, the cut's wind and dust, the sand, the teleport's beam, the prompts' rocking, the title, the floppy, the
+  film's grain and weave, the room's shadows. **NOT held, on purpose:** where Roblin and the enemies stand (they
+  would stutter over the floor) and the steam's place over his cup (it goes with his hand); **every camera** - the
+  battle's following and jolt, the fly-in, the zoom to the window, the light-travel's shake (a held picture under
+  a moving camera is right, a held camera is a stutter); slow fades to and from black (the fly-in's); the
+  loading cover; the mouse's cursor; the buttons' answers to the mouse (already two steps); the splash's unreached
+  popups and the screen's transition in blocks; all sound. The HTML's poses are not on the T switch. The steam's
+  pictures stay at 8 a second (its sheet is 8 pictures a round). Which of these to hold was the programmer's
+  judgement.
+
 - 2026-12-03, V0.0.0.41 (the designer, with the concept `output/enemy-concepts/gem-gnawer-organic-v2.png`: "much much
   lighter than our main character ... a bit more sharper edges so that we really distinguish the smoothness of our
   character compared to these aliens"; the shape and the four clips approved as studies; then "Approved, optimize",

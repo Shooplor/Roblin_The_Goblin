@@ -95,8 +95,11 @@ export function buildSplash(m, SP, renderer) {
   return {
     scene, camera, ship, dist, state,
     setSize(w, h) { camera.aspect = w / h; camera.updateProjectionMatrix(); },
-    // t: seconds (her slow float, the stars' twinkle); f: flyAt(...) of src/game/enter.js - where the camera is
-    update(t, f) {
+    // t: seconds (her slow float, the stars' twinkle); f: flyAt(...) of src/game/enter.js - where the camera is;
+    // fps: stop-motion - she, the sky, the wreckage and the shooting star are posed so many times a second and
+    // held between (0: smoothly). The camera's flight is never held.
+    update(t, f, fps = 0) {
+      if (fps) t = Math.floor(t * fps + 1e-4) / fps;
       float.position.y = F.rise * Math.sin((t / F.riseEvery) * TAU);
       float.rotation.set(F.nod * Math.sin((t / F.nodEvery) * TAU + 1), F.turn * Math.sin((t / F.turnEvery) * TAU + 2), F.roll * Math.sin((t / F.rollEvery) * TAU));
       where();

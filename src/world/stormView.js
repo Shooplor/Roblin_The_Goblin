@@ -141,6 +141,8 @@ export function buildStorm(S) {
     },
     // (the tests: the clock the sand is drawn at)
     get time() { return shared.time.value; },
+    // how strong the storm is as drawn (0..1; held with the sand): the sun dims by this
+    get k() { return shared.k.value; },
     dispose() { hazeGeo.dispose(); hazeMat.dispose(); grainGeo.dispose(); grainMat.dispose(); },
   };
 }

@@ -389,7 +389,7 @@ function updateEnter(dt) {
     enterDark.style.opacity = String(f.dark);
     if (f.over) { entering = null; enterDark.style.opacity = '0'; }
   }
-  if (spaceOn) { splashClock += dt; splashView.update(splashClock, f); }
+  if (spaceOn) { splashClock += dt; splashView.update(splashClock, f, stopNow() ? P.view.stop.fps : 0); }
 }
 
 // The whole screen from the first click (the designer, 2026-12-02; src/ui/fullscreen.js) - if the settings'
@@ -530,8 +530,8 @@ function updateShip(dt) {
   hub.upgrades(ship.state === 'upgrades');
   hub.teach(taught && { move: !taught.move, use: !taught.use }, byPad);
   hubView.zoom(ship.zoom);
-  screenFx.lids(ship.state === 'sleep' ? lidsAt(ship.t, H.sleep) : 0);
-  screenFx.tv(ship.state === 'tvOff' ? ship.t / TP.off : 0);
+  screenFx.lids(ship.state === 'sleep' ? lidsAt(held(ship.t), H.sleep) : 0); // (in poses, like everything: held)
+  screenFx.tv(ship.state === 'tvOff' ? held(ship.t) / TP.off : 0);
   // (asleep, the music sinks; awake, it comes back)
   sfx.music(CONFIG.audio.music.where.hub, ship.state === 'sleep' ? H.sleep.music : 1);
   // up the steps to the cockpit and down again, eased
@@ -547,7 +547,7 @@ function drawShip(dt) {
   // the light-travel comes up, rushes, and thins out as the planet comes into the window
   roomNow.warp = going ? sm(0, 0.5, ship.warp) * (1 - sm(T.warp - 0.7, T.warp, ship.warp)) : 0;
   roomNow.there = ship.arrived ? 1 : going ? sm(T.warp - 0.7, T.warp, ship.warp) : 0;
-  roomNow.arrived = ship.arrived; roomNow.time = shipClock;
+  roomNow.arrived = ship.arrived; roomNow.time = shipClock; roomNow.stop = stopNow(); roomNow.fps = P.view.stop.fps;
   roomNow.cupAt = playerView.cupTop && playerView.holding() === 'cup' ? playerView.cupTop(cupAt) : null;
   shipView.update(roomNow, dt);
   // the light-travel shakes the whole picture - the room through its camera, the hub's plate with it
@@ -560,13 +560,19 @@ function drawShip(dt) {
   else if (subtitle.state.id) subtitle.at(window.innerWidth / 2, hgt * 0.93);
 }
 const head = new THREE.Vector3();
+// STOP-MOTION, everywhere (the designer, 2026-12-03: "apply it everywhere where it makes sense"): what moves by
+// itself is posed P.view.stop.fps times a second and held between - one switch for all of it (T). held(t): a
+// clock stepped to those poses. NOT held: where he and the enemies stand, and every camera (a held place under a
+// smooth camera stutters).
+const stopNow = () => playerView?.stopMotion?.() ?? true;
+const held = (t) => (stopNow() ? Math.floor(t * P.view.stop.fps + 1e-4) / P.view.stop.fps : t);
 // The ARRIVAL: the picture comes back on over the planet, the green beam strikes where he will stand and brings
 // him, the green leaves him - then "WAVE 1" and the fight is his. Returns true while it lasts.
 function updateIntro(dt) {
   if (!intro) return false;
   if (intro.t === 0) sfx.play('tvOn');
   intro.t += dt;
-  screenFx.tv(1 - intro.t / TP.on);
+  screenFx.tv(1 - held(intro.t) / TP.on);
   if (!intro.struck && intro.t >= TP.beamAt) { intro.struck = true; sfx.play('teleport'); screenFx.flash(TP.colour, TP.flash); }
   if (intro.t >= TP.done) {
     intro = null; screenFx.tv(0);
@@ -583,7 +589,7 @@ function drawArrival(dt) {
   const t = here && (intro || beamT >= 0) ? beamT : -1;
   teleportFx?.update(t, player.x, ground.heightAt(player.x, player.z), player.z, camera);
   if (!playerView?.beam || roomOn) return;
-  if (intro || t >= 0) { const b = teleportFx.body(intro ? beamT : t); playerView.beam(b.wide, b.tall, b.glow, GREEN); } else playerView.beam(1, 1, 0);
+  if (intro || t >= 0) { const b = teleportFx.body(held(intro ? beamT : t)); playerView.beam(b.wide, b.tall, b.glow, GREEN); } else playerView.beam(1, 1, 0);
 }
 
 // ------------------------------------------------------------------ the frame
@@ -653,6 +659,7 @@ function update(dt) {
     settleCamera(cam, CAM, dt);
   } else if (flow.state === 'paused' && input.was('pause')) flow.go(pausedFrom);
   else if (flow.state === 'ready' && !wipe.on && !entering && input.was('padPlay')) padStart();
+  screenFx.fps = stopNow() ? P.view.stop.fps : 0;
   screenFx.update(dt);
   slidePicture();
   showNow();
@@ -662,7 +669,7 @@ function update(dt) {
   drawArrival(vdt);
   playerView?.update(player, roomOn ? null : combat, vdt, roomOn ? hubY : ground.heightAt(player.x, player.z));
   if (roomOn) { hubView.update(dt, player.x !== roomAt[0] || player.z !== roomAt[1]); roomAt[0] = player.x; roomAt[1] = player.z; drawShip(vdt); }
-  const stopOn = playerView?.stopMotion?.() ?? true; // (the enemies, the shots and the sand are in stop-motion with him: the same switch)
+  const stopOn = stopNow(); looks.setHeld(stopOn); // (the enemies, the shots and the sand are in stop-motion with him: the same switch)
   fight?.update(enemies, combat, player, vdt, stopOn, P.view.stop.fps);
   if (slashT >= 0) slashT += vdt; // (the crescent goes by the time since the swing began: it outlives the swing)
   slashFx?.set(slashT >= 0 ? slashT / M.time : -1, player.x, ground.heightAt(player.x, player.z), player.z, player.yaw);
@@ -671,7 +678,7 @@ function update(dt) {
   // the storm: its sand over the picture, the sun dimmed by it, the wind heard (not in the menus)
   const gust = gustOf(storm.t, S);
   stormView?.update(storm, cam.x, cam.z, gust, S.stop.on && stopOn);
-  sun.intensity = R.sun.intensity * (1 - S.dim * storm.k);
+  sun.intensity = R.sun.intensity * (1 - S.dim * (stormView ? stormView.k : storm.k)); // (the storm's strength as drawn: held with its sand)
   // (TEMPORARY: with no waves yet, the battle's music goes one stage on for every standIn seconds of the fight;
   // when there are waves: sfx.musicStage(the wave's number), and battleT goes)
   if (flow.state === 'playing') { battleT += dt; sfx.musicStage(1 + Math.floor(battleT / CONFIG.audio.music.standIn)); }

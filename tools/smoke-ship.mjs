@@ -235,6 +235,10 @@ check((await walkTo(2.6, 2.5)) < 0.4 && (await walkTo(0, 0.5)) < 0.4 && (await w
   check(blink.includes(true) && blink.includes(false), 'the green light at the door flashes');
   await shot('arrived'); }
 
+// ---- stop-motion: what the ship adds to the room (prompts, planets, the window, the door's lamp) is posed about 12 times a second
+{ const a = (await ship()).view.posed; await sleep(1000); const n = (await ship()).view.posed - a;
+  check(n >= 8 && n <= 14, `the room's added parts are posed in stop-motion (${n} poses in a second)`); }
+
 // ---- the door: E - TELEPORT TO SURFACE
 check((await walkTo(0, -1.6, 0.25)) < 0.5 && (await walkTo(-2.5, 3.3)) < 0.4, 'he walks to the door');
 { const s = await ship();

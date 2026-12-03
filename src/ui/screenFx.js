@@ -19,7 +19,7 @@ export class ScreenFx {
     this.glow = el('fx-flash', game);
     this.words = el('wave', hud);
     this.words.style.setProperty('--pop', W.pop + 's');
-    this.k = 0; this.lid = 0; this.f = 0; this.fade = 1;
+    this.k = 0; this.lid = 0; this.f = 0; this.fade = 1; this.fps = 0; this.age = 0; // (fps: the flash dies in so many poses a second; 0: smoothly)
   }
   get state() { return { tv: this.k, lids: this.lid, flash: this.f, wave: this.words.textContent }; } // (the tests)
   tv(k) {
@@ -48,11 +48,13 @@ export class ScreenFx {
     s.background = k >= 1 ? '#000' : `radial-gradient(ellipse ${(95 - 25 * k).toFixed(1)}% ${(92 * (1 - k)).toFixed(2)}% at 50% 50%, rgba(0,0,0,0) 52%, rgba(0,0,0,${Math.min(1, k * 5).toFixed(3)}) 100%)`;
   }
   // colour: a number (0xrrggbb); a: how strong (0..1); it dies away in `fade` s
-  flash(colour, a, fade = 0.45) { this.glow.style.background = '#' + colour.toString(16).padStart(6, '0'); this.f = a; this.fade = fade; this.max = a; this.glow.style.opacity = a; }
+  flash(colour, a, fade = 0.45) { this.glow.style.background = '#' + colour.toString(16).padStart(6, '0'); this.f = a; this.fade = fade; this.max = a; this.age = 0; this.glow.style.opacity = a; }
   wave(text) { const w = this.words; w.textContent = text || ''; w.classList.remove('pop'); if (text) { void w.offsetWidth; w.classList.add('pop'); } }
   update(dt) {
     if (this.f <= 0) return;
+    this.age += dt;
     this.f = Math.max(0, this.f - (dt * this.max) / this.fade);
-    this.glow.style.opacity = this.f.toFixed(3);
+    const t = this.fps ? Math.floor(this.age * this.fps + 1e-4) / this.fps : this.age; // (shown as it was at its last pose)
+    this.glow.style.opacity = (this.f <= 0 ? 0 : Math.max(0, this.max * (1 - t / this.fade))).toFixed(3);
   }
 }

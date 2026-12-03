@@ -24,6 +24,7 @@ const LooksShader = {
     res: { value: new THREE.Vector2(1, 1) }, // the picture's size in its own pixels
     time: { value: 0 },                      // seconds
     fps: { value: 12 },                      // how often the grain and the weave change
+    held: { value: 1 },                      // 1: the heat's shimmer moves in those poses too (stop-motion); 0: smoothly
     look: { value: 0 },                      // 0: the look; -1: nothing
     film: { value: new THREE.Vector3(0.06, 0.6, 0.5) }, // grain, the red glow, the weave (pixels)
     rim: { value: new THREE.Vector3(0.8, 0.25, 9) },     // how dark the corners, from how far out, the colours apart at the corner (pixels)
@@ -36,7 +37,7 @@ const LooksShader = {
   fragmentShader: /* glsl */`
     uniform sampler2D tDiffuse;
     uniform vec2 res;
-    uniform float time, fps, outdoors;
+    uniform float time, fps, outdoors, held;
     uniform int look;
     uniform vec3 film, rim;
     uniform vec2 crt;
@@ -74,7 +75,8 @@ const LooksShader = {
       float tick = floor(time * fps);     // the stop-motion clock
       // ---- SCORCHED: the air shimmers, more further off (up the picture)
       float far = 0.35 + 0.65 * uv.y;
-      heat = (vec2(vnoise(vec2(px.x / 22.0, px.y / 9.0 - time * 5.0)), vnoise(vec2(px.x / 18.0 + 9.0, px.y / 11.0 - time * 4.0))) - 0.5) * far * 2.6 * u / res * outdoors;
+      float ht = mix(time, tick / fps, held); // (the shimmer's clock: stepped with everything else)
+      heat = (vec2(vnoise(vec2(px.x / 22.0, px.y / 9.0 - ht * 5.0)), vnoise(vec2(px.x / 18.0 + 9.0, px.y / 11.0 - ht * 4.0))) - 0.5) * far * 2.6 * u / res * outdoors;
       // ---- how far out this is: 0 in the middle, 1 at the very corner
       vec2 d = uv - 0.5;
       float r = length(d) / 0.7071;
@@ -113,6 +115,8 @@ export function createLooksPass({ fps, film, edge, lines }) {
   pass.look = () => pass.uniforms.look.value;
   // (the hub's room is indoors: no shimmering air, no sun in the corner - the same shader, a number given to it)
   pass.setOutdoors = (k) => { pass.uniforms.outdoors.value = k; };
+  // (stop-motion on or off: the T key's switch)
+  pass.setHeld = (on) => { pass.uniforms.held.value = on ? 1 : 0; };
   pass.setLook = (n) => { pass.uniforms.look.value = n < 0 ? -1 : 0; return pass.look(); };
   return pass;
 }
