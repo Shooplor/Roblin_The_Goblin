@@ -262,7 +262,7 @@ prototypes/<name>/  throwaway experiments, each with a README
 
 ## Decisions
 
-- 2026-12-03, V0.0.0.55 (the designer, with `output/card-concepts/art-direction-and-prompts-v1.txt`: "the upgrade cards
+- 2026-12-03, V0.0.0.55 (published in the V0.0.0.56 build; the designer, with `output/card-concepts/art-direction-and-prompts-v1.txt`: "the upgrade cards
   that will come on the screen after every wave ... the art that will go inside the card, it should be very easy for
   us to replace it, but the 3D model of the card remains the same"; "in the game these cards should come out of some
   box which is 3D modeled in the same setting"; the card's shape and clips and the crate's shape and opening approved
