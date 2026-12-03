@@ -45,6 +45,7 @@ import { buildHub } from './world/hubView.js';
 import { buildShip } from './world/shipView.js';
 import { buildPlate } from './world/plateView.js';
 import { buildUpgradesBox } from './world/upgradesView.js';
+import { buildWaveBar } from './world/waveBarView.js';
 import { buildSplash } from './world/splashView.js';
 import { Floppy } from './ui/floppy.js';
 import { Subtitle } from './ui/subtitle.js';
@@ -190,7 +191,7 @@ let hubView = null; // (the hub's room, a scene of its own: src/world/hubView.js
 // ROBLIN'S SHIP, walked through (the designer, 2026-12-03; the rules: src/game/ship.js): what the room is doing,
 // its clock, the spot he is near, whether a controller is in his hands (the prompts show its square), the planet
 // under the cursor, how high the floor is under him (eased up the steps)
-let shipView = null, burstFx = null, teleportFx = null, plateView = null, upgradesView = null; // built in boot()
+let shipView = null, burstFx = null, teleportFx = null, plateView = null, upgradesView = null, waveView = null; // built in boot()
 let ship = createShip(), shipClock = 0, nearSpot = null, byPad = false, hubY = 0;
 let pausedFrom = 'playing'; // (the pause menu was opened in the fight, or in the ship: 'hub')
 const roomAt = [NaN, NaN]; // (where he stood in the ship in the last frame: its shadows follow him)
@@ -690,13 +691,16 @@ function drawShip(dt) {
   roomNow.cupAt = playerView.cupTop && playerView.holding() === 'cup' ? playerView.cupTop(cupAt) : null;
   shipView.update(roomNow, dt);
   // the hub's plate, drawn in the room under the look (src/world/plateView.js); the HTML one only lays it out
-  plateView?.update(hub.on && !hub.plate.hidden && !hub.side.classList.contains('away') && !document.body.classList.contains('noUi'), hub.shown || { level: 1, xp: 0, need: 100, points: 0 }, dt, window.innerWidth, window.innerHeight, roomNow.stop);
-  upgradesView?.update(hub.upgradesOn && !document.body.classList.contains('noUi'), dt, window.innerWidth, window.innerHeight, roomNow.stop); // (the upgrades' box too)
   // the light-travel shakes the whole picture - the room through its camera, the hub's plate with it
   const K = T.shake, a = roomNow.warp * K.size, ph = shipClock * Math.PI * 2 * K.fast, hgt = window.innerHeight;
   const sx = (a * (Math.sin(ph) + 0.5 * Math.sin(ph * 1.73 + 1.1))) / 1.5, sy = (a * (Math.sin(ph * 1.31 + 2.2) + 0.5 * Math.sin(ph * 0.57 + 0.3))) / 1.5;
   hubView.shake(sx, sy, roomNow.warp * K.roll * Math.sin(ph * 0.81 + 4));
   hub.root.style.transform = a ? `translate(${(-sx * hgt).toFixed(1)}px, ${(sy * hgt).toFixed(1)}px)` : '';
+  // the hub's plate and the upgrades' box, drawn in the room under the look (src/world/plateView.js, upgradesView.js):
+  // hung on THIS frame's camera, after its shake (hung before it, the plate jumped about in the light-travel - the
+  // designer: "moved like crazy"), and shifted with the picture as the HTML is
+  plateView?.update(hub.on && !hub.plate.hidden && !hub.side.classList.contains('away') && !document.body.classList.contains('noUi'), hub.shown || { level: 1, xp: 0, need: 100, points: 0 }, dt, window.innerWidth, window.innerHeight, roomNow.stop, a ? -sx * hgt : 0, a ? sy * hgt : 0);
+  upgradesView?.update(hub.upgradesOn && !document.body.classList.contains('noUi'), dt, window.innerWidth, window.innerHeight, roomNow.stop);
   // the subtitle: over his head - or, at the window (he is out of the picture there), low in the middle
   if (subtitle.state.id === 'coffee' || subtitle.state.id === 'stay') { head.set(player.x, hubY + H.lines.over, player.z).project(hubView.camera); subtitle.at(((head.x + 1) / 2) * window.innerWidth, ((1 - head.y) / 2) * hgt); }
   else if (subtitle.state.id && travelScreen.on) subtitle.at(...travelScreen.toPage(...H.travel.screen.say)); // (low over the console)
@@ -878,6 +882,8 @@ function update(dt) {
   looks.setHarm(roomOn || spaceOn ? 0 : player.dead >= 0 ? R.looks.harm.dead : harmOf(player, P), roomOn || spaceOn ? 0 : hitFx, N.seed % 97);
   sfx.wind(flow.state === 'playing' && !cardsUp ? storm.k * gust * S.sound : 0);
   placeCamera();
+  // the wave's bar, drawn in the battle's picture under the look (src/world/waveBarView.js): hung on this frame's camera
+  waveView?.update(!roomOn && !spaceOn && !cardsUp && !document.body.classList.contains('noUi'), vdt, window.innerWidth, window.innerHeight, stopOn);
   input.endFrame();
 }
 
@@ -978,6 +984,7 @@ async function boot() {
   stormView.setSize(window.innerWidth, window.innerHeight);
   scene.add(stormView.group);
   if (model('hub')) { hubView = buildHub(model('hub'), H); hubView.setSize(window.innerWidth, window.innerHeight); shipView = buildShip(hubView, H); if (H.plate.world) { plateView = buildPlate(shipView.group, hubView.camera, H.plate); hub.plate.style.visibility = 'hidden'; } if (H.upgradesBox.world) upgradesView = buildUpgradesBox(hub, shipView.group, hubView.camera, H.upgradesBox); }
+  if (CONFIG.wave.view.world) waveView = buildWaveBar(scene, camera, waveBar, CONFIG.wave.view); // (the wave's bar in the battle's picture)
   if (hubView) glass3d = glassInRoom(); // (where the travel screen's glass edge lies in the room: found here, behind the loading cover - it takes about 0.15 s)
   if (shipView) subView = buildSubtitle(shipView.group, hubView.camera, H.lines.view); // (what Roblin says, in the picture)
   playerView.update(player, combat, 0, ground.heightAt(player.x, player.z));
@@ -1058,7 +1065,7 @@ if (DEBUG) {
     // the ship: what it is doing, the spot he is near, what the room's added parts show, the screen's effects,
     // the arrival, the holes
     get ship() { return { ...ship, near: nearSpot, pad: byPad, y: hubY, screen: travelScreen.state, holding: playerView.holding?.() ?? null, view: shipView?.state ?? null }; },
-    get screenFx() { return screenFx.state; }, get subtitle() { return subtitle.state; }, get subtitleView() { return subView?.state ?? null; }, get planetOpen() { return PLANETS.map((_, i) => planetOpen(i)); }, get teaching() { return hub.teaching; }, get upgradesBox() { return upgradesView?.state ?? null; }, get plate() { return plateView && { ...plateView.state, html: hub.shown, htmlSeen: getComputedStyle(hub.plate).visibility !== 'hidden' }; },
+    get screenFx() { return screenFx.state; }, get subtitle() { return subtitle.state; }, get subtitleView() { return subView?.state ?? null; }, get planetOpen() { return PLANETS.map((_, i) => planetOpen(i)); }, get teaching() { return hub.teaching; }, get upgradesBox() { return upgradesView?.state ?? null; }, get waveView() { return waveView?.state ?? null; }, get plate() { return plateView && { ...plateView.state, html: hub.shown, htmlSeen: getComputedStyle(hub.plate).visibility !== 'hidden' }; },
     // the splash: is the ship in space what is drawn, where the camera is on its way in, how black the picture is; the autosave's floppy
     get splash() { return { on: spaceOn, shown, entering: entering && { ...entering }, dark: Number(enterDark.style.opacity || 0), menu: Number(splash.main.style.opacity || 1), title: { ...splash.signal.state }, view: splashView && { ...splashView.state, dist: splashView.dist } }; },
     get floppy() { return floppy.state; }, get musicFar() { return sfx.musicFarK ?? 0; },

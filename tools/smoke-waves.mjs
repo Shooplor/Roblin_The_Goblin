@@ -69,6 +69,7 @@ await run(0.1);
 await run(0.35); await shot('wave-1-pops-up');
 await run(CONFIG.wave.pop + 0.3);
 check(Math.abs((await game('waveBar')).share - 1) < 1e-6, 'the bar has filled: full');
+if (CONFIG.wave.view.world) { const v = await game('waveView'), op = await page.evaluate(() => getComputedStyle(document.querySelector('.wbar')).opacity); check(v?.shown && v.painted > 0 && op === '0', `the bar is drawn in the picture, its HTML unseen (${JSON.stringify(v)}, opacity ${op})`); }
 { const r = await page.locator('.wbar').boundingBox(); check(Math.abs(r.x + r.width / 2 - 640) < 40 && r.y < 80, 'top centre'); }
 await shot('wave-1-bar-full');
 

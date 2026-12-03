@@ -4,7 +4,7 @@
 export const CONFIG = {
   title: 'Roblin the Goblin', // working name, from the folder (the designer names the game)
   // the version: bumped with every build (0.0.0.N); shown on the start panel and in the pause menu
-  meta: { version: '0.0.0.58' },
+  meta: { version: '0.0.0.59' },
 
   // ---------------------------------------------------------------- the picture
   render: {
@@ -190,7 +190,16 @@ export const CONFIG = {
   // then depletes as we kill enemies"; src/ui/waveBar.js). pop: s it stands big as a wave begins; fill: s the bar
   // takes to fill then; ghost: s a lost piece stands white before it is gone. won: what stands on it when the
   // Story's last wave is over (A STAND-IN word: the designer's to write).
-  wave: { pop: 1.4, fill: 0.5, ghost: 0.17, won: 'SURVIVED' },
+  wave: { pop: 1.4, fill: 0.5, ghost: 0.17, won: 'SURVIVED',
+    // AS DRAWN, in the battle's picture under the look (src/world/waveBarView.js; the designer, 2026-12-03: "a simple
+    // bar that says Wave 1 in one row ... written to the inner part of the bar ... move very slightly and move a bit
+    // more on each enemy defeat"). world: drawn in the picture (false: the HTML bar is seen); px: canvas pixels a page
+    // unit; w, h, edge, text, top: its size, its black edge, its letters, from the picture's top (page units of a
+    // 2000 x 1125 page); fps: its poses a second; speed / bob / tilt: its riding (rounds a second, units, rad);
+    // knock: a kill - it is pushed down y, aside x (units) and turned (rad), settling in `time` s; pop: a new wave -
+    // it comes in `size` bigger, settling in `time` s.
+    view: { world: true, px: 2, w: 640, h: 58, edge: 7, text: 30, top: 28, fps: 12, speed: 0.35, bob: 1.6, tilt: 0.005,
+      knock: { time: 0.28, y: 7, x: 5, turn: 0.03 }, pop: { size: 0.35, time: 0.45 } } },
   // THE UPGRADE CARDS AFTER A WAVE (the designer, 2026-12-03: "the upgrade cards that will come on the screen after
   // every wave ... these cards should come out of some box"; "Yes, placeholders"; src/game/draft.js, src/world/
   // draftView.js). A crate opens, three cards fly out of it into a row, one is chosen; what it gives lasts for this

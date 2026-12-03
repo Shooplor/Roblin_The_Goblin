@@ -60,6 +60,14 @@ the game: ask, propose, build what is agreed.**
 - Reply in plain language. Small fixes just go in; ask before big structural changes.
 - The designer sends feedback in batches, often from the phone, with screenshots: address every item,
   report item by item, and don't repeat back what they already know.
+- **ALL UI IS DRAWN IN THE GAME'S PICTURE** (the designer, 2026-12-03: "you should not draw ui which is on top of
+  everything but it should be affected by the game's shader, by the stop motion, by all the effects that are on the game
+  unless i say"): every HUD piece, prompt, box and bar is painted into a canvas and hung as a sprite before its scene's
+  camera (`hangOnPage` in `src/world/plateView.js`; examples: the plate, the upgrades' box, the wave bar, the subtitle),
+  after the camera is placed for the frame, so the look, the scanlines, the colours apart, the broken screen and the
+  12-a-second poses are over it too. Interactive UI keeps its HTML as an unseen layer (opacity 0) that takes the mouse;
+  hover is followed from pointer events. HTML on top only where the designer says so. Still HTML on top today: the pause
+  and settings menus, the modes' windows, the travel screen, the splash: convert them when they are touched.
 - When a readout is needed, propose a version that lives in the game world before adding a HUD
   element. No notice popups.
 - **Pictures to judge:** every GIF or picture sent to the designer to choose from or to judge gets a
@@ -261,6 +269,19 @@ prototypes/<name>/  throwaway experiments, each with a README
   commit and push.
 
 ## Decisions
+
+- 2026-12-03, V0.0.0.59 (the designer, on the battle's bar: "It should just be a simple bar that says Wave 1 in one row and
+  that should be written to the inner part of the bar and the bar should empty as the enemies get killed and it should
+  move very slightly and move a bit more on each enemy defeat"; and the rule above, ALL UI IN THE PICTURE): **THE WAVE'S
+  BAR IS ONE STRIP IN THE BATTLE'S PICTURE** (`src/world/waveBarView.js`, `CONFIG.wave.view`): a crooked black strip at the
+  top centre, full of yellow that empties from the right, WAVE N across it in one row (black on the yellow, white on the
+  dark), the piece just lost white a moment; it rides a hair in poses, every kill knocks it down, aside and turned (the
+  other way each time) and it settles in 0.28 s; a new wave pops it in. The yellow square with the number is gone. The
+  rules stay `src/ui/waveBar.js` (its HTML unseen). **And (the designer: "The Roblin part with the skill points moved like
+  crazy when the ship was traveling to light speed. This is a bug"):** the plate was hung on the camera before the
+  light-travel shook it, so it jumped by the difference between two frames' shakes; it is now hung after the shake and
+  goes with the picture by the few pixels the HTML did. Every number is the programmer's. Pictures 352 (GIF, kills),
+  353 (GIF, the light-travel) in `tests/screens/waveworld/`. Test: `tools/smoke-waves.mjs`.
 
 - 2026-12-03, in the builds since V0.0.0.57 (the designer, on V0.0.0.56's cards: "The upper wave bar should disappear when
   this is happening and there should be a big font saying CHOOSE REWARD also affected by the stop motion and crt and

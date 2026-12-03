@@ -118,7 +118,8 @@ export function buildPlate(group, cam, P) {
     // a level gained: its square hops (the HTML plate's pop)
     pop() { pop = P.pop.time; },
     // on: shown; nums: { level, xp, need, points } as the HTML plate shows them; w, h: the page; stop: in poses
-    update(on, nums, dt, w, h, stop) {
+    // sx, sy: px the whole picture is shifted by (the light-travel's shake): it goes with it
+    update(on, nums, dt, w, h, stop, sx = 0, sy = 0) {
       // (painted even while it is away: it comes back already right)
       const k = `${nums.level}|${Math.floor(nums.xp)}|${nums.need}|${nums.points}`;
       if (k !== key) { key = k; v = nums; paint(); }
@@ -133,7 +134,7 @@ export function buildPlate(group, cam, P) {
         const bob = P.bob * Math.sin(th * TAU * P.speed + ph), rock = P.tilt * Math.sin(th * TAU * P.speed * 1.37 + ph + 1.3)
           + (id === 'pts' && nums.points ? P.rockPts * Math.sin(th * TAU * 0.6) : 0);
         const popK = id === 'who' && pop > 0 ? 1 + P.pop.size * Math.sin((1 - pop / P.pop.time) * Math.PI) : 1;
-        const px = P.at[0] * u + R.x * u, py = P.at[1] * u + (R.y + bob) * u;
+        const px = P.at[0] * u + R.x * u + sx, py = P.at[1] * u + (R.y + bob) * u + sy;
         hangOnPage(r.sp, cam, px, py, R.w * u * popK, R.h * u * popK, w, h);
         r.sp.material.rotation = rock;
       }
