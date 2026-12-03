@@ -289,7 +289,9 @@ prototypes/<name>/  throwaway experiments, each with a README
   grows, lifts and gets a white edge, the others dim (no arrow); **a red Q closes it, and the Q key** (added to the
   'back' action in `src/input/input.js`: Q also closes the ship's settings box). Known: the cards' names are only
   on the strip under the box (too small on a card); the cards' pictures are still empty striped frames; a
-  controller still cannot buy upgrades.
+  controller still cannot buy upgrades. **V0.0.0.47** (the designer: "too stuck together"): more room under
+  UPGRADES, between the cards and over the note, so the card under the cursor touches nothing (the sizes are the
+  programmer's: `.hub-sec.ups`, its `.skills` and `.note`).
 
 - 2026-12-03, V0.0.0.45 (the designer, on V0.0.0.43: "The gems are not visible since their colors is too the same as with
   the environment of the planet. Can you make the gems to be green for example? and their bellies to glow green
