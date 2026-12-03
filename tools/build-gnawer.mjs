@@ -14,6 +14,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Palette, Part, saveSoft, add, sub, mul, dot, cross, unit, len, lerp } from './lib/soft.mjs';
+import { qId, qAxis, qMul, qInv, qRot, qFromBasis } from './lib/skin.mjs';
 
 const GAME = process.argv.includes('--game');
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -264,20 +265,132 @@ const S = 1024, pal = new Palette(S);
   }
 }
 
+// ------------------------------------------------------------------ the clips
+// Every limb (two digging limbs, six legs) is three parts solved to where its tip should be: the tip leads,
+// the joints follow, so a planted foot stays planted while the body moves over it. A pose:
+//   bp, bq: the body's move and turn; tips: { limb: where its tip is, in the world }; footQ: { limb: the turn
+//   of its last part (the hook, the foot) }; rot: { joint: its own turn } for everything else;
+//   ground (0..1): how much the body is stood on its own lowest point (the death: it lands on its back).
+const TAU = Math.PI * 2, rx = (a) => qAxis([1, 0, 0], a), ry = (a) => qAxis([0, 1, 0], a), rz = (a) => qAxis([0, 0, 1], a), q3 = (...q) => q.reduce((a, b) => qMul(a, b));
+const kf = (keys, t) => { if (t <= keys[0][0]) return keys[0][1]; for (let k = 1; k < keys.length; k++) if (t <= keys[k][0]) { const u = (t - keys[k - 1][0]) / (keys[k][0] - keys[k - 1][0]); return lerp(keys[k - 1][1], keys[k][1], u * u * (3 - 2 * u)); } return keys[keys.length - 1][1]; };
+const kp = (keys, t) => { const P = (p) => (typeof p === 'function' ? p() : p); if (t <= keys[0][0]) return P(keys[0][1]); for (let k = 1; k < keys.length; k++) if (t <= keys[k][0]) { const u = (t - keys[k - 1][0]) / (keys[k][0] - keys[k - 1][0]), e = u * u * (3 - 2 * u), a = P(keys[k - 1][1]), b = P(keys[k][1]); return a.map((x, i) => lerp(x, b[i], e)); } return P(keys[keys.length - 1][1]); };
+const LIMBS = {};
+for (const sx of [1, -1]) { const s = sx > 0 ? 'l' : 'r', m = (q) => (sx > 0 ? q : mirrored(q)); LIMBS['claw_' + s] = { side: sx, j: [1, 2, 3].map((k) => `claw_${s}_${k}`), T: m([0.38, 0, 1.06]) }; LEGS.forEach((L, n) => { LIMBS[`leg_${s}${n + 1}`] = { side: sx, n: n + 1, j: [1, 2, 3].map((k) => `leg_${s}${n + 1}_${k}`), T: m(L[3]) }; }); }
+for (const L of Object.values(LIMBS)) {
+  [L.H, L.K, L.A] = L.j.map((n) => W[n]); L.l1 = len(sub(L.K, L.H)); L.l2 = len(sub(L.A, L.K));
+  const n = unit(cross(sub(L.K, L.H), sub(L.A, L.H))), x1 = unit(sub(L.K, L.H)), x2 = unit(sub(L.A, L.K)), d = unit(sub(L.A, L.H));
+  L.q1 = qFromBasis(x1, cross(n, x1), n); L.q2 = qFromBasis(x2, cross(n, x2), n); L.pole = unit(sub(sub(L.K, L.H), mul(d, dot(sub(L.K, L.H), d))));
+}
+const bodyX = (P) => { const bq = P.bq || qId, at = add(W.body, P.bp || [0, 0, 0]); return (p) => add(at, qRot(bq, sub(p, W.body))); };
+function solve(P) {
+  const bq = P.bq || qId, X = bodyX(P), out = { body: { q: bq, at: add(W.body, P.bp || [0, 0, 0]) } }, local = {};
+  for (const [name, L] of Object.entries(LIMBS)) {
+    const tgt = P.tips?.[name]; if (!tgt) continue;
+    const Rf = P.footQ?.[name] || bq, H = X(L.H);
+    let A = sub(tgt, qRot(Rf, sub(L.T, L.A)));
+    const d = sub(A, H), dist = clamp(len(d), Math.abs(L.l1 - L.l2) + 0.02, L.l1 + L.l2 - 0.004), nd = unit(d); // (out of reach: it stretches towards it and stops short)
+    let pl = qRot(bq, L.pole); pl = sub(pl, mul(nd, dot(pl, nd))); pl = len(pl) < 1e-5 ? [0, 1, 0] : unit(pl);
+    const a = (L.l1 ** 2 - L.l2 ** 2 + dist ** 2) / (2 * dist), h = Math.sqrt(Math.max(1e-8, L.l1 ** 2 - a * a)), K = add(H, add(mul(nd, a), mul(pl, h))); A = add(H, mul(nd, dist));
+    const n = unit(cross(sub(K, H), sub(A, H))), x1 = unit(sub(K, H)), x2 = unit(sub(A, K));
+    const Q1 = qMul(qFromBasis(x1, cross(n, x1), n), qInv(L.q1)), Q2 = qMul(qFromBasis(x2, cross(n, x2), n), qInv(L.q2));
+    local[L.j[0]] = qMul(qInv(bq), Q1); local[L.j[1]] = qMul(qInv(Q1), Q2); local[L.j[2]] = qMul(qInv(Q2), Rf);
+  }
+  for (const j of joints) if (j.parent && j.name !== 'body') out[j.name] = { q: local[j.name] || P.rot?.[j.name] || qId, at: sub(j.w, W[j.parent]) };
+  return out;
+}
+function worldOf(out) { const Wn = { gnawer: { p: [0, 0, 0], q: qId } }; for (const j of joints) if (j.parent) { const o = out[j.name], Pw = Wn[j.parent]; Wn[j.name] = { p: add(Pw.p, qRot(Pw.q, o.at)), q: qMul(Pw.q, o.q) }; } return Wn; }
+function eachPoint(out, names, f) { const Wn = worldOf(out); for (const j of joints) { if (!j.parent || (names && !names.includes(j.name))) continue; const w = Wn[j.name]; for (const p of j.parts) for (let k = 0; k < p.pos.length; k += 3) f(add(w.p, qRot(w.q, [p.pos[k], p.pos[k + 1], p.pos[k + 2]])), j.name); } }
+const lowest = (out, names) => { let lo = [Infinity, '']; eachPoint(out, names, (p, n) => { if (p[1] < lo[0]) lo = [p[1], n]; }); return lo; };
+const CORE = ['body', 'abdomen', 'head', 'shell_1', 'shell_2', 'shell_3', 'shell_4', 'shell_5'];
+const pose = (f) => (t) => { const P = f(t); if (P.ground) { const lo = lowest(solve({ ...P, tips: P.tipsOf(bodyX(P)) }))[0]; P.bp = add(P.bp, [0, -lo * P.ground, 0]); } if (P.tipsOf) P.tips = P.tipsOf(bodyX(P)); return solve(P); };
+const sides = (f) => { const o = {}; for (const [s, k] of [['l', 1], ['r', -1]]) Object.assign(o, f(s, k)); return o; };
+const feel = (s, k, a, b, c) => ({ ['feeler_' + s + '_1']: q3(rx(a), rz(k * b)), ['feeler_' + s + '_2']: q3(rx(a * 1.3 + c), ry(k * b)), ['feeler2_' + s]: q3(rx(c), ry(k * a)) });
+const shells = (f) => Object.fromEntries([1, 2, 3, 4, 5].map((k) => ['shell_' + k, rx(Math.max(0, f(k)))])); // (a plate only lifts its hind edge: it cannot go into the body)
+
+// WALK: three legs carry while three step (left front and back with right middle, then the others); the
+// feet go back over the floor at stride / (duty * T), which is how fast the game must move it.
+const WALK = { T: 0.36, stride: 0.4, duty: 0.5, lift: 0.1 };
+const walk = pose((t) => {
+  const u = t / WALK.T, a = TAU * u, tips = {};
+  for (const [name, L] of Object.entries(LIMBS)) {
+    if (L.n) {
+      const ph = (((u + ((L.n % 2 === 1) === (L.side > 0) ? 0 : 0.5)) % 1) + 1) % 1; let z, y = 0;
+      if (ph < WALK.duty) z = WALK.stride / 2 - WALK.stride * (ph / WALK.duty); else { const k = (ph - WALK.duty) / (1 - WALK.duty); z = -WALK.stride / 2 + WALK.stride * (k * k * (3 - 2 * k)); y = WALK.lift * Math.sin(Math.PI * k); }
+      tips[name] = add(L.T, [0, y, z]);
+    } else { const b = a + (L.side > 0 ? 0 : Math.PI); tips[name] = add(L.T, [L.side * 0.03, 0.11 + 0.05 * Math.sin(b), -0.1 + 0.08 * Math.cos(b)]); } // the digging limbs are carried, pawing in turn
+  }
+  return { bp: [0.012 * Math.sin(a), -0.015 + 0.012 * Math.cos(2 * a), 0], bq: q3(ry(0.035 * Math.sin(a)), rz(0.03 * Math.sin(a + 1)), rx(0.02 * Math.sin(2 * a))), tips, footQ: Object.fromEntries(Object.values(LIMBS).filter((L) => L.n).map((L) => [L.j[0].slice(0, -2), qId])),
+    rot: { abdomen: q3(ry(-0.08 * Math.sin(a - 0.9)), rx(0.04 * Math.sin(2 * a - 1.2))), head: q3(ry(-0.05 * Math.sin(a)), rx(0.04 * Math.sin(2 * a))), ...shells((k) => 0.03 + 0.035 * Math.sin(2 * a - k * 0.9)),
+      ...sides((s, k) => ({ ['jaw_' + s]: ry(k * (0.1 + 0.08 * Math.sin(2 * a))), ...feel(s, k, 0.12 * Math.sin(2 * a + (k > 0 ? 0 : 1.6)), 0.1 * Math.sin(a + 0.5), 0.1 * Math.sin(2 * a + 2.4)) })) } };
+});
+
+// ATTACK: it rears back with both limbs up and its jaws open, throws itself forward and stabs down in front
+// of its head (the blow at 0.34 s), then comes back. Its feet never leave the floor.
+const ATTACK = { T: 0.75, blow: 0.34 };
+const attack = pose((t) => {
+  const pitch = kf([[0, 0], [0.22, -0.26], [0.34, 0.07], [0.44, 0.06], [0.75, 0]], t), hook = rx(kf([[0, 0], [0.22, -0.9], [0.34, 0.5], [0.44, 0.45], [0.75, 0]], t));
+  const tips = {}, footQ = {};
+  for (const [name, L] of Object.entries(LIMBS)) { const m = (q) => [q[0] * L.side, q[1], q[2]]; if (L.n) { tips[name] = L.T; footQ[name] = qId; } else { tips[name] = kp([[0, L.T], [0.22, m([0.62, 0.62, 0.55])], [0.34, m([0.14, 0.03, 1.32])], [0.44, m([0.15, 0.02, 1.3])], [0.75, L.T]], t); footQ[name] = hook; } }
+  return { bp: [0, kf([[0, 0], [0.22, 0.15], [0.34, 0.0], [0.44, 0.0], [0.75, 0]], t), kf([[0, 0], [0.22, -0.12], [0.34, 0.2], [0.44, 0.2], [0.75, 0]], t)], bq: rx(pitch), tips, footQ,
+    rot: { head: rx(kf([[0, 0], [0.22, -0.3], [0.34, 0.04], [0.46, 0.02], [0.75, 0]], t)), abdomen: rx(kf([[0, 0], [0.22, 0.1], [0.36, 0.16], [0.5, 0.02], [0.75, 0]], t)), ...shells((k) => kf([[0, 0], [0.16 + k * 0.02, 0.24], [0.36 + k * 0.015, 0], [0.42 + k * 0.015, 0.08], [0.6, 0]], t)),
+      ...sides((s, k) => ({ ['jaw_' + s]: ry(k * kf([[0, 0], [0.22, 0.6], [0.35, -0.08], [0.75, 0]], t)), ...feel(s, k, kf([[0, 0], [0.22, -0.5], [0.36, 0.4], [0.75, 0]], t), kf([[0, 0], [0.22, 0.3], [0.75, 0]], t), kf([[0, 0], [0.22, -0.3], [0.38, 0.3], [0.75, 0]], t)) })) } };
+});
+
+// DEATH: thrown up and over, it lands on its back on its shell, rocks, its legs flail and curl in over the belly.
+const DEATH = { T: 1.1 };
+const death = pose((t) => {
+  const roll = kf([[0, 0], [0.1, 0.45], [0.42, 3.32], [0.58, 3.0], [0.76, 3.2], [0.92, 3.12], [1.1, Math.PI]], t), flail = kf([[0, 0], [0.12, 1], [0.45, 1], [0.7, 0]], t), curl = kf([[0.3, 0], [0.75, 1]], t), tw = kf([[0.78, 0], [0.84, 1], [1.0, 0]], t) * Math.sin(t * 60);
+  const tipsOf = (X) => { const o = {}; for (const [name, L] of Object.entries(LIMBS)) {
+    const s = L.side, ph = t * 26 + (L.n || 0) * 1.7 + (s > 0 ? 0 : 2.1), fl = [s * (0.1 + 0.06 * Math.sin(ph)), -0.12 + 0.12 * Math.sin(ph * 1.3), 0.1 * Math.cos(ph)];
+    const tuck = L.n ? [s * 0.2, -0.12, L.H[2] + (L.n - 2) * 0.06] : [s * 0.16, 0.0, 0.8]; // (straight under its hip, body-wise: on its back the knees stand out and the feet come in over the belly)
+    const b = add(L.T, mul(fl, flail)).map((x, i) => lerp(x, tuck[i], curl)); o[name] = X(add(b, [0, 0.025 * tw, 0])); } return o; };
+  const bq = q3(ry(kf([[0, 0], [0.45, 0.5], [1.1, 0.56]], t)), rz(roll));
+  return { bp: [kf([[0, 0], [0.45, -0.16], [1.1, -0.18]], t), kf([[0, 0], [0.2, 0.3], [0.42, 0], [0.5, 0.04], [0.58, 0], [1.1, 0]], t), kf([[0, 0], [0.45, -0.22], [1.1, -0.24]], t)], bq, ground: 1, tipsOf,
+    footQ: Object.fromEntries(Object.entries(LIMBS).map(([n, L]) => [n, qMul(bq, rx((L.n ? -0.5 : 0.7) * curl))])),
+    rot: { head: rx(kf([[0, 0], [0.12, -0.3], [0.5, 0.1], [0.8, -0.22], [1.1, -0.2]], t)), abdomen: rx(kf([[0, 0], [0.2, 0.1], [0.42, 0], [1.1, 0]], t)), ...shells((k) => kf([[0, 0], [0.1 + k * 0.02, 0.25], [0.38, 0], [1.1, 0]], t)),
+      ...sides((s, k) => ({ ['jaw_' + s]: ry(k * kf([[0, 0], [0.1, 0.6], [0.6, 0.5], [1.1, 0.3]], t)), ...feel(s, k, kf([[0, 0], [0.2, -0.5], [0.6, 0.3], [1.1, 0.5]], t), kf([[0, 0], [0.3, 0.3], [1.1, 0.4]], t), kf([[0, 0], [0.3, -0.3], [1.1, 0.4]], t)) })) } };
+});
+
+// EMERGE: out of the ground head first: the two limbs burst up and hook the ground, it hauls itself out
+// steeply (so it fits its hole), shaking the earth off its plates, then its legs unfold and it stands.
+const EMERGE = { T: 0.9 };
+const emerge = pose((t) => {
+  const pitch = kf([[0, -1.1], [0.4, -1.05], [0.6, -0.8], [0.78, 0.05], [0.9, 0]], t), shake = 0.1 * Math.sin(TAU * 5 * t) * kf([[0, 0], [0.3, 1], [0.6, 1], [0.8, 0]], t);
+  const bq = q3(rz(shake), rx(pitch)), hook = rx(kf([[0, -1.0], [0.24, -0.8], [0.34, 0.25], [0.72, 0.12], [0.9, 0]], t));
+  const tipsOf = (X) => { const o = {}, footQ = {}; for (const [name, L] of Object.entries(LIMBS)) { const s = L.side, m = (q) => [q[0] * s, q[1], q[2]];
+    if (!L.n) o[name] = kp([[0, () => X(m([0.2, 0.3, 0.85]))], [0.1, () => X(m([0.2, 0.3, 0.85]))], [0.24, m([0.36, 0.55, 0.42])], [0.34, m([0.5, 0, 0.74])], [0.72, m([0.5, 0, 0.74])], [0.9, L.T]], t);
+    else { const t0 = 0.42 + 0.07 * L.n, k = clamp((t - t0) / 0.2), e = k * k * (3 - 2 * k), f = X(m([0.3, 0.1, [0.42, 0.14, -0.3][L.n - 1]])); o[name] = add(f.map((x, i) => lerp(x, L.T[i], e)), [0, 0.16 * Math.sin(Math.PI * k), 0]); }
+  } return o; };
+  return { bp: [0, kf([[0, -1.0], [0.12, -0.86], [0.34, -0.4], [0.52, 0.15], [0.64, 0.3], [0.8, 0], [0.9, 0]], t), kf([[0, -0.1], [0.2, -0.08], [0.45, 0.2], [0.62, 0.18], [0.8, 0.02], [0.9, 0]], t)], bq, tipsOf, // (it leans over its hole as it comes: what crosses the ground stays near the middle)
+    footQ: Object.fromEntries(Object.entries(LIMBS).map(([n, L]) => [n, L.n ? rx(pitch * (1 - clamp((t - 0.42 - 0.07 * L.n) / 0.2))) : hook])),
+    rot: { head: rx(kf([[0, 0.2], [0.28, -0.3], [0.6, 0.15], [0.9, 0]], t)), abdomen: rx(kf([[0, 0], [0.55, 0.1], [0.74, -0.04], [0.9, 0]], t)), ...shells((k) => kf([[0, 0], [0.2 + k * 0.05, 0.3], [0.62 + k * 0.02, 0.1], [0.74, 0.16], [0.9, 0]], t)),
+      ...sides((s, k) => ({ ['jaw_' + s]: ry(k * kf([[0, 0.1], [0.26, 0.65], [0.55, 0.5], [0.9, 0]], t)), ...feel(s, k, kf([[0, 0.6], [0.3, -0.4], [0.6, 0.3], [0.9, 0]], t), kf([[0, 0], [0.4, 0.3], [0.9, 0]], t), kf([[0, 0.5], [0.4, -0.3], [0.9, 0]], t)) })) } };
+});
+const clips = [{ name: 'walk', duration: WALK.T, loop: true, pose: walk }, { name: 'attack', duration: ATTACK.T, pose: attack }, { name: 'death', duration: DEATH.T, pose: death }, { name: 'emerge', duration: EMERGE.T, pose: emerge }].map((c) => ({ fps: 30, ...c }));
+// measured, every build: the lowest point of each clip (nothing under the floor but the emerging), the biggest turn of a joint in one frame (a snap), and how wide it is where it crosses the ground as it comes out (its hole)
+console.log(`walk: the feet go back at ${((WALK.stride / (WALK.duty * WALK.T)) * SCALE).toFixed(2)} m/s`);
+for (const c of clips) {
+  const n = Math.round(c.duration * 30); let lo = [Infinity], snap = [0], wide = 0, prev = null;
+  for (let f = 0; f <= n; f++) { const t = (f / n) * c.duration, o = c.pose(c.loop && f === n ? 0 : t), l = lowest(o); if (l[0] < lo[0]) lo = [l[0], l[1], t];
+    if (c.name === 'emerge') { let w = [0]; eachPoint(o, CORE, (p, n) => { if (Math.abs(p[1]) < 0.03) { const r = Math.hypot(p[0], p[2]); if (r > w[0]) w = [r, n]; } }); wide = Math.max(wide, w[0]); if (process.env.WIDE) console.log(`  ${t.toFixed(2)} s: ${(w[0] * SCALE).toFixed(2)} m ${w[1] || ''}`); }
+    if (prev) for (const j of Object.keys(o)) { const a = o[j].q, b = prev[j].q, ang = 2 * Math.acos(Math.min(1, Math.abs(a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3]))) * 57.3; if (ang > snap[0]) snap = [ang, j, t]; if (process.env.SNAP && ang > 30) console.log(`  ${c.name} ${t.toFixed(3)} ${j} ${ang.toFixed(0)} deg`); } prev = o; }
+  console.log(`${c.name}: lowest ${(lo[0] * SCALE).toFixed(3)} m (${lo[1]} at ${lo[2].toFixed(2)} s), biggest turn in a frame ${snap[0].toFixed(0)} deg (${snap[1]} at ${snap[2].toFixed(2)} s)${wide ? `, crosses the ground up to ${(wide * SCALE).toFixed(2)} m from the middle` : ''}`);
+}
+
 // ------------------------------------------------------------------ write it
 const materials = [
   { name: 'chitin', pbrMetallicRoughness: { baseColorTexture: { index: 0 }, metallicFactor: 0, roughnessFactor: 0.58 } },
   { name: 'belly', pbrMetallicRoughness: { baseColorTexture: { index: 0 }, metallicFactor: 0, roughnessFactor: 0.32 }, ...(GAME ? {} : { emissiveTexture: { index: 0 } }), emissiveFactor: GAME ? [0, 0, 0] : [0.62, 0.62, 0.62] }, // (in the game the pictures are files beside the model: its side gives the belly its glow)
 ];
 const out = () => joints.map((j) => ({ name: j.name, parent: j.parent, at: j.parent ? sub(j.w, W[j.parent]) : j.w, parts: j.parts }));
-const tris = saveSoft({ name: 'gnawer', script: 'build-gnawer.mjs', joints: out(), materials, palette: pal, scale: SCALE, outDir, external: GAME });
+const tris = saveSoft({ name: 'gnawer', script: 'build-gnawer.mjs', joints: out(), materials, palette: pal, scale: SCALE, outDir, clips, external: GAME });
 console.log(`${joints.length} joints: ${joints.map((j) => j.name).join(' ')}`);
 // nothing under the floor, the feet on it
 { let lo = [Infinity, '']; for (const j of joints) for (const p of j.parts) for (let k = 1; k < p.pos.length; k += 3) { const y = (p.pos[k] + j.w[1]) * SCALE; if (y < lo[0]) lo = [y, j.name]; } console.log(`lowest point ${lo[0].toFixed(3)} m (${lo[1]}); ${tris} triangles`); }
 
 if (!GAME) {
   // the same beast at Roblin's built size, to stand beside his model (the game draws him 1.44 times bigger)
-  saveSoft({ name: 'gnawer_small', script: 'build-gnawer.mjs', joints: out(), materials, palette: pal, scale: SCALE / 1.44, outDir });
+  saveSoft({ name: 'gnawer_small', script: 'build-gnawer.mjs', joints: out(), materials, palette: pal, scale: SCALE / 1.44, outDir, clips });
   const NUM = Number(process.env.NUM || 246), base = { bg: 0xe9e2d2, ink: '#3a2e29', stand: 0.95, offset: [0, 0, -0.04] }, red = { standColor: 0x9c4a30, bg: 0x3a2420, ink: '#f0e0c8' };
   const far = { ...base, dist: 3.4, camY: 0.5, lookY: 0.26, pitch: 0.1 }, GD = 5.5, game = { ...base, ...red, pitch: 0, fov: 26, cam: { pos: [0, 0.3 + GD * Math.SQRT1_2, GD * Math.SQRT1_2], down: 45 } };
   let n = NUM; const N = (t) => n++ + ' ' + t;
@@ -287,5 +400,7 @@ if (!GAME) {
     g3_game: { w: 640, h: 470, views: [[N('game camera'), 0.6, game], [N('game camera, from behind'), Math.PI + 0.6, game], [N('beside Roblin (the game camera)'), 0.5, { ...game, glbs: ['assets/models/roblin.glb', 'tests/screens/gnawer/model/gnawer_small.glb'], stand: 1.3, move: { gnawer: [0.75, 0, 0.15] } }], [N('its faces'), -0.65, { ...far, wire: true, bg: 0x1c1c1e, ink: '#e8e4da', stand: 0 }]] },
     turn: { w: 640, h: 470, nums: [n, n + 1], labels: ['turning', 'turning, the game camera'], more: [far, game] },
   };
+  { const C = Number(process.env.CNUM || 260), close = { dist: 3.9, camY: 0.5, lookY: 0.28 }, dirt = { ...close, floor: true, tiles: true, stand: 0 }; // each clip's GIF and its slowed one take two numbers
+    fs.writeFileSync(path.join(outDir, 'clips.json'), JSON.stringify([{ name: 'walk', num: C, duration: WALK.T, loop: true, slow: 3, more: close }, { name: 'attack', num: C + 2, duration: ATTACK.T, loop: false, slow: 3, more: { ...close, dist: 4.8 } }, { name: 'death', num: C + 4, duration: DEATH.T, loop: false, slow: 3, more: close }, { name: 'emerge', num: C + 6, duration: EMERGE.T, loop: false, slow: 3, more: dirt }])); }
   fs.writeFileSync(path.join(outDir, 'views.json'), JSON.stringify(views, null, 1));
 }

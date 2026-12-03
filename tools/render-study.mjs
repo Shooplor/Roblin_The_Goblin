@@ -76,8 +76,8 @@ if (clipsOnly) {
     if (want && !want.includes(c.name)) continue;
     const num = c.num + (slow > 1 ? 1 : 0), tag = c.name + (slow > 1 ? ', ' + slow + 'x slower' : '');
     const legs = process.env.ZOOM === 'legs' ? { dist: size * 2.1, camY: size * 0.3, lookY: size * 0.26 } : process.env.ZOOM === 'top' ? { dist: size * 2.2, camY: size * 0.78, lookY: size * 0.7 } : {}; // (ZOOM=legs: close on the legs, to check the joints)
-    const far = { dist: size * 4.6, ...legs, stand: size * 1.25, clip: c.name, time: 0, offset: [0, 0, -(c.back || 0)] }; // (back: m the figure starts behind the middle, for a clip that falls forward)
-    const cfg = { w: 400, h: 440, views: [v(num + ' ' + tag + ', front', 0, far), v(num + ' side', Math.PI / 2, far), v(num + ' game camera', 0.5, { ...GAME, stand: size * 1.25, clip: c.name, time: 0, offset: [0, 0, -(c.back || 0)] })] };
+    const far = { dist: size * 4.6, ...legs, stand: size * 1.25, clip: c.name, time: 0, offset: [0, 0, -(c.back || 0)], ...(c.more || {}) }; // (more: the clip's own view, e.g. a floor that hides what is under the ground) (back: m the figure starts behind the middle, for a clip that falls forward)
+    const cfg = { w: 400, h: 440, views: [v(num + ' ' + tag + ', front', 0, far), v(num + ' side', Math.PI / 2, far), v(num + ' game camera', 0.5, { ...GAME, stand: size * 1.25, clip: c.name, time: 0, offset: [0, 0, -(c.back || 0)], ...(c.more ? Object.fromEntries(Object.entries(c.more).filter(([k]) => !['dist', 'camY', 'lookY'].includes(k))) : {}) })] };
     const page = await browser.newPage({ viewport: { width: cfg.w * 3, height: cfg.h } });
     page.on('pageerror', (e) => errors.push(String(e)));
     await page.goto('http://localhost:' + server.address().port + '/tools/model-viewer.html?cfg=' + encodeURIComponent(JSON.stringify(cfg)));
