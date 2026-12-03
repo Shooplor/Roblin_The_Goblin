@@ -4,7 +4,7 @@
 export const CONFIG = {
   title: 'Roblin the Goblin', // working name, from the folder (the designer names the game)
   // the version: bumped with every build (0.0.0.N); shown on the start panel and in the pause menu
-  meta: { version: '0.0.0.52' },
+  meta: { version: '0.0.0.53' },
 
   // ---------------------------------------------------------------- the picture
   render: {

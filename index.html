@@ -46,9 +46,11 @@
 
   <!-- loading: covers everything until the world is built and the shaders are ready -->
   <div id="loading" role="status" aria-live="polite">
-    <div class="ld-inner">
-      <div class="ld-title">Loading</div>
-      <div class="ld-bar"><div id="ldFill"></div></div>
+    <!-- in the wacky yellow, as the wave's bar: how far on a yellow square of cut paper, a crooked black strip
+         filling with yellow, LOADING on it (white on the black, black on the yellow) -->
+    <div class="ld-inner" id="ldBar" style="--k: 0">
+      <div class="ld-n"><b id="ldNum">0</b>%</div>
+      <div class="ld-s"><i></i><em>LOADING</em><em class="on" aria-hidden="true">LOADING</em></div>
     </div>
   </div>
 </div>

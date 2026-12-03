@@ -1,4 +1,13 @@
 # CLAUDE.md
+- 2026-12-03, V0.0.0.53 (the designer: "This loading is not in our UI/UX style. Make the bar wacky and fillable with our
+  yellow color and our font"): **THE LOADING BAR IS IN THE WACKY YELLOW**, made as the wave's bar (`#loading` in
+  `index.html`, `.ld-inner` in `src/styles.css`, filled by `step` in `boot()` in `src/main.js`): how far on a yellow
+  square of cut paper ("40%"), a crooked black strip filling with yellow, LOADING on it in Goblin One - white on the
+  black, black where the yellow has reached; both rock in poses, each step knocks the strip. The letters wait for
+  Goblin One (1.5 s at most). Every size and the % square are the programmer's. Pictures 340-342
+  (`tests/screens/loading/`); test: `tools/smoke-loading.mjs`. Known: the boot fills it in five jumps (10, 40, 70,
+  90, 100), not smoothly; it is HTML (no film or scanlines over it).
+
 
 Project guide for **Roblin the Goblin** (working name, from the folder: the designer names the game), a
 **twin stick shooter** for the browser with a 45-degree camera, waves of enemies, upgrades and a hub

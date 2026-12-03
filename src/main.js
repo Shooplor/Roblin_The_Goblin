@@ -847,7 +847,14 @@ function frame(now) {
 // ------------------------------------------------------------------ boot
 async function boot() {
   // (a frame drawn between steps, so the loading bar moves)
-  const step = async (k) => { $('ldFill').style.width = Math.round(k * 100) + '%'; await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0))); };
+  // (the bar in the wacky yellow: index.html, .ld-inner in src/styles.css; its letters shown once Goblin One is in)
+  const bar = $('ldBar');
+  Promise.race([document.fonts?.load('40px "Goblin One"'), new Promise((r) => setTimeout(r, 1500))]).catch(() => {}).then(() => bar.classList.add('lt'));
+  const step = async (k) => {
+    bar.style.setProperty('--k', k); $('ldNum').textContent = Math.round(k * 100);
+    bar.classList.remove('hit'); void bar.offsetWidth; bar.classList.add('hit'); // (a knock at each step, as the wave bar's at a kill)
+    await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
+  };
   await step(0.1);
   await Promise.all([loadModels(), lettersReady()]);
   await step(0.4);
