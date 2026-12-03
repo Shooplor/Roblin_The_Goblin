@@ -9,7 +9,9 @@
 // PARTS: crate (the root) > crate_body (shell, feet, handles, patch plate, rack, the hinges' barrels),
 // crate_lid (its joint is the hinges' axis at the back: turn it about X by -LID_OPEN and it stands open behind
 // the cards' way out), crate_latch (its joint is its pin under the rim: turn it about X by LATCH_OPEN and it
-// hangs down, clear of the lid), crate_light (the amber lamp on the lid's catch: material `glow`).
+// hangs down, clear of the lid), crate_light (the amber lamp on the lid's catch: material `glow`), slot_0 .. slot_2
+// (empty: where the three cards stand in the rack, their backs to the front - hang a card model on each; the clip
+// `release` moves them).
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -135,6 +137,24 @@ box(latch, [0, LATCH_AT[1] + 0.15, LATCH_AT[2] + 0.005], [0.15, 0.143, 0.022], n
 for (const sx of [-1, 1]) rivet(latch, [sx * 0.09, LATCH_AT[1] + 0.21, LATCH_AT[2] + 0.024], 0.022);
 for (const [p, o] of [[lid, LID_AT], [light, LID_AT], [latch, LATCH_AT]]) p.shift(o.map((k) => -k));
 
+// ------------------------------------------------------------------ how it moves (the shape approved 2026-12-03; every number the programmer's)
+// release - the notes' order: the latch folds down, the lid swings back and stays behind the cards' way, the three
+// cards rise out of the rack one after another, then fan out into a row in front, turning over to their faces.
+// The cards turn together (always side by side, never through each other). The game holds it at its 12 poses a second.
+const ease = (t) => { t = clamp(t); return t * t * (3 - 2 * t); }, over = (t, k = 1.2) => { t = clamp(t); return 1 + (k + 1) * (t - 1) ** 3 + k * (t - 1) ** 2; };
+const REL = { latch: 0.22, lid: [0.18, 0.42], rise: [0.44, 0.07, 0.4, 1.75], fan: [0.95, 0.55], row: { x: 1.3, y: 3.2, z: 0.75 }, turns: 3, takes: 1.75 };
+const release = (t) => {
+  const f = ease((t - REL.fan[0]) / REL.fan[1]), since = t - REL.fan[0] - REL.fan[1], settle = since > 0 ? 0.05 * Math.sin(since * 22) * Math.exp(-since * 9) : 0;
+  const hop = t > 0.5 && t < 0.72 ? Math.sin(((t - 0.5) / 0.22) * Math.PI) : 0, squash = t < 0.2 ? Math.sin((t / 0.2) * Math.PI) : 0;
+  const pose = { crate: { p: [0, 0.04 * hop, 0], s: [1 + 0.02 * squash, 1 - 0.04 * squash + 0.03 * hop, 1 + 0.02 * squash] }, crate_latch: { r: [LATCH_OPEN * over(t / REL.latch, 0.8), 0, 0] }, crate_lid: { r: [-LID_OPEN * over((t - REL.lid[0]) / REL.lid[1]), 0, 0] } };
+  SLOTS.forEach((z, k) => {
+    const u = ease((t - REL.rise[0] - REL.rise[1] * k) / REL.rise[2]), y0 = RACK + 0.7;
+    pose['slot_' + k] = { p: [(k - 1) * REL.row.x * f, REL.rise[3] * u + (REL.row.y - y0 - REL.rise[3]) * f + 0.25 * Math.sin(f * Math.PI) + settle, (REL.row.z - z) * f], r: [0, -Math.PI * REL.turns * f, 0] };
+  });
+  return pose;
+};
+const CLIPS = [{ name: 'release', duration: REL.takes, fps: 30, pose: release }];
+
 // ------------------------------------------------------------------ write it
 const materials = [
   { name: 'crate', pbrMetallicRoughness: { baseColorTexture: { index: 0 }, metallicFactor: 0.1, roughnessFactor: 0.64 } },
@@ -143,15 +163,16 @@ const materials = [
 const tris = saveSoft({ name: 'crate', script: 'build-crate.mjs', materials, palette: pal, scale: 1, outDir, external: GAME, joints: [
   { name: 'crate', parent: null, at: [0, 0, 0], parts: [] }, { name: 'crate_body', parent: 'crate', at: [0, 0, 0], parts: [body] },
   { name: 'crate_lid', parent: 'crate', at: LID_AT, parts: [lid] }, { name: 'crate_light', parent: 'crate_lid', at: [0, 0, 0], parts: [light] },
-  { name: 'crate_latch', parent: 'crate', at: LATCH_AT, parts: [latch] }] });
+  { name: 'crate_latch', parent: 'crate', at: LATCH_AT, parts: [latch] },
+  ...SLOTS.map((z, k) => ({ name: 'slot_' + k, parent: 'crate', at: [0, RACK + 0.7, z], rot: [0, Math.PI, 0], parts: [] }))], clips: CLIPS });
 
 // ------------------------------------------------------------------ the study's views (with the real card: build it first)
 if (!GAME) {
   const NUM = Number(process.env.NUM || 316); let n = NUM; const N = (t) => n++ + ' ' + t;
   const CARD = 'tests/screens/card/model/card.glb', cardTex = { print: 'tests/screens/card/model/print_chitin_guard.png', art: 'tests/screens/card/model/art_chitin_guard.png' };
-  const card = (at, rot = [0, Math.PI, 0]) => ({ glb: CARD, node: 'card', to: 'crate', at, rot, hide: ['card_glow', 'card_check'] });
+  const card = (at, rot = [0, Math.PI, 0], to = 'crate') => ({ glb: CARD, node: 'card', to, at, rot, hide: ['card_glow', 'card_check'] });
   const open = { crate_lid: [-LID_OPEN, 0, 0], crate_latch: [LATCH_OPEN, 0, 0] };
-  const stored = SLOTS.map((z) => card([0, RACK + 0.7, z]));
+  const stored = SLOTS.map((z, k) => card([0, 0, 0], [0, 0, 0], 'slot_' + k));
   const out = [card([-0.8, 2.75, 0.05], [0, Math.PI, -0.3]), card([0, 3.0, 0], [0, Math.PI, 0]), card([0.8, 2.75, 0.05], [0, Math.PI, 0.3])];
   const base = { stand: 2.1, dist: 9.5, camY: 2.6, lookY: 0.85, pitch: 0, tex: cardTex };
   const flat = { ...base, stand: 0, camY: 0.9, lookY: 0.9, dist: 9 };
@@ -161,6 +182,9 @@ if (!GAME) {
     k3_close: { w: 560, h: 520, views: [[N('inside: the rack'), -0.35, { ...base, rot: open, dist: 7, camY: 4.2, lookY: 0.9 }], [N('a card beside it (shut, it holds three)'), 0, { ...flat, dist: 10, attach: [card([2, 0.7, 0], [0, 0, 0])], lookX: 0.5, offset: [0, 0, 0] }], [N('the hinges, from behind'), Math.PI - 0.5, { ...base, stand: 0, dist: 7.5, camY: 2.4, lookY: 0.75 }], [N('its faces'), -0.6, { ...base, rot: open, wire: true, bg: 0x1c1c1e, ink: '#e8e4da', stand: 0 }]] },
     turn: { w: 480, h: 480, nums: [n], labels: ['turning'], more: [base], row: [{ tag: 'closed' }, { tag: 'open', rot: open, attach: stored }] },
   };
+  // the clip's GIFs: node tools/render-study.mjs crate 1 --clips (front, side, from above in front)
+  const D = 13;
+  fs.writeFileSync(path.join(outDir, 'clips.json'), JSON.stringify([{ num: Number(process.env.CLIPNUM || 328), name: 'release', duration: REL.takes, loop: false, slow: 3, more: { tex: cardTex, attach: stored, stand: 2.1, dist: 15, camY: 2.4, lookY: 2.0, pitch: 0 }, third: { cam: { pos: [0, 2.0 + D * Math.SQRT1_2, D * Math.SQRT1_2], down: 45 } } }], null, 1));
   fs.writeFileSync(path.join(outDir, 'views.json'), JSON.stringify(views, null, 1));
   console.log(`${tris} triangles; pictures ${NUM}-${n}: SHOTS=${Object.keys(views).filter((k) => k !== 'turn').join(',')} node tools/render-study.mjs crate 1 --gif`);
 }
