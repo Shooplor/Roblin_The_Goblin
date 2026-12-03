@@ -170,7 +170,7 @@ let waves = createWaves(), ending = null, tvBack = 0, hitFx = 0, blood = null;
 // THE UPGRADE CARDS AFTER A WAVE (src/game/draft.js; drawn by src/world/draftView.js - null if the card's or the
 // crate's model did not load: then no cards come). draftIn: s until the crate comes (-1: none is due). While the
 // draft is up the fight stands still. baseGun: the gun's damage as the run began (the cards taken add to it).
-let draft = createDraft(), draftView = null, draftIn = -1, baseGun = W.damage;
+let draft = createDraft(), draftView = null, draftIn = -1, baseGun = W.damage, draftCue = 0; // (draftCue: the knocks heard so far)
 const DYING = { ...CAM, distance: CAM.death.distance, follow: CAM.death.rate }; // (the camera going in on him as he dies)
 // the aim: the yaw the player should face (null: where it goes), and what gave it last - the mouse
 // (it faces the point under the cursor) or the right stick (it faces along the stick, and keeps
@@ -724,7 +724,7 @@ function updateDraft(dt) {
     if (draftIn < 0 || ending || player.dead >= 0) { draftIn = -1; return false; }
     draftIn -= dt;
     if (draftIn > 0) return false;
-    draftIn = -1; openDraft(draft, DR); sfx.play('crate');
+    draftIn = -1; openDraft(draft, DR); sfx.play('crate'); draftCue = 0;
   }
   if (input.was('pause')) { pausedFrom = 'playing'; flow.go('paused'); sfx.play('pause'); return true; }
   // the mouse points (only when it moves: the keys' choice stays otherwise); A / D and the arrows turn; a click on
@@ -738,6 +738,8 @@ function updateDraft(dt) {
     Wrun = { ...Wrun, damage: baseGun * (1 + draftMods(draft.taken, DR).gun) }; // (what it gives counts from now on)
   }
   canvas.style.cursor = draft.state === 'choose' && draft.focus >= 0 && draft.focus === under ? 'var(--cursor-hand)' : '';
+  // (heard: each knock from inside, then the burst)
+  if (draft.state === 'opening') { const O = DR.view.open; while (draftCue <= O.bumps && draft.t >= DR.time.come + draftCue * O.each) { sfx.play(draftCue < O.bumps ? 'knock' : 'crateBurst'); draftCue++; } }
   for (const e of stepDraft(draft, dt, DR)) {
     if (e.what === 'ready') sfx.play('cards');
     else if (e.what === 'done') canvas.style.cursor = '';
@@ -828,6 +830,7 @@ function update(dt) {
   updateEnter(dt);
   floppy.update(dt);
   const cardsUp = draft.state !== 'none'; // (the cards are up: the battle's picture stands still behind them)
+  waveBar.root.style.visibility = cardsUp ? 'hidden' : ''; // (the designer: "the upper wave bar should disappear when this is happening")
   const vdt = (flow.state === 'playing' && !cardsUp) || flow.state === 'hub' ? dt : 0;
   draftView?.update(roomOn || spaceOn ? NO_DRAFT : draft, flow.state === 'playing' ? dt : 0, stopNow() ? P.view.stop.fps : 0);
   drawArrival(vdt);

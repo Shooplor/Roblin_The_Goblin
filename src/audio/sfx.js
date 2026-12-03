@@ -141,6 +141,15 @@ export class Sfx {
         this.noise(t + 0.3, 0.07, 2400, 'bandpass', 0.14, 3);
         this.tone(t + 0.42, 240, 330, 0.3, 'sawtooth', 0.03);
         break;
+      case 'knock': // something knocks against the crate from inside: a dull thud, a rattle
+        this.tone(t, 130, 55, 0.11, 'sine', 0.22);
+        this.noise(t, 0.06, 1400, 'bandpass', 0.14, 2.5);
+        break;
+      case 'crateBurst': // the crate bursts open in light: a crack, a rush up
+        this.noise(t, 0.3, 3200, 'highpass', 0.2, 0.7);
+        this.tone(t, 90, 40, 0.25, 'square', 0.14);
+        this.tone(t, 300, 1500, 0.28, 'sawtooth', 0.05);
+        break;
       case 'cards': // the cards fan out into their row: three flicks
         for (let i = 0; i < 3; i++) this.noise(t + i * 0.07, 0.05, 2600 + i * 500, 'bandpass', 0.1, 2);
         break;

@@ -203,14 +203,17 @@ export const CONFIG = {
   // time: come - s the crate takes to arrive; release - its 'release' clip (the crate opens, the cards rise and fan
   // out); picked - s the chosen card has for itself; away - s everything takes to go.
   draft: {
-    after: 1.0,
+    after: 0.6,
     offer: ['hot_shot', 'chitin_guard', 'scrap_dash'],
     cards: {
       hot_shot: { cat: 'weapon', title: 'HOT SHOT', text: ['+20% weapon damage'], tag: 'PASSIVE', art: 'hot_shot', mods: { gun: 0.2 } },
       chitin_guard: { cat: 'defense', title: 'CHITIN GUARD', text: ['Take 15% less damage'], tag: 'PASSIVE', art: 'chitin_guard', mods: { guard: 0.15 } },
       scrap_dash: { cat: 'ability', title: 'SCRAP DASH', text: ['Dash through enemies', 'Cooldown: 6s'], tag: 'ACTIVE', art: 'scrap_dash', mods: {} },
     },
-    time: { come: 0.3, release: 1.75, picked: 0.95, away: 0.3 },
+    // (since V0.0.0.57, the designer: "something bumps from inside a few times warping the shape of the chest and then
+    // it explodes with light and then the cards popup out, and all of that should happen much faster": release is now
+    // the bumps and the pop together - view.open - not the clip's own 1.75 s)
+    time: { come: 0.17, release: 0.92, picked: 0.95, away: 0.3 },
     // HOW IT IS DRAWN (a scene of its own over the battle's picture, under the look). dim: how dark the battle goes
     // behind it. fov: its camera's lens. crate / row: what the camera looks at while the crate opens / once the cards
     // are in their row - at: the point, tall: m of the scene the picture is high there, wide: m that must fit across
@@ -222,8 +225,21 @@ export const CONFIG = {
     view: {
       dim: 0.78, fov: 26,
       crate: { at: [0, 1.5, 0], tall: 5.2, wide: 4.6, pitch: 0.3 },
-      row: { at: [0, 2.98, 0.6], tall: 2.95, wide: 4.4, pitch: 0.1 },
-      move: [0.75, 1.75], from: 3.2,
+      row: { at: [0, 3.2, 0.6], tall: 3.45, wide: 4.4, pitch: 0.1 },
+      move: [0.5, 0.86], from: 3.2,
+      // THE OPENING (after the crate has come; its parts add up to time.release). bumps: how many times something
+      // knocks from inside; each: s a knock takes; bulge: how far a knock swells the crate [sideways, upwards] (the
+      // last knock: the first is 0.55 of it); tilt: rad it is thrown askew; hop: m it jumps; crack: how far the lid
+      // is thrown open by a knock (s of its clip). pop: s the cards take from the burst to their row; clipFrom: where
+      // in the crate's 'release' clip the pop begins (the lid already back).
+      // flash: the burst of light - size: m across at its largest; time: s it lasts; sheet: how white the whole
+      // picture goes for a moment; colour.
+      open: { bumps: 3, each: 0.17, bulge: [0.28, 0.2], tilt: 0.1, hop: 0.16, crack: 0.035, pop: 0.41, clipFrom: 0.52 },
+      flash: { size: 15, time: 0.42, sheet: 0.85, colour: 0xffc45a },
+      // THE HEADING over the cards (the designer: "a big font saying CHOOSE REWARD"; A STAND-IN for its look: Goblin One
+      // in the wave bar's yellow): text; at: where it hangs; tall: m its letters' strip is high; px: its canvas;
+      // rock: [rad, m, a round's s] it rocks and rides; pop: s it takes to land.
+      title: { text: 'CHOOSE REWARD', at: [0, 4.47, 0.6], tall: 0.8, px: [1400, 220], colour: '#f6e52e', rock: [0.014, 0.02, 2.1], pop: 0.3 },
       bob: [0.022, 0.012, 2.4], back: 2, fall: 9,
       cats: { weapon: '#d98a1e', defense: '#1f9c96', ability: '#6f8a34' },
       lights: { sky: 0xffe2c0, ground: 0x30201c, hemi: 1.25, key: [0xfff0dc, 2.3, [-3, 6, 7]], rim: [0xff8a3a, 1.2, [4, 3, -5]] },

@@ -168,14 +168,51 @@ export function buildDraft(mCard, mCrate, C) {
   };
   place(0);
 
+  // ---- the burst of light as the crate explodes open: a flare over its mouth and a sheet over the whole picture
+  const O = V.open, F = V.flash, bumpsEnd = O.bumps * O.each;
+  const fcv = document.createElement('canvas'); fcv.width = fcv.height = 256;
+  { const c = fcv.getContext('2d'); c.translate(128, 128);
+    const g = c.createRadialGradient(0, 0, 0, 0, 0, 128); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.18, 'rgba(255,240,200,0.85)'); g.addColorStop(0.5, 'rgba(255,190,90,0.28)'); g.addColorStop(1, 'rgba(255,160,60,0)');
+    c.fillStyle = g; c.fillRect(-128, -128, 256, 256);
+    // (rays, cut ragged: a drawn burst, not a soft lamp)
+    c.fillStyle = 'rgba(255,250,225,0.5)';
+    for (let i = 0; i < 14; i++) { const a = (i / 14) * TAU + (i % 3) * 0.13, w = 0.05 + (i % 4) * 0.022, r = 78 + ((i * 37) % 48); c.beginPath(); c.moveTo(0, 0); c.lineTo(Math.cos(a - w) * r, Math.sin(a - w) * r); c.lineTo(Math.cos(a) * (r + 10), Math.sin(a) * (r + 10)); c.lineTo(Math.cos(a + w) * r, Math.sin(a + w) * r); c.closePath(); c.fill(); } }
+  const flareTex = new THREE.CanvasTexture(fcv); flareTex.colorSpace = THREE.SRGBColorSpace;
+  const flare = new THREE.Sprite(new THREE.SpriteMaterial({ map: flareTex, color: F.colour, transparent: true, blending: THREE.AdditiveBlending, depthTest: false, depthWrite: false, toneMapped: false, fog: false }));
+  flare.position.set(0, 1.5, 0.3); flare.scale.setScalar(NONE); flare.renderOrder = 20; flare.frustumCulled = false;
+  scene.add(flare);
+  const sheet = new THREE.Mesh(dim.geometry, new THREE.MeshBasicMaterial({ color: F.colour, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthTest: false, depthWrite: false, fog: false, toneMapped: false }));
+  sheet.position.z = -1; sheet.scale.setScalar(40); sheet.renderOrder = 21; sheet.frustumCulled = false;
+  camera.add(sheet);
+
+  // ---- the heading over the cards, painted once: Goblin One in the wave bar's yellow, a black edge and drop
+  const TT = V.title, tcv = document.createElement('canvas'); tcv.width = TT.px[0]; tcv.height = TT.px[1];
+  const titleTex = new THREE.CanvasTexture(tcv); titleTex.colorSpace = THREE.SRGBColorSpace; titleTex.anisotropy = 4;
+  const paintTitle = () => {
+    const c = tcv.getContext('2d'), W = TT.px[0], Hh = TT.px[1], face = '"Goblin One", "Black Ops One", Georgia, serif';
+    let size = Hh * 0.6;
+    c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, W, Hh); c.textAlign = 'center'; c.textBaseline = 'middle';
+    if ('letterSpacing' in c) c.letterSpacing = '0px';
+    c.font = `400 ${size}px ${face}`; size *= Math.min(1, (W * 0.9) / c.measureText(TT.text).width); c.font = `400 ${size}px ${face}`; // (whatever the letters: it fits its strip)
+    c.lineJoin = 'round'; c.lineWidth = size * 0.2; c.strokeStyle = '#0b0a08';
+    c.strokeText(TT.text, W / 2, Hh / 2 + size * 0.1); c.strokeText(TT.text, W / 2, Hh / 2);
+    c.fillStyle = TT.colour; c.fillText(TT.text, W / 2, Hh / 2);
+    titleTex.needsUpdate = true;
+  };
+  paintTitle();
+  document.fonts?.load?.('96px "Goblin One"').then(paintTitle).catch(() => {});
+  const title = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: titleTex, transparent: true, depthTest: false, depthWrite: false, toneMapped: false, fog: false }));
+  title.position.set(...TT.at); title.renderOrder = 15; title.frustumCulled = false; title.scale.setScalar(NONE);
+  scene.add(title);
+
   const pass = new OverPass(scene, camera, behind);
-  const state = { on: false, crate: 0, clips: [], dim: 0, cam: 0 };
+  const state = { on: false, crate: 0, clips: [], dim: 0, cam: 0, flash: 0, knock: 0, title: false };
   const v = new THREE.Vector3(), q = new THREE.Vector3();
   let lastState = 'none';
 
   const api = {
     scene, behind, camera, pass, crate, cards, state,
-    textures: [mCard.texture, mCrate.texture, ...Object.values(mCard.textures), ...cards.map((k) => k.tex)],
+    textures: [mCard.texture, mCrate.texture, flareTex, titleTex, ...Object.values(mCard.textures), ...cards.map((k) => k.tex)],
     setSize(nw, nh) { w = nw; h = nh; place(state.cam); },
     // card i's place in the picture: [x, y, half its width, half its height] (-1..1, as the cursor's), where it
     // hangs in the row (not where its lifting has it)
@@ -204,8 +241,35 @@ export function buildDraft(mCard, mCrate, C) {
       // the crate: it comes up from below, opens, stands; at the end it sinks away
       const sink = opening ? 1 - over(t / T.come) : away ? ease(t / T.away) ** 2 : 0;
       crate.position.y = -V.from * sink;
-      release.time = opening ? clamp(t - T.come, 0, relDur - 1e-3) : relDur - 1e-3;
+      // the opening: something knocks from inside - each knock swells the crate, throws it askew, makes it hop and
+      // cracks the lid - harder each time; then it bursts: the lid is back at once and the cards are thrown out
+      const o = opening ? t - T.come : 1e3; // (s into the opening)
+      let knock = 0, side = 1, hard = 0, clipT = relDur - 1e-3;
+      if (o < 0) clipT = 0;
+      else if (o < bumpsEnd) {
+        const i = Math.floor(o / O.each), u = (o - i * O.each) / O.each;
+        knock = Math.sin(Math.min(1, u * 1.6) * Math.PI) * (1 - u * 0.5); side = i % 2 ? -1 : 1; hard = 0.55 + 0.45 * (i / Math.max(1, O.bumps - 1));
+        clipT = Math.min(0.17, o * 1.4) + O.crack * knock * hard; // (the latch falls with the first knock)
+      } else if (opening) clipT = Math.min(relDur - 1e-3, O.clipFrom + ((o - bumpsEnd) / O.pop) * (relDur - O.clipFrom));
+      const b = knock * hard;
+      crate.scale.set(1 + O.bulge[0] * b, 1 + O.bulge[1] * b * (side > 0 ? 1 : -0.5), 1 + O.bulge[0] * b * 0.7);
+      crate.rotation.set(0, O.tilt * b * side * 0.6, O.tilt * b * side);
+      crate.position.y += O.hop * b; crate.position.x = 0.07 * b * side;
+      release.time = clipT;
       crateMixer.update(0);
+      // the burst of light, from the last knock's end
+      const fl = opening ? (o - bumpsEnd) / F.time : away || !opening ? (D.state === 'choose' ? (t + T.release - bumpsEnd) / F.time : 2) : 2;
+      const lit = fl >= 0 && fl < 1;
+      flare.scale.setScalar(lit ? F.size * (0.35 + 0.65 * Math.min(1, fl * 4)) * (1 - fl * 0.5) : NONE);
+      flare.material.opacity = lit ? 1 - fl * fl : 0; flare.material.rotation = Math.floor(fl * 5) * 0.4;
+      sheet.material.opacity = lit ? F.sheet * Math.max(0, 1 - fl * 2.6) : 0;
+      state.flash = lit ? 1 - fl : 0; state.knock = b;
+      // the heading: it lands as the cards do, then rocks and rides; it goes with them
+      const ta = opening ? o - bumpsEnd - O.pop * 0.5 : 1e3, tk = picked ? 1 - ease((t - 0.2) / 0.3) : away ? 0 : over(ta / TT.pop);
+      const tw = (hd(D.t) / TT.rock[2]) * TAU;
+      title.scale.set(Math.max(NONE, TT.tall * (TT.px[0] / TT.px[1]) * tk), Math.max(NONE, TT.tall * tk), 1);
+      title.position.y = TT.at[1] + TT.rock[1] * Math.sin(tw * 1.3); title.rotation.z = -0.02 + TT.rock[0] * Math.sin(tw);
+      state.title = ta >= 0 && tk > 0.5;
       state.crate = release.time;
       // the cards
       cards.forEach((k, i) => {
@@ -233,6 +297,7 @@ export function buildDraft(mCard, mCrate, C) {
       // the dark behind, and the camera going from the crate up to the row (both smooth)
       state.dim = dim.material.opacity = V.dim * (opening ? clamp(D.t / T.come) : away ? 1 - clamp(D.t / T.away) : 1);
       state.cam = opening ? ease((D.t - T.come - V.move[0]) / (V.move[1] - V.move[0])) : 1;
+      if (!opening) { crate.scale.setScalar(1); crate.rotation.set(0, 0, 0); crate.position.x = 0; }
       place(state.cam);
     },
   };
