@@ -4,7 +4,7 @@
 export const CONFIG = {
   title: 'Roblin the Goblin', // working name, from the folder (the designer names the game)
   // the version: bumped with every build (0.0.0.N); shown on the start panel and in the pause menu
-  meta: { version: '0.0.0.47' },
+  meta: { version: '0.0.0.48' },
 
   // ---------------------------------------------------------------- the picture
   render: {
@@ -491,7 +491,14 @@ export const CONFIG = {
     // head as the ship's inside comes up (after: [coming in plainly, through the splash's black lifting]); travel:
     // at the window, once the camera has gone in (low in the middle of the picture: he is out of it there).
     // over: m over his feet the subtitle hangs.
+    // view: THE SUBTITLE IN THE PICTURE (src/world/subtitleView.js; the designer, 2026-12-03: it was "drawn on top
+    // of everything so the shader effects and the stop motion stuff does not affect it") - px: canvas pixels a page
+    // unit; room: its canvas [w, h] in page units (2000 x 1125); size: the letters; pad: [top, sides, bottom];
+    // rock: deg - it rocks between, ride - units up and down, time - s a round; pop: as it is said [s, scale, deg]
+    // (.subt's old look, posed on the held clock). Over the travel screen (HTML too) it stays the HTML one.
     lines: { over: 2.1,
+      view: { px: 2, room: [1500, 150], size: 32, pad: [13, 32, 15], rock: { deg: [-2.5, -0.5], ride: [3, -4], time: 2.3 },
+        pop: [[0, 0.3, -8], [0.15, 1.12, 2], [0.25, 1, 0]] },
       coffee: { text: 'Mmmm...coffee.', time: 3.0, after: [0.5, 2.0] },
       travel: { text: 'Yawhhnnn, misfit profits here we come', time: 3.6, after: 0.15 },
       // stay: E at the chair while the planet she is over is not won yet (over his head, at once)

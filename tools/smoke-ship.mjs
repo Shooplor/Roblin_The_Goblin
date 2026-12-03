@@ -94,6 +94,7 @@ await page.click('#btnEnter'); await sleep(800);
   check(await until(() => window.__game.subtitle.id === 'coffee'), 'he says his first line');
   const sub = await G(() => ({ ...window.__game.subtitle, w: innerWidth, h: innerHeight }));
   check(sub.text === CONFIG.hub.lines.coffee.text && sub.y > sub.h * 0.2 && sub.y < sub.h * 0.62 && Math.abs(sub.x - sub.w * 0.61) < sub.w * 0.12, `"${sub.text}" stands over his head (${sub.x.toFixed(0)}, ${sub.y.toFixed(0)})`);
+  { const v = await G(() => window.__game.subtitleView); check(v?.shown && v.text === CONFIG.hub.lines.coffee.text && !(await page.locator('.subt').evaluate((e) => getComputedStyle(e).visibility === 'visible')), 'it is drawn in the picture, under the look (the HTML one only keeps its place)'); }
   check(s.near === null && s.view.prompt === null, 'in the middle of the room: no prompt'); }
 await shot('ship');
 // (the cup and its steam from near by: the room's camera brought in for one picture, then put back)
@@ -291,6 +292,7 @@ await page.click('#btnAbandonRun'); await sleep(100); await page.click('#btnAban
   await G(() => window.__game.debug.shipPut(0, -3.7)); await sleep(250);
   await page.keyboard.press('e'); await sleep(300);
   check((await ship()).state === 'walk' && (await G(() => window.__game.subtitle))?.id === 'stay', 'E at the chair: he will not go - "Naah, I\'m already where the money is."');
+  check((await G(() => window.__game.subtitleView))?.shown, 'his line is drawn in the picture');
   await shot('chair-stay');
   { const p = await G(() => window.__game.planetOpen); check(p && p[0] && !p[1], 'the second planet is not open yet'); }
   await G(() => window.__game.debug.planetWon(0)); // (as winning wave 10 on it does: tools/smoke-waves.mjs)

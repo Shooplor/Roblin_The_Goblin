@@ -45,6 +45,7 @@ import { buildShip } from './world/shipView.js';
 import { buildSplash } from './world/splashView.js';
 import { Floppy } from './ui/floppy.js';
 import { Subtitle } from './ui/subtitle.js';
+import { buildSubtitle } from './world/subtitleView.js';
 import { grainTexture } from './world/props.js';
 import { buildBurstFx } from './fx/burstFx.js';
 import { buildTeleportFx } from './fx/teleportFx.js';
@@ -406,6 +407,7 @@ const floppy = new Floppy($('game'), CONFIG.floppy);
 // What Roblin says, as a subtitle (src/ui/subtitle.js; CONFIG.hub.lines - the designer's words; the voices are to
 // come: play each line's sound in sayNow). line: the one waiting to be said { id, t: s still to wait }
 const subtitle = new Subtitle($('game'));
+let subView = null; // (it drawn in the room's picture: built in boot())
 let line = null, walked = 0; // (walked: m he has walked in the ship while the first time's keys are up)
 function sayNow(id) { const L = H.lines[id]; subtitle.say(id, L.text, L.time); }
 function enterShip() { slot = SPL.save; profile = readSlot(slot) || newProfile(); goHub(); writeProfile(); }
@@ -647,6 +649,11 @@ function drawShip(dt) {
   if (subtitle.state.id === 'coffee' || subtitle.state.id === 'stay') { head.set(player.x, hubY + H.lines.over, player.z).project(hubView.camera); subtitle.at(((head.x + 1) / 2) * window.innerWidth, ((1 - head.y) / 2) * hgt); }
   else if (subtitle.state.id && travelScreen.on && glassAt) subtitle.at(glassAt[0] + glassAt[2] / 2, glassAt[1] + glassAt[3] * H.travel.screen.say); // (in the strip under its A and D)
   else if (subtitle.state.id) subtitle.at(window.innerWidth / 2, hgt * 0.93);
+  // ... drawn in the picture, under the look and in poses (src/world/subtitleView.js); over the travel screen (HTML
+  // itself) the HTML one stands
+  const sub = subtitle.state, inPic = !!subView && !travelScreen.on;
+  subtitle.inPicture(inPic);
+  subView?.update(inPic && !document.body.classList.contains('noUi'), sub.text, sub.x, sub.y, subtitle.age, dt, window.innerWidth, hgt, roomNow.stop ? P.view.stop.fps : 0);
 }
 const head = new THREE.Vector3();
 // STOP-MOTION, everywhere (the designer, 2026-12-03: "apply it everywhere where it makes sense"): what moves by
@@ -866,6 +873,7 @@ async function boot() {
   stormView.setSize(window.innerWidth, window.innerHeight);
   scene.add(stormView.group);
   if (model('hub')) { hubView = buildHub(model('hub'), H); hubView.setSize(window.innerWidth, window.innerHeight); shipView = buildShip(hubView, H); }
+  if (shipView) subView = buildSubtitle(shipView.group, hubView.camera, H.lines.view); // (what Roblin says, in the picture)
   playerView.update(player, combat, 0, ground.heightAt(player.x, player.z));
   fight.update(enemies, combat, player, 0);
   shotFx.update(combat, 0, null, camera);
@@ -942,7 +950,7 @@ if (DEBUG) {
     // the ship: what it is doing, the spot he is near, what the room's added parts show, the screen's effects,
     // the arrival, the holes
     get ship() { return { ...ship, near: nearSpot, pad: byPad, y: hubY, screen: travelScreen.state, holding: playerView.holding?.() ?? null, view: shipView?.state ?? null }; },
-    get screenFx() { return screenFx.state; }, get subtitle() { return subtitle.state; }, get planetOpen() { return PLANETS.map((_, i) => planetOpen(i)); }, get teaching() { return hub.teaching; },
+    get screenFx() { return screenFx.state; }, get subtitle() { return subtitle.state; }, get subtitleView() { return subView?.state ?? null; }, get planetOpen() { return PLANETS.map((_, i) => planetOpen(i)); }, get teaching() { return hub.teaching; },
     // the splash: is the ship in space what is drawn, where the camera is on its way in, how black the picture is; the autosave's floppy
     get splash() { return { on: spaceOn, shown, entering: entering && { ...entering }, dark: Number(enterDark.style.opacity || 0), menu: Number(splash.main.style.opacity || 1), title: { ...splash.signal.state }, view: splashView && { ...splashView.state, dist: splashView.dist } }; },
     get floppy() { return floppy.state; }, get musicFar() { return sfx.musicFarK ?? 0; },
