@@ -16,7 +16,7 @@
   #mock { position: absolute; inset: 0; display: none; font-family: 'Goblin One', serif; color: #efe9dc; text-align: center; }
   #mock .t1 { position: absolute; left: 0; width: 100%; top: 7%; font-size: 13.5vh; letter-spacing: 0.02em; text-shadow: 0 0.5vh 0 #2a1410; }
   #mock .t2 { position: absolute; left: 0; width: 100%; top: 25%; font-size: 6vh; letter-spacing: 0.06em; text-shadow: 0 0.35vh 0 #2a1410; }
-  #dark, #inside { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; pointer-events: none; } #dark { background: #000; }
+  #dark, #inside { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; pointer-events: none; } #dark { background: #000; z-index: 2; } #label { z-index: 3; }
   #mock .b { position: absolute; left: 50%; width: 22.5vw; margin-left: -11.25vw; height: 6.4vh; border: 2px solid #8a8a94; background: rgba(20, 16, 16, 0.85); font: 2.6vh/6.4vh Consolas, monospace; letter-spacing: 0.2em; }
 </style>
 <canvas id="c"></canvas>
@@ -58,7 +58,7 @@ const FLOAT = { rise: 0.3, riseEvery: 9, roll: 0.022, rollEvery: 13, nod: 0.014,
 // designer, 2026-12-03, "when we are at the window a fade to black" - the window fills the picture at about 14 m and
 // the pane is 3 m from the end, so nothing of the cockpit's inside is flown through in the light), hold
 // (s it stays black), open (s the interior takes to come out of the black); into / at: where in the SHIP'S model the camera ends and looks
-const ZOOM = { time: 1.3, power: 1.7, menuOut: 0.18, darkFrom: 15, darkBy: 4.5, hold: 0.1, open: 0.35, into: [0.95, 5.35, 4.3], at: [1.2, 5.15, 3.6] };
+const ZOOM = { time: 1.3, power: 1.7, menuOut: 0.18, darkFrom: 15, darkBy: 4.5, hold: 0.15, open: 1.0, into: [0.95, 5.35, 4.3], at: [1.2, 5.15, 3.6] };
 // (the flight ends beside the pilot's chair, on the way to a screen on the back wall: straight on it ends inside the chair's headrest)
 const MID = [0, 4.6, -1]; // the ship's middle in its own model (it was built standing on the ground)
 
