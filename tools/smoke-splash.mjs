@@ -56,8 +56,8 @@ const SP = CONFIG.splash, Z = SP.enter, MU = CONFIG.audio.music, F = CONFIG.flop
 await sleep(400);
 { const s = await sp();
   check((await state()) === 'ready' && s.on && s.shown === 'space', 'the splash shows the ship in space');
-  check(await page.isVisible('#btnEnter') && (await page.locator('#start .sp-menu button').count()) === 1 && (await page.textContent('#btnEnter .eb-s')) === 'ENTER SHIP', 'one button: ENTER SHIP');
-  check((await page.textContent('#btnEnter .eb-k')) === 'E' && (await page.evaluate(() => getComputedStyle(document.querySelector('#start .sp-menu')).filter)).includes('ebCrt') && !!(await page.$('#ebCrt feTile')), 'in the wacky yellow: E on a yellow square, the words on a black strip, under an old screen (lines, colours apart)');
+  check(await page.isVisible('#btnEnter') && (await page.locator('#start .sp-menu button').count()) === 1 && (await page.textContent('#btnEnter')) === 'ENTER SHIP', 'one button: ENTER SHIP');
+  check(!(await page.$('#btnEnter .eb-k')) && (await page.evaluate(() => getComputedStyle(document.querySelector('#btnEnter .eb-s')).backgroundColor)) === 'rgb(246, 229, 46)' && (await page.evaluate(() => getComputedStyle(document.querySelector('#start .sp-menu')).filter)).includes('ebCrt') && !!(await page.$('#ebCrt feTile')), 'in the wacky yellow: one yellow sheet saying ENTER SHIP, no E on it, under an old screen (lines, colours apart)');
   check(!(await page.$('#btnExit')) && !(await page.$('#btnSurvive')) && !(await page.$('#btnContinue')) && !(await page.$('#btnSplashSettings')), 'no Leave, no save slots, no Settings on it');
   check(Math.abs(s.view.dist - 120) < 12 && s.view.e === 0, `she is far off: ${s.view.dist.toFixed(0)} m`);
   // where she is in the picture: her ends, as the splash's camera sees them
@@ -94,8 +94,8 @@ await shot('splash');
 // ---- the button: idle it rocks in poses; under the cursor it grows in poses (src/styles.css, .sp-btn.eb)
 { const tf = (sel) => page.evaluate((q) => getComputedStyle(document.querySelector(q)).transform, sel);
   const seen = new Set();
-  for (let i = 0; i < 12; i++) { seen.add(await tf('#btnEnter .eb-k')); await sleep(25); }
-  check(seen.size >= 2 && seen.size <= 6, `idle, its square rocks in held poses (${seen.size} poses in 0.3 s)`);
+  for (let i = 0; i < 12; i++) { seen.add(await tf('#btnEnter .eb-s')); await sleep(25); }
+  check(seen.size >= 2 && seen.size <= 6, `idle, its sheet rocks in held poses (${seen.size} poses in 0.3 s)`);
   const scale = async () => { const m = (await tf('#btnEnter')).match(/matrix\(([^,]+), ([^,]+)/); return m ? Math.hypot(+m[1], +m[2]) : 1; };
   const s0 = await scale(), b = await page.locator('#btnEnter').boundingBox();
   await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
@@ -105,7 +105,11 @@ await shot('splash');
   check(Math.abs(s0 - 1) < 0.01 && Math.abs(s1 - 1.16) < 0.01 && grow.size >= 2 && grow.size <= 4, `under the cursor it grows to ${s1.toFixed(2)} in poses (${[...grow].join(' ')})`);
   await shot('enter-hover');
   await page.mouse.move(40, 40);
-  await sleep(400); }
+  await sleep(400);
+  // (it is a button, not an E prompt: E does not enter, a click does)
+  await page.keyboard.press('KeyE');
+  await sleep(300);
+  check((await state()) === 'ready' && !(await sp()).entering, 'E does not enter the ship'); }
 
 // ---- ENTER SHIP, as the designer sees it
 await G(() => { window.__fly = true; });

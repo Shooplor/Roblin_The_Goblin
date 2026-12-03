@@ -220,10 +220,12 @@ export class Splash {
     // ONE button (the designer, 2026-12-03): the ship is far off, under her "only one button that says enter
     // ship". No Leave; no save slots for now (the game saves by itself in the ship); the settings get a place
     // inside the ship (for now: Esc there). The slots' and popups' code below stays, unused, for when they come back.
-    // In the wacky yellow (the designer, 2026-12-03: "made in our ui style"): the prompts' sign - a yellow square of
-    // cut paper with E on it (E enters too, as X does), a black strip with the words - under an old screen's lines
-    // and colours apart (crtFilter), rocking a little in poses, growing in poses under the cursor (.sp-btn.eb).
-    const b = this.btn('<span class="eb-in"><i class="eb-k">E</i><span class="eb-s">ENTER SHIP</span></span>', 'eb', () => this.h.onEnter(), 'btnEnter');
+    // In the wacky yellow (the designer, 2026-12-03: "made in our ui style"; then: "This is not an E prompt, it is a
+    // button, the whole shape should be wacky and yellow saying enter ship and it should not be activated on E but
+    // with a click"): one crooked sheet of yellow cut paper with ENTER SHIP in black, a black sheet behind it - under
+    // an old screen's lines and colours apart (crtFilter), rocking a little in poses, growing in poses under the
+    // cursor (.sp-btn.eb). A click enters (and the controller's X); E does not.
+    const b = this.btn('<span class="eb-in"><span class="eb-s">ENTER SHIP</span></span>', 'eb', () => this.h.onEnter(), 'btnEnter');
     b.setAttribute('aria-label', 'Enter ship');
     this.menu.replaceChildren(b);
     crtFilter(this.menu);

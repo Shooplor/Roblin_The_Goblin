@@ -248,7 +248,15 @@ prototypes/<name>/  throwaway experiments, each with a README
 
 ## Decisions
 
-- 2026-12-03, V0.0.0.49 (the designer, on the splash: "check why this button has not still been made in our ui style
+- 2026-12-03, V0.0.0.50 (the designer, on GIF 333: "This is not an E prompt, it is a button, the whole shape should
+  be wacky and yellow saying enter ship and it should not be activated on E but with a click"): **ENTER SHIP IS ONE
+  YELLOW BUTTON** - one crooked sheet of yellow cut paper with ENTER SHIP in black Goblin One, a black sheet cut
+  crooked behind it (`.sp-btn.eb` in `src/styles.css`); the E square and the black strip are gone. **A click enters;
+  E does not** (the controller's X still does). The old screen over it, the idle rocking and the growing in three
+  poses under the cursor are as in V0.0.0.49 below. The shape, the black sheet behind and the sizes are the
+  programmer's. GIF 335, picture 336 (`tests/screens/enter-button2/`).
+
+- 2026-12-03, V0.0.0.49 (REPLACED in part by V0.0.0.50 above: no E, one yellow sheet; the designer, on the splash: "check why this button has not still been made in our ui style
   ... make it please, also apply the crt, the chromatic abberation, slight stop motion movement of the button when it
   is idle and the stop motion scale when it grows on hover"): **ENTER SHIP IS IN THE WACKY YELLOW.** Why it was not:
   it was still Gaia's Stand's button of V0.0.0.19; the yellow passes since went to the ship, the hub and the bars.
