@@ -1,4 +1,4 @@
-// Roblin, the player's goblin, after the concept sheet output/character-concepts/roblin-sci-fi-jeans-v2.png:
+// Roblin, the player's goblin, after the concept sheet art-reference/character-concepts/roblin-sci-fi-jeans-v2.png:
 // a big head with leaf ears and a bulb of a nose, a lean hunched trunk in a torn vest, long arms and
 // big hands, baggy patched jeans with knee panels and a hip module, heavy black boots.
 // Usage: node tools/build-roblin.mjs [--game]   (default: the study, tests/screens/roblin/model/)
@@ -314,7 +314,7 @@ const belt = new Part(), loops = new Part(), metal = new Part(), glow = new Part
 // window on each side, three vent slots, a big trigger guard, a grip bound in cloth. Built in the left hand's own
 // space [along the forearm (the barrel), across the hand (up, thumb side), out of the palm], where it lies in the grip.
 const GN = 4.0, shear = (g) => [g[0] + 0.18 * (6.5 - g[1]), g[1], g[2]]; // (the grip leans back towards its butt)
-// After the designer's sheet output/character-concepts/roblin-starter-sidearm-views-v1.png: short and chunky, a box of a body with
+// After the designer's sheet art-reference/character-concepts/roblin-starter-sidearm-views-v1.png: short and chunky, a box of a body with
 // bevelled edges, a dark rounded cap behind, a fat blunt muzzle, two lugs on top; on its LEFT a yellow capsule in a window and three
 // slanted slits, on its RIGHT a bolted plate; a square guard, a brown trigger, cloth round the grip, the butt bare with a bolt.
 const GL = GN - 3.0, GR = GN + 3.0; // its left and right faces (its left is the back of his hand's side)

@@ -104,7 +104,7 @@ src/
                     (its two halves), combat (the gun, the melee swing), enemies (stand-ins), ground
                     (heights, what stands in the way),
                     gait (walk / run), grid (who is near), paths (A* round obstacles)
-  render/           model loader, static-matrix speed-up, many figures in one draw (crowd),
+  render/           model loader, static-matrix speed-up, a skinned figure baked into one object (oneSkin.js), many figures in one draw (crowd: not used yet),
                     the PS1 shader (off), the look over the picture (looks.js: Scorched on film, darker edges with the colours apart)
   world/            what is drawn: the splash's ship in space (splashView.js, spaceView.js, the wreckage drifting past: wreckView.js), the hub's room (hubView.js; its lamps: hubLights.data.js, written by its builder; what the walkable ship adds - prompts, steam, planets, the window, the door's light: shipView.js), the map (arena.js; its rocks' and bones' shapes: props.js), Roblin (roblinView.js; playerView.js is the stand-in
                     of blocks, used only if his model does not load), the enemies, shots and swing
@@ -246,6 +246,25 @@ prototypes/<name>/  throwaway experiments, each with a README
   commit and push.
 
 ## Decisions
+
+- 2026-12-03, after V0.0.0.37, no build of its own (the designer: "You will be our game optimizator ... check if our
+  game still looks at 3D models as separate 47+ objects per model and make them like pre-baked so that it sees always
+  only one object instead of many. This will be a game with hordes of enemies on the screen and we can't allow
+  ourselves to go below 60fps"; on the check: "Yes to both"): **ROBLIN IS ONE OBJECT.** His file has twelve meshes,
+  one per material; at boot `bakeSkin` (`src/render/oneSkin.js`) puts them into one skinned mesh with ONE material -
+  what the materials differed in (how rough, how metallic, wrapped in the cloth's picture or not, seen from both
+  sides or not, its own glow) is carried by each corner. One draw for him and one per shadow, in place of 12 and 12;
+  he looks the same (compared picture by picture). The pistol's faces are last in the list and left undrawn while he
+  holds the cup; the teleport's green is one number (`beam`). The file, its builder and the studies keep the twelve.
+  **Measured that day in a battle with no enemies (1024 x 768): about 99 draws and 1.3 million triangles a frame
+  before** - Roblin 197,770 triangles (six times the 32-35,000 this file speaks of), the ground 139,392, the pebbles
+  about 103,000, nearly all of it drawn again for the sun's shadow. **Not built, the plan for the hordes:** each
+  enemy kind's clips baked into a texture at the stop-motion's 12 poses a second, every copy drawn in one draw
+  (`src/render/crowd.js` is the old game's version of this for figures of rigid parts: nothing uses it yet, and it
+  does not do soft skinned figures); a frame-time test with a few hundred enemies; triangle budgets for the enemies
+  (to settle with the designer). The ship and the hub's room are still 20 and 17 objects (31 and 33 draws): they are
+  not in a battle. **The same change:** the character concepts moved from `output/` to
+  `art-reference/character-concepts/` (real references belong there).
 
 - 2026-12-03, V0.0.0.36 (the designer: "On the splash screen Roblin the goblin header text should be animated like
   written through static and like loosing signal from time to time and with some glitches, but not too much"):

@@ -19,6 +19,7 @@
 import * as THREE from 'three';
 import { gaitWeights } from '../game/gait.js';
 import { angleDelta } from '../core/math.js';
+import { bakeSkin } from '../render/oneSkin.js';
 
 const LOWER = new Set(['pelvis', 'hip_l', 'knee_l', 'ankle_l', 'hip_r', 'knee_r', 'ankle_r']);
 const CARRIED = new Set(['root', 'gun', 'knife', 'stain', 'blood_1', 'blood_2', 'blood_3', 'blood_4', 'blood_5']);
@@ -46,20 +47,16 @@ export function buildRoblin(m, P, W, M, K = null) {
   const fig = m.scene;
   fig.scale.setScalar(P.scale);
   group.add(fig);
-  fig.traverse((o) => {
-    if (!o.isMesh) return;
-    o.frustumCulled = false; // (a skinned figure's box is its rest pose's: it would be culled wrongly)
-    const mt = o.material;
-    if (m.textured.has(mt.name)) mt.map = m.texture;
-    mt.metalness = Math.min(mt.metalness, V.metal); // (no sky to mirror here: bare metal would go black)
-    mt.needsUpdate = true;
-  });
-  const lit = []; let glowWas = 0; // (his materials and their own glow: the teleport lights him green)
-  fig.traverse((o) => { if (o.isMesh && o.material.emissive && !lit.some(([mt]) => mt === o.material)) lit.push([o.material, o.material.emissive.clone()]); });
+  // his twelve meshes (one per material) baked into ONE object with one material: one draw for him and one for
+  // each shadow, in place of twelve and twelve (src/render/oneSkin.js). The pistol's are put last: hidden while he
+  // holds the cup. (no sky to mirror here: bare metal would go black - V.metal is the most metallic he gets)
+  const GUN = ['roblin_gun', 'roblin_gungrip', 'roblin_guncell'];
+  const baked = bakeSkin(fig, { texture: m.texture, textured: m.textured, metalMost: V.metal, last: GUN });
+  if (!baked) throw new Error('roblin: nothing to bake');
+  let glowWas = 0; // (the teleport lights him green)
   const bone = (n) => fig.getObjectByName(n);
   const B = { pelvis: bone('pelvis'), spine: bone('spine'), chest: bone('chest'), wristL: bone('wrist_l'), wristR: bone('wrist_r'), gun: bone('gun'), knife: bone('knife'), shoulderL: bone('shoulder_l'), elbowL: bone('elbow_l'), gripL: bone('grip_l') };
-  // the pistol's meshes (put away while he holds the cup) and the cup (there only then)
-  const gunMeshes = ['roblin_gun', 'roblin_gungrip', 'roblin_guncell'].map(bone).filter(Boolean);
+  // the cup (there only while the pistol is put away)
   const cup = K ? buildCup(K) : null;
   if (cup) { cup.visible = false; group.add(cup); }
   let has = 'gun';
@@ -85,9 +82,9 @@ export function buildRoblin(m, P, W, M, K = null) {
   {
     const aimed = mixer.clipAction(m.clips.shoot);
     aimed.play(); aimed.time = 0; mixer.update(0); group.updateMatrixWorld(true);
-    const mesh = bone('roblin_gun'), pos = mesh?.geometry.attributes.position, p = new THREE.Vector3(), pts = [];
+    const mesh = baked.mesh, pos = mesh.geometry.attributes.position, part = baked.parts.roblin_gun, p = new THREE.Vector3(), pts = [];
     let far = -Infinity;
-    if (pos && mesh.isSkinnedMesh) for (let i = 0; i < pos.count; i++) { mesh.applyBoneTransform(i, p.fromBufferAttribute(pos, i)); p.applyMatrix4(mesh.matrixWorld); pts.push(p.clone()); far = Math.max(far, p.z); }
+    if (part) for (let i = part.from; i < part.from + part.count; i++) { mesh.applyBoneTransform(i, p.fromBufferAttribute(pos, i)); p.applyMatrix4(mesh.matrixWorld); pts.push(p.clone()); far = Math.max(far, p.z); }
     const front = pts.filter((v) => v.z > far - V.mouthDeep * P.scale);
     for (const v of front) mouth.add(v);
     if (front.length) mouth.divideScalar(front.length).applyMatrix4(new THREE.Matrix4().copy(B.gun.matrixWorld).invert());
@@ -149,7 +146,7 @@ export function buildRoblin(m, P, W, M, K = null) {
     muzzle(out) { return out.copy(mouth).applyMatrix4(B.gun.matrixWorld); },
     get poses() { return poses; }, // (the tests: how many times he was posed anew)
     // what is in his left hand: 'gun' (the fight) or 'cup' (his ship); asked without a word: which?
-    holding(what) { if (what && what !== has && cup) { has = what; cup.visible = has === 'cup'; for (const g of gunMeshes) g.visible = has !== 'cup'; posed = false; } return has; },
+    holding(what) { if (what && what !== has && cup) { has = what; cup.visible = has === 'cup'; baked.hide(has === 'cup'); posed = false; } return has; },
     // where the cup's mouth is now, in the world (after update): into `out` - the steam rises from there
     cupTop(out) { cup.getWorldPosition(out); out.y += K.tall; return out; },
     // the teleport's beam bringing him: drawn `wide` and `tall` times his size, lit from inside by `glow`
@@ -158,7 +155,7 @@ export function buildRoblin(m, P, W, M, K = null) {
       group.scale.set(wide, tall, wide);
       if (glow === glowWas) return;
       glowWas = glow;
-      for (const [mt, own] of lit) mt.emissive.copy(own).lerp(colour ?? own, glow);
+      baked.beam(colour, glow);
     },
     // the stop-motion on or off while playing (T); asked without a word: is it on?
     stopMotion(on) { if (on !== undefined) stop = !!on; return stop; },

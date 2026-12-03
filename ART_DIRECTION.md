@@ -29,7 +29,7 @@ The designer sets it. Every decision of theirs is written here, with its date.
 - A filter over the finished picture was tried there too (`src/render\looks.js`: "toon noir").
 
 - **2026-12-02 (the designer): the player is Roblin, after the concept sheet**
-  `output/character-concepts/roblin-sci-fi-jeans-v2.png`: a green goblin with leaf ears, a bulb nose and
+  `art-reference/character-concepts/roblin-sci-fi-jeans-v2.png`: a green goblin with leaf ears, a bulb nose and
   a crooked grin, a torn vest, patched dark jeans with knee panels and a hip module with a cyan light,
   heavy black boots. "More high poly than what we're usually doing", with the finish of a painted
   miniature (the designer's screenshot), and a full rig: a head and a torso that turn like real ones,
@@ -76,7 +76,7 @@ The designer sets it. Every decision of theirs is written here, with its date.
   programmer's fix, waiting for the designer): the sheath tilted further back, about halfway between
   hanging and lying flat, because hanging down it went through his back leg in the run.
 - **2026-12-02 (the designer), the pistol again:** "Before we put him in, let's focus on making a better gun
-  3D model with this art direction": `output/character-concepts/roblin-starter-sidearm-views-v1.png`.
+  3D model with this art direction": `art-reference/character-concepts/roblin-starter-sidearm-views-v1.png`.
   Built after the sheet, waiting for the designer: short and chunky, a box of a body with bevelled edges,
   a dark rounded cap behind, a fat blunt muzzle, two lugs on top, the yellow capsule in a window and three
   slanted slits on its left, a bolted plate on its right, a square guard, a brown trigger, cloth round the

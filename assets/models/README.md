@@ -10,13 +10,15 @@ pictures and materials, its parts (joints) as a tree, its clips (looped or once,
 
 - **Built by** `node tools/build-roblin.mjs --game` (without `--game`: a study in `tests/screens/roblin/model/`;
   pictures of it: `node tools/render-study.mjs roblin 1.25 [--gif] [--clips]`). After the designer's sheets
-  `output/character-concepts/roblin-sci-fi-jeans-v2.png` and `roblin-starter-sidearm-views-v1.png`; every
+  `art-reference/character-concepts/roblin-sci-fi-jeans-v2.png` and `roblin-starter-sidearm-views-v1.png`; every
   decision of theirs on it is in `ART_DIRECTION.md`.
 - **Faces +Z, stands on y = 0, 1.25 m tall** (the game draws him `CONFIG.player.scale` times bigger). About
   198,000 triangles, 8.5 MB (1.6 MB slimmed and packed in the single-file build).
 - **Picture:** `roblin_cloth.png` (the vest's weave; material `cloth`). Everything else is painted on the
   corners. One mesh per material, named `roblin_<material>`: skin, cloth, leather, metal, eye, glow, blood,
-  knife, knifegrip, gun, gungrip, guncell.
+  knife, knifegrip, gun, gungrip, guncell. **In the game they are ONE object** (`baked`, one material): baked
+  together at boot by `src/render/oneSkin.js`; the old meshes' names live on as its `parts` (which corners were
+  whose). The file and the studies keep the twelve.
 - **Joints** (41): `root` > `pelvis` > `spine` > `chest` > `neck` > `head` > `ear_l`, `ear_r`; `chest` >
   `shoulder_l` > `elbow_l` > `wrist_l` > `grip_l`, `fingers_l` > `fingertips_l`, `thumb_l` > `thumbtip_l`
   (and `_r`); `pelvis` > `hip_l` > `knee_l` > `ankle_l` (and `_r`). **On `root`, so they can leave the
@@ -75,7 +77,7 @@ standing on the ground: x to her left, y up, her nose to +z; her middle is about
 Small things the walkable ship needed, built at boot (no `.glb`, no builder to run):
 - **the autosave's floppy disc** (V0.0.0.32) - `disc` in `src/ui/floppy.js` (`CONFIG.floppy`), on a small canvas of its own;
 - **the coffee cup** in Roblin's left hand in his ship - `buildCup` in `src/world/roblinView.js` (`CONFIG.hub.cup`);
-  the pistol's meshes (`roblin_gun`, `roblin_gungrip`, `roblin_guncell`) are hidden while he holds it, and his left
+  the pistol's parts (`roblin_gun`, `roblin_gungrip`, `roblin_guncell`: the last faces of the baked object, left undrawn) are hidden while he holds it, and his left
   arm is bent to it in code (`shoulder_l`, `elbow_l`, `grip_l` - **renaming these breaks it**);
 - **the door's green lamp** (`door_signal`), **the four planets** (`planet0..3`) and **the window's sheet**
   (`windowSheet`: the light-travel, the planet she arrives over) - `src/world/shipView.js`, standing in the hub's
