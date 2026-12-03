@@ -61,7 +61,7 @@ if (gif) {
   for (const [num, label, more] of OWN_TURN ? OWN_TURN.nums.map((n, k) => [n, OWN_TURN.labels[k], OWN_TURN.more[k]]) : [[14, 'turn', {}], [15, 'turn, game camera', GAME]]) {
     const dir = path.join(outDir, 'frames' + num); fs.mkdirSync(dir, { recursive: true });
     const N = 36;
-    for (let k = 0; k < N; k++) await shot({ w: OWN_TURN?.w || 460, h: OWN_TURN?.h || 520, views: [v(`${num} ${label}`, (k / N) * Math.PI * 2, more)] }, path.join(dir, String(k).padStart(3, '0') + '.png'));
+    for (let k = 0; k < N; k++) await shot({ w: OWN_TURN?.w || 460, h: OWN_TURN?.h || 520, views: (OWN_TURN?.row || [{}]).map(({ tag, ...r }, i) => v(tag ? (i ? tag : `${num} ${label}: ${tag}`) : `${num} ${label}`, (k / N) * Math.PI * 2, { ...more, ...r })) }, path.join(dir, String(k).padStart(3, '0') + '.png')); // (turn.row [{ tag, ...view }]: several things side by side, each turning on its own middle - a prop's variants)
     const out = path.join(outDir, `${name}_${num + OFF}_turn.gif`);
     execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-framerate', '12', '-i', path.join(dir, '%03d.png'), '-vf', 'split[a][b];[a]palettegen[p];[b][p]paletteuse', out]);
     fs.rmSync(dir, { recursive: true });
