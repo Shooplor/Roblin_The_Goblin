@@ -3,11 +3,13 @@
 // blunt hull of thick plates, a wide cockpit window in its nose, two engines and the boarding door with its
 // ramp at the back, four legs, pipes, a pod and strapped cargo on its sides. It is seen only on the splash:
 // the camera will fly in through the cockpit's window, so the window is real glass with the cockpit behind it.
-// PHASE 1: SHAPES ONLY, in grey clay (colours, painted detail, lights and the space round it come after).
+// PHASE 2: FLAT COLOURS read from the concept (the shapes were approved 2026-12-03: "Colors first, then textures"),
+// in two materials, matte and a low metal. Painted detail (hazard stripes, rust, wear), lights and the space round
+// it come after.
 // Usage: node tools/build-ship.mjs           a study -> tests/screens/ship/model/ (with a grey figure of
 //                                            Roblin's height beside the ramp, for scale)
 //        node tools/build-ship.mjs --game    -> assets/models/
-// Then: NUM=167 SHOTS=20_concept,21_rear,22_sides,23_sides,24_above,25_close,26_close,27_window node tools/render-study.mjs ship 1 --gif
+// Then: NUM=185 SHOTS=20_concept,21_rear,22_sides,23_sides,24_above,25_close,26_close,27_window node tools/render-study.mjs ship 1 --gif
 // Measures are the game's metres: x to the ship's left (the viewer's right, seen from the front), y up,
 // z to the nose. Every thing is its own named part; the ramp and the legs hang on their own hinges.
 import fs from 'node:fs';
@@ -19,12 +21,31 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const GAME = process.argv.includes('--game');
 const outDir = GAME ? path.join(root, 'assets', 'models') : path.join(root, 'tests', 'screens', 'ship', 'model');
 
-// ------------------------------------------------------------------ the clay (greys only: phase 1)
+// ------------------------------------------------------------------ the colours
 const pal = new Palette(256);
-const GREYS = { hull: [118, 115, 112], plate: [150, 146, 141], plate2: [136, 132, 128], rib: [176, 171, 163], dark: [84, 82, 80], light: [226, 221, 210], prop: [168, 163, 156], pipe: [108, 105, 103], cloth: [208, 203, 192], inside: [70, 68, 68] };
-for (const [k, rgb] of Object.entries(GREYS)) pal.colour(k, rgb);
+// the concept's colours: blue-grey paint and rust on the hull's plates, brown steel ribs with pale sheets riveted on,
+// yellow for what is striped or handled, olive for his kit, amber for every lamp, teal screens (all the programmer's
+// reading of the picture; the same family as the hub's room)
+const COLOURS = {
+  base: [78, 82, 98], blue: [94, 106, 128], blueDark: [74, 84, 106], rust: [136, 88, 60], rustDark: [100, 64, 50], frame: [140, 110, 88], pale: [184, 168, 146],
+  darkMetal: [58, 54, 56], steel: [124, 116, 110], steelDark: [92, 86, 84], gun: [82, 84, 92], red: [146, 62, 48], copper: [156, 88, 56], yellow: [216, 160, 44],
+  olive: [116, 122, 64], tan: [152, 114, 80], engine: [112, 78, 62], leather: [128, 64, 46], canvas: [204, 190, 160], cabin: [40, 40, 52], amber: [248, 172, 58], teal: [64, 204, 192], figure: [226, 221, 210],
+};
+for (const [k, rgb] of Object.entries(COLOURS)) pal.colour(k, rgb);
 const C = Object.fromEntries(Object.keys(pal.cells).map((k) => [k, pal.uv(k)]));
-const GLASS = 1; // (the material of the window's pane)
+// the shapes ask for a ROLE (the bare hull, a plate, a rib, what is dark, what is pale ...): which colour each is
+Object.assign(C, { hull: C.base, plate: C.blue, plate2: C.rust, rib: C.frame, dark: C.darkMetal, light: C.pale, prop: C.steel, pipe: C.gun, cloth: C.canvas, inside: C.cabin });
+const GLASS = 2; // (the material of the window's pane)
+// which colours are metal (the rest is matte: cloth, leather, the cabin's walls, what glows)
+const METAL = new Set(['base', 'blue', 'blueDark', 'rust', 'rustDark', 'frame', 'pale', 'darkMetal', 'steel', 'steelDark', 'gun', 'red', 'copper', 'yellow', 'olive', 'tan', 'engine'].map((k) => C[k].join()));
+function split(p) { // one part into its matte faces and its metal faces
+  const out = [new Part(0), new Part(1)], seen = [new Map(), new Map()];
+  for (let t = 0; t < p.idx.length; t += 3) {
+    const m = METAL.has(p.uv[p.idx[t] * 2] + ',' + p.uv[p.idx[t] * 2 + 1]) ? 1 : 0, q = out[m];
+    for (let k = 0; k < 3; k++) { const i = p.idx[t + k]; let n = seen[m].get(i); if (n === undefined) { n = q.pos.length / 3; seen[m].set(i, n); q.pos.push(p.pos[i * 3], p.pos[i * 3 + 1], p.pos[i * 3 + 2]); q.nrm.push(p.nrm[i * 3], p.nrm[i * 3 + 1], p.nrm[i * 3 + 2]); q.uv.push(p.uv[i * 2], p.uv[i * 2 + 1]); } q.idx.push(n); }
+  }
+  return out;
+}
 
 // ------------------------------------------------------------------ the hull's shape
 // A fat egg lying along z: half as long as L, half as wide as W, HT high over its middle and HB deep under
@@ -97,7 +118,7 @@ function crate(p, c, half, col = C.prop, yaw = 0) {
   const M = rotY(yaw), at = (l) => add(c, mv(M, l));
   box(p, c, half, col, { M });
   box(p, at([0, half[1] * 0.45, 0]), [half[0] * 1.03, half[1] * 0.07, half[2] * 1.03], C.dark, { M });
-  for (const s of [-0.45, 0.45]) box(p, at([0, 0, half[2] * s]), [half[0] * 1.06, half[1] * 1.05, half[2] * 0.11], C.pipe, { M });
+  for (const s of [-0.45, 0.45]) box(p, at([0, 0, half[2] * s]), [half[0] * 1.06, half[1] * 1.05, half[2] * 0.11], C.leather, { M });
   for (const s of [-0.45, 0.45]) box(p, at([half[0] * 1.07, half[1] * 0.1, half[2] * s]), [half[0] * 0.05, half[1] * 0.14, half[2] * 0.16], C.light, { M, nu: 12, nv: 6 }); // the buckles
 }
 // the frame of something standing on the hull at pt: out 'y' - its Y is the hull's way out and its Z looks to the nose
@@ -118,7 +139,7 @@ const corners = (p, Q, t, r = 0.07, m = 0.12) => { for (const u of [m, 1 - m]) f
 function lamp(p, c, half, M = I3, bars = 3) {
   const at = (l) => add(c, mv(M, l));
   box(p, c, half, C.dark, { M, e: 0.3 });
-  box(p, at([0, 0, half[2] * 0.75]), [half[0] * 0.78, half[1] * 0.7, half[2] * 0.4], C.light, { M, e: 0.35 });
+  box(p, at([0, 0, half[2] * 0.75]), [half[0] * 0.78, half[1] * 0.7, half[2] * 0.4], C.amber, { M, e: 0.35 });
   for (let k = 0; k < bars; k++) box(p, at([half[0] * 0.78 * (bars > 1 ? (k / (bars - 1)) * 1.3 - 0.65 : 0), 0, half[2] * 1.12]), [half[0] * 0.05, half[1] * 0.78, half[2] * 0.1], C.dark, { M, nu: 8, nv: 4 });
 }
 // a vent: a frame with slats, lying on M's Y
@@ -126,7 +147,7 @@ function vent(p, c, half, M = I3, slats = 3) { const at = (l) => add(c, mv(M, l)
 
 // ------------------------------------------------------------------ the parts
 const joints = [{ name: 'ship', parent: null, at: [0, 0, 0], parts: [] }];
-function G(name, build, { at = [0, 0, 0], rot = null, parent = 'ship' } = {}) { const p = new Part(0), g = new Part(GLASS); build(p, g); if (at.some((v) => v)) { p.shift(mul(at, -1)); g.shift(mul(at, -1)); } joints.push({ name, parent, at, ...(rot ? { rot } : {}), parts: [p, g] }); }
+function G(name, build, { at = [0, 0, 0], rot = null, parent = 'ship' } = {}) { const p = new Part(0), g = new Part(GLASS); build(p, g); if (at.some((v) => v)) { p.shift(mul(at, -1)); g.shift(mul(at, -1)); } joints.push({ name, parent, at, ...(rot ? { rot } : {}), parts: [...split(p), g] }); }
 let seed = 11; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
 
 // ---- the hull itself, with the window cut out of it
@@ -150,7 +171,7 @@ G('plates', (p) => {
       const mid = byPh ? S((a0 + a1) / 2, (z0 + z1) / 2) : SZ((a0 + a1) / 2, (z0 + z1) / 2), R = Math.max(0.6, Math.hypot(mid[0], mid[1] - HY)), g = gap / R;
       const Q = byPh ? (u, v) => S(lerp(a0 + g, a1 - g, u), lerp(z0, z1, v)) : (u, v) => SZ(lerp(a0 + g, a1 - g, u), lerp(z0 + gap, z1 - gap, v));
       if (skip) { let hit = false; for (let i = 0; i <= 6 && !hit; i++) for (let j = 0; j <= 6; j++) if (skip(Q(i / 6, j / 6))) { hit = true; break; } if (hit) continue; }
-      const t = 0.04 + rnd() * 0.1, col = rnd() > 0.5 ? C.plate : C.plate2;
+      const t = 0.04 + rnd() * 0.1, col = [C.blue, C.blueDark, C.rust, C.blue, C.rustDark, C.rust, C.blue][Math.floor(rnd() * 7)];
       plate(p, Q, t, col, { nu: Math.max(4, Math.round((a1 - a0) * 9)), nv: 6 });
       if (rnd() > 0.55) corners(p, Q, t, 0.05, 0.1);
     }
@@ -194,30 +215,30 @@ G('cockpit', (p) => {
   const fl = HY + WIN.y - WIN.b + 0.22; // the deck's top
   box(p, [0, fl - 0.12, 4.6], [2.7, 0.12, 1.05], C.dark, { e: 0.2 });
   // the pilot's chair, looking out
-  box(p, [0, fl + 0.3, 4.55], [0.42, 0.14, 0.42], C.prop, { e: 0.4 }); box(p, [0, fl + 0.85, 4.2], [0.42, 0.62, 0.13], C.prop, { e: 0.4 }); box(p, [0, fl + 1.52, 4.18], [0.26, 0.17, 0.12], C.prop, { e: 0.5 });
+  box(p, [0, fl + 0.3, 4.55], [0.42, 0.14, 0.42], C.leather, { e: 0.4 }); box(p, [0, fl + 0.85, 4.2], [0.42, 0.62, 0.13], C.leather, { e: 0.4 }); box(p, [0, fl + 1.52, 4.18], [0.26, 0.17, 0.12], C.leather, { e: 0.5 });
   for (const s of [-1, 1]) box(p, [0.5 * s, fl + 0.5, 4.5], [0.08, 0.07, 0.36], C.dark, { e: 0.4 }); cyl(p, [0, fl, 4.55], 0.12, 0.2, C.dark);
   // the board under the window, a stick, and the screens on the back wall and at the sides
-  box(p, [0, fl + 0.32, 5.5], [1.7, 0.3, 0.3], C.plate, { e: 0.3 }); cyl(p, [0.0, fl + 0.55, 5.3], 0.04, 0.35, C.dark, { M: rotX(-0.4), nu: 8 }); ball(p, [0, fl + 0.88, 5.16], 0.08, C.light);
-  for (const [x, y, w, h] of [[-1.5, 1.25, 0.5, 0.34], [-0.75, 1.5, 0.34, 0.26], [1.2, 1.3, 0.55, 0.36], [1.95, 0.9, 0.3, 0.24], [-2.15, 0.85, 0.3, 0.22]]) { box(p, [x, fl + y, ZB + 0.12], [w, h, 0.12], C.dark, { e: 0.3 }); box(p, [x, fl + y, ZB + 0.22], [w * 0.8, h * 0.75, 0.05], C.light, { e: 0.3 }); }
-  for (const s of [-1, 1]) { box(p, [2.2 * s, fl + 0.55, 4.4], [0.3, 0.45, 0.4], C.plate, { e: 0.3, yaw: -0.5 * s }); box(p, [2.05 * s, fl + 0.72, 4.52], [0.2, 0.18, 0.3], C.light, { e: 0.3, yaw: -0.5 * s }); }
+  box(p, [0, fl + 0.32, 5.5], [1.7, 0.3, 0.3], C.steel, { e: 0.3 }); cyl(p, [0.0, fl + 0.55, 5.3], 0.04, 0.35, C.dark, { M: rotX(-0.4), nu: 8 }); ball(p, [0, fl + 0.88, 5.16], 0.08, C.red);
+  for (const [x, y, w, h] of [[-1.5, 1.25, 0.5, 0.34], [-0.75, 1.5, 0.34, 0.26], [1.2, 1.3, 0.55, 0.36], [1.95, 0.9, 0.3, 0.24], [-2.15, 0.85, 0.3, 0.22]]) { box(p, [x, fl + y, ZB + 0.12], [w, h, 0.12], C.dark, { e: 0.3 }); box(p, [x, fl + y, ZB + 0.22], [w * 0.8, h * 0.75, 0.05], x > 1.5 || x < -2 ? C.amber : C.teal, { e: 0.3 }); }
+  for (const s of [-1, 1]) { box(p, [2.2 * s, fl + 0.55, 4.4], [0.3, 0.45, 0.4], C.steel, { e: 0.3, yaw: -0.5 * s }); box(p, [2.05 * s, fl + 0.72, 4.52], [0.2, 0.18, 0.3], s > 0 ? C.amber : C.teal, { e: 0.3, yaw: -0.5 * s }); }
 });
 
 // ---- the nose: the lamp over the window, the striped chin, the patch, the headlights, the grille, the lip
 G('nose', (p) => {
   lamp(p, add(front(0, 2.95), [0, 0.0, 0.2]), [0.62, 0.3, 0.42]);
-  const chin = (u, v) => front(lerp(-2.9, 2.9, u), lerp(-1.8, -1.08, v)); plate(p, chin, 0.15, C.light, { nu: 16, nv: 4 });
-  const patch = (u, v) => front(lerp(0.55, 2.05, u), lerp(-2.15, -1.4, v)); plate(p, patch, 0.3, C.rib, { nu: 6, nv: 4 }); corners(p, patch, 0.3, 0.07, 0.14);
-  const lip = (u, v) => front(lerp(-3.6, 3.6, u), lerp(-2.42, -2.05, v)); plate(p, lip, 0.2, C.plate, { nu: 20, nv: 4 });
+  const chin = (u, v) => front(lerp(-2.9, 2.9, u), lerp(-1.8, -1.08, v)); plate(p, chin, 0.15, C.yellow, { nu: 16, nv: 4 });
+  const patch = (u, v) => front(lerp(0.55, 2.05, u), lerp(-2.15, -1.4, v)); plate(p, patch, 0.3, C.pale, { nu: 6, nv: 4 }); corners(p, patch, 0.3, 0.07, 0.14);
+  const lip = (u, v) => front(lerp(-3.6, 3.6, u), lerp(-2.42, -2.05, v)); plate(p, lip, 0.2, C.rib, { nu: 20, nv: 4 });
   for (const s of [-1, 1]) { const q = front(3.55 * s, -1.5), n = nrm(q), f = unit([n[0], 0, n[2]]), M = basis(cross(UP, f), UP, f); lamp(p, add(q, mul(f, 0.02)), [0.4, 0.36, 0.34], M, 1); }
   // the grille under the nose: three slots in a heavy housing
   const g = add(front(0, -2.5), [0, 0.02, 0.1]); box(p, g, [1.25, 0.36, 0.55], C.dark, { e: 0.3 }); box(p, add(g, [0, -0.36, -0.05]), [1.7, 0.13, 0.5], C.rib, { e: 0.3 });
-  for (const x of [-0.32, 0, 0.32]) box(p, add(g, [x, 0.02, 0.52]), [0.085, 0.22, 0.07], C.light, { e: 0.4, nu: 8, nv: 4 });
+  for (const x of [-0.32, 0, 0.32]) box(p, add(g, [x, 0.02, 0.52]), [0.085, 0.22, 0.07], C.amber, { e: 0.4, nu: 8, nv: 4 });
 });
 
 // ---- the roof: the hatch, the aerial with its beacon, the lamp box
 G('roof', (p) => {
-  { const q = top(0, 2.0), M = mount(q); cyl(p, lift(q, -0.1), 0.98, 0.36, C.rib, { M, nu: 24 }); cyl(p, lift(q, 0.2), 0.72, 0.2, C.plate, { M, nu: 24 }); for (let k = 0; k < 8; k++) { const a = (k / 8) * PI * 2; ball(p, add(lift(q, 0.26), mv(M, [Math.cos(a) * 0.85, 0, Math.sin(a) * 0.85])), 0.06, C.light, { nu: 8, nv: 4 }); } pipe(p, [[-0.3, 0, 0], [-0.3, 0.16, 0], [0.3, 0.16, 0], [0.3, 0, 0]].map((l) => add(lift(q, 0.38), mv(M, l))), 0.045, C.dark, { per: 4, nu: 8 }); }
-  { const q = top(0.1, 0.15), c = lift(q, -0.05); box(p, add(c, [0, 0.12, 0]), [0.26, 0.17, 0.26], C.dark, { e: 0.3 }); cyl(p, add(c, [0, 0.2, 0]), 0.075, 1.15, C.pipe, { nu: 10 }); cyl(p, add(c, [0, 0.7, 0]), 0.11, 0.1, C.rib, { nu: 10 }); cyl(p, add(c, [0, 1.33, 0]), 0.15, 0.08, C.dark, { nu: 12 }); cyl(p, add(c, [0, 1.4, 0]), 0.12, 0.24, C.light, { nu: 12, b: 0.04 }); cyl(p, add(c, [0, 1.62, 0]), 0.15, 0.07, C.dark, { nu: 12 }); }
+  { const q = top(0, 2.0), M = mount(q); cyl(p, lift(q, -0.1), 0.98, 0.36, C.rib, { M, nu: 24 }); cyl(p, lift(q, 0.2), 0.72, 0.2, C.rust, { M, nu: 24 }); for (let k = 0; k < 8; k++) { const a = (k / 8) * PI * 2; ball(p, add(lift(q, 0.26), mv(M, [Math.cos(a) * 0.85, 0, Math.sin(a) * 0.85])), 0.06, C.light, { nu: 8, nv: 4 }); } pipe(p, [[-0.3, 0, 0], [-0.3, 0.16, 0], [0.3, 0.16, 0], [0.3, 0, 0]].map((l) => add(lift(q, 0.38), mv(M, l))), 0.045, C.dark, { per: 4, nu: 8 }); }
+  { const q = top(0.1, 0.15), c = lift(q, -0.05); box(p, add(c, [0, 0.12, 0]), [0.26, 0.17, 0.26], C.dark, { e: 0.3 }); cyl(p, add(c, [0, 0.2, 0]), 0.075, 1.15, C.pipe, { nu: 10 }); cyl(p, add(c, [0, 0.7, 0]), 0.11, 0.1, C.rib, { nu: 10 }); cyl(p, add(c, [0, 1.33, 0]), 0.15, 0.08, C.dark, { nu: 12 }); cyl(p, add(c, [0, 1.4, 0]), 0.12, 0.24, C.amber, { nu: 12, b: 0.04 }); cyl(p, add(c, [0, 1.62, 0]), 0.15, 0.07, C.dark, { nu: 12 }); }
   { const q = SZ(0.5, -2.3), M = mm(mount(q), rotY(0.5)); lamp(p, lift(q, 0.26), [0.62, 0.36, 0.5], M, 3); }
   { const q = SZ(-0.95, -1.7), M = mount(q); vent(p, lift(q, 0.02), [0.5, 0.14, 0.6], M, 4); }
 });
@@ -225,26 +246,26 @@ G('roof', (p) => {
 // ---- the pipes over the roof and down the sides
 const H = (a, z, l) => lift(SZ(a, z), l);
 G('pipes', (p) => {
-  pipe(p, [H(0.55, -2.0, 0.1), H(0.62, -1.3, 0.34), H(0.7, -0.2, 0.52), H(0.8, 0.9, 0.36), H(1.15, 1.4, 0.36), H(1.55, 1.55, 0.36), H(1.95, 1.6, 0.2), H(2.2, 1.6, -0.1)], 0.21, C.pipe, { collar: 9 });
-  pipe(p, [H(0.75, -2.0, 0.05), H(0.84, -1.2, 0.25), H(0.92, -0.2, 0.42), H(1.02, 0.6, 0.25), H(1.3, 1.0, 0.25), H(1.7, 1.12, 0.25), H(2.1, 1.15, 0.0)], 0.12, C.dark, { collar: 10 });
+  pipe(p, [H(0.55, -2.0, 0.1), H(0.62, -1.3, 0.34), H(0.7, -0.2, 0.52), H(0.8, 0.9, 0.36), H(1.15, 1.4, 0.36), H(1.55, 1.55, 0.36), H(1.95, 1.6, 0.2), H(2.2, 1.6, -0.1)], 0.21, C.red, { collar: 9 });
+  pipe(p, [H(0.75, -2.0, 0.05), H(0.84, -1.2, 0.25), H(0.92, -0.2, 0.42), H(1.02, 0.6, 0.25), H(1.3, 1.0, 0.25), H(1.7, 1.12, 0.25), H(2.1, 1.15, 0.0)], 0.12, C.pipe, { collar: 10 });
   // the far side: one from the roof down to the engine
-  pipe(p, [H(-0.45, -3.3, 0.05), H(-0.8, -3.0, 0.32), H(-1.3, -2.7, 0.32), H(-1.7, -2.75, 0.32), H(-1.95, -3.4, 0.5), H(-1.9, -4.4, 0.4), H(-1.8, -5.0, -0.1)], 0.18, C.pipe, { collar: 9 });
+  pipe(p, [H(-0.45, -3.3, 0.05), H(-0.8, -3.0, 0.32), H(-1.3, -2.7, 0.32), H(-1.7, -2.75, 0.32), H(-1.95, -3.4, 0.5), H(-1.9, -4.4, 0.4), H(-1.8, -5.0, -0.1)], 0.18, C.copper, { collar: 9 });
   // low on the pod's side, back to the engine
-  pipe(p, [sx(-1.0, -2.6, 0.1), sx(-1.3, -3.1, 0.55), sx(-1.75, -3.7, 0.5), sx(-1.2, -4.3, 0.45), [4.3, HY - 0.9, -5.0]], 0.17, C.pipe, { collar: 8 });
+  pipe(p, [sx(-1.0, -2.6, 0.1), sx(-1.3, -3.1, 0.55), sx(-1.75, -3.7, 0.5), sx(-1.2, -4.3, 0.45), [4.3, HY - 0.9, -5.0]], 0.17, C.copper, { collar: 8 });
   pipe(p, [sx(0.6, -2.7, 0), sx(0.7, -3.3, 0.35), sx(0.5, -4.3, 0.3), [4.0, HY + 0.4, -5.0]], 0.1, C.dark, { collar: 0 });
 });
 
 // ---- the pod on the +x side: a bulge with its hoop, a lit slot, a vent, a striped sheet
 const POD = add(side(1, -0.3, -1.2), [-0.35, 0, 0]);
 G('pod', (p) => {
-  box(p, POD, [1.2, 1.55, 1.75], C.plate, { e: 0.5, nu: 24, nv: 14 });
+  box(p, POD, [1.2, 1.55, 1.75], C.rust, { e: 0.5, nu: 24, nv: 14 });
   const n = 30, pts = [], ups = [];
   for (let k = 0; k <= n; k++) { const f = -0.25 + (k / n) * (PI + 0.5), r = [0, 1.66 * sp(Math.sin(f), 0.55), 1.86 * sp(Math.cos(f), 0.55)]; pts.push(add(POD, add(r, [0.5, 0, 0]))); ups.push(unit([0, r[1] / 1.66, r[2] / 1.86])); }
   { const fv = p.count, fi = p.idx.length; tubeAlong(p, pts, ups, [0.2, 0.5], C.rib, { nu: 12 }); p.faceOut(fv, fi, add(POD, [0.5, 0, 0])); }
   for (let k = 2; k < n - 1; k += 3) ball(p, add(pts[k], add(mul(ups[k], 0.2), [0.2, 0, 0])), 0.065, C.light, { nu: 8, nv: 4 });
   const X = POD[0] + 1.2;
-  box(p, [X - 0.02, POD[1] - 0.05, POD[2] + 0.75], [0.1, 0.62, 0.42], C.dark, { e: 0.35 }); for (const z of [-0.2, 0, 0.2]) box(p, [X + 0.06, POD[1] - 0.05, POD[2] + 0.75 + z], [0.06, 0.4, 0.06], C.light, { e: 0.4, nu: 8, nv: 4 }); // the lit slot
-  box(p, [X - 0.03, POD[1] - 0.2, POD[2] - 0.7], [0.08, 0.95, 0.6], C.light, { e: 0.25 }); // the striped sheet
+  box(p, [X - 0.02, POD[1] - 0.05, POD[2] + 0.75], [0.1, 0.62, 0.42], C.dark, { e: 0.35 }); for (const z of [-0.2, 0, 0.2]) box(p, [X + 0.06, POD[1] - 0.05, POD[2] + 0.75 + z], [0.06, 0.4, 0.06], C.amber, { e: 0.4, nu: 8, nv: 4 }); // the lit slot
+  box(p, [X - 0.03, POD[1] - 0.2, POD[2] - 0.7], [0.08, 0.95, 0.6], C.yellow, { e: 0.25 }); // the striped sheet
   vent(p, [POD[0] + 0.55, POD[1] + 1.5, POD[2] + 0.2], [0.42, 0.1, 0.5], rotZ(-0.25), 3);
   box(p, [X - 0.05, POD[1] + 0.95, POD[2] + 0.7], [0.1, 0.2, 0.3], C.rib, { e: 0.3 });
 });
@@ -256,11 +277,11 @@ G('cargo', (p) => {
   box(p, [X, yb - 0.08, 2.1], [0.75, 0.09, 1.5], C.dark, { e: 0.25 });
   pipe(p, [sx(-1.5, 3.95, -0.3), [X + 0.55, yb + 0.12, 3.6], [X + 0.8, yb + 0.12, 2.6], [X + 0.8, yb + 0.12, 1.4], [X + 0.7, yb + 0.12, 0.7], [X + 0.1, yb + 0.1, 0.3]], 0.11, C.pipe, { collar: 7 });
   for (const z of [3.3, 2.1, 0.95]) beam(p, [X + 0.75, yb + 0.1, z], [X - 0.1, yb - 0.6, z], 0.07, 0.07, C.pipe);
-  crate(p, [X, yb + 0.52, 2.78], [0.58, 0.52, 0.6], C.prop, 0.06);
-  crate(p, [X + 0.07, yb + 0.56, 1.42], [0.62, 0.56, 0.64], C.plate, -0.03);
+  crate(p, [X, yb + 0.52, 2.78], [0.58, 0.52, 0.6], C.olive, 0.06);
+  crate(p, [X + 0.07, yb + 0.56, 1.42], [0.62, 0.56, 0.64], C.yellow, -0.03);
   // the far side's one crate, low by the engine, on its own bracket
   const XF = -(side(1, -1.2, -1.9)[0] + 0.25);
-  box(p, [XF, HY - 1.75, -1.9], [0.6, 0.08, 0.75], C.dark, { e: 0.25 }); crate(p, [XF - 0.02, HY - 1.2, -1.9], [0.52, 0.48, 0.6], C.prop, 0.04);
+  box(p, [XF, HY - 1.75, -1.9], [0.6, 0.08, 0.75], C.dark, { e: 0.25 }); crate(p, [XF - 0.02, HY - 1.2, -1.9], [0.52, 0.48, 0.6], C.olive, 0.04);
   for (const z of [-2.4, -1.4]) beam(p, [XF - 0.5, HY - 1.75, z], [XF + 0.5, HY - 2.4, z], 0.07, 0.07, C.pipe);
 });
 
@@ -279,11 +300,11 @@ for (const s of [-1, 1]) G(s > 0 ? 'engine_l' : 'engine_r', (p) => {
   const rings = [[1.5, 0.7], [1.74, 0.85], [1.56, 0.5], [1.76, 1.0], [1.58, 0.55], [1.72, 0.8], [1.5, 0.5]]; let y = 0.05;
   for (const [r, l] of rings) { prof.push([r - 0.06, y], [r, y + 0.06], [r, y + l - 0.06], [r - 0.06, y + l]); y += l; }
   prof.push([1.42, LEN], [1.2, LEN], [1.0, LEN - 1.0], [0.55, LEN - 1.7], [0, LEN - 1.8]);
-  { const fv = p.count, fi = p.idx.length; lathe(p, c, prof, C.plate2, { nu: 32, M }); p.faceOut(fv, fi, add(c, [0, 0, -2])); }
+  { const fv = p.count, fi = p.idx.length; lathe(p, c, prof, C.engine, { nu: 32, M }); p.faceOut(fv, fi, add(c, [0, 0, -2])); }
   ring2(p, add(c, [0, 0, -LEN + 0.02]), 1.32, 0.13, C.rib, M);
   // patches on the barrel, bolted
   const N = (q) => unit([q[0] - c[0], q[1] - c[1], 0]), on = (a, z) => [c[0] + Math.sin(a) * 1.7 * s, c[1] + Math.cos(a) * 1.7, c[2] - z];
-  for (const [a0, a1, z0, z1, col] of [[0.1, 0.95, 1.75, 2.9, C.light], [1.3, 2.0, 0.9, 1.9, C.rib], [-0.7, -0.1, 3.2, 4.3, C.rib]]) { const Q = (u, v) => on(lerp(a0, a1, u), lerp(z0, z1, v)); plate(p, Q, 0.16, col, { N, inside: c, sink: 0.25 }); for (const u of [0.14, 0.86]) for (const v of [0.14, 0.86]) bolt(p, Q(u, v), 0.16, 0.07, C.light, N); }
+  for (const [a0, a1, z0, z1, col] of [[0.1, 0.95, 1.75, 2.9, C.olive], [1.3, 2.0, 0.9, 1.9, C.rib], [-0.7, -0.1, 3.2, 4.3, C.rib]]) { const Q = (u, v) => on(lerp(a0, a1, u), lerp(z0, z1, v)); plate(p, Q, 0.16, col, { N, inside: c, sink: 0.25 }); for (const u of [0.14, 0.86]) for (const v of [0.14, 0.86]) bolt(p, Q(u, v), 0.16, 0.07, C.light, N); }
   // the mounts into the hull
   box(p, [2.55 * s, HY - 0.3, -4.9], [1.0, 0.8, 0.85], C.dark, { e: 0.3 }); box(p, [2.3 * s, HY + 0.2, -6.0], [0.9, 0.55, 0.6], C.dark, { e: 0.3 });
   box(p, [3.1 * s, HY + 1.0, -4.6], [0.5, 0.35, 0.7], C.rib, { e: 0.3 });
@@ -293,15 +314,15 @@ function ring2(p, c, R, a, col, M) { torus(p, c, R, a, col, { M, nu: 32, nt: 8 }
 // ---- the door at the back: a housing, an arched frame, the leaf, a lamp over it
 const DZ = -6.95, SILL = HY - 2.0;
 G('door', (p) => {
-  box(p, [0, HY - 0.55, -6.3], [1.5, 1.6, 0.55], C.hull, { e: 0.3 });
+  box(p, [0, HY - 0.55, -6.3], [1.5, 1.6, 0.55], C.rustDark, { e: 0.3 });
   const n = 30, pts = [], ups = [];
   for (let k = 0; k <= n; k++) { const f = (k / n) * PI; pts.push([1.4 * sp(Math.cos(f), 0.5), SILL + 3.2 * sp(Math.sin(f), 0.5), DZ]); ups.push([0, 0, 1]); }
   { const fv = p.count, fi = p.idx.length; tubeAlong(p, pts, ups, [0.42, 0.26], C.rib, { nu: 12 }); p.faceOut(fv, fi, [0, HY - 0.4, DZ]); }
   for (let k = 2; k < n - 1; k += 3) ball(p, add(pts[k], [0, 0, -0.42]), 0.065, C.light, { nu: 8, nv: 4 });
-  box(p, [0, HY - 0.5, DZ + 0.05], [1.2, 1.55, 0.14], C.plate, { e: 0.2 }); // the leaf
-  box(p, [0, HY + 0.1, DZ - 0.1], [0.48, 0.2, 0.06], C.light, { e: 0.35 }); // its window
-  box(p, [0, HY - 1.25, DZ - 0.09], [0.95, 0.55, 0.05], C.light, { e: 0.2 }); // its striped sheet
-  box(p, [0.88, HY - 0.35, DZ - 0.1], [0.12, 0.22, 0.06], C.dark, { e: 0.3 }); for (const y of [-0.08, 0.08]) ball(p, [0.88, HY - 0.35 + y, DZ - 0.16], 0.04, C.light, { nu: 8, nv: 4 }); // the lock's buttons
+  box(p, [0, HY - 0.5, DZ + 0.05], [1.2, 1.55, 0.14], C.tan, { e: 0.2 }); // the leaf
+  box(p, [0, HY + 0.1, DZ - 0.1], [0.48, 0.2, 0.06], C.amber, { e: 0.35 }); // its window
+  box(p, [0, HY - 1.25, DZ - 0.09], [0.95, 0.55, 0.05], C.yellow, { e: 0.2 }); // its striped sheet
+  box(p, [0.88, HY - 0.35, DZ - 0.1], [0.12, 0.22, 0.06], C.dark, { e: 0.3 }); for (const y of [-0.08, 0.08]) ball(p, [0.88, HY - 0.35 + y, DZ - 0.16], 0.04, C.amber, { nu: 8, nv: 4 }); // the lock's buttons
   lamp(p, [0, SILL + 3.55, DZ + 0.1], [0.42, 0.24, 0.4], rotY(PI), 2);
   box(p, [0, SILL - 0.14, DZ - 0.05], [1.7, 0.14, 0.6], C.dark, { e: 0.3 }); // the sill
 });
@@ -313,10 +334,10 @@ const CLOSED = !process.argv.includes('--ramp-down');
 const HINGE = [0, SILL, DZ - 0.55], RUN = 5.0, RAMP = CLOSED ? 3.4 : Math.hypot(RUN, SILL), TILT = CLOSED ? PI / 2 - 0.02 : -Math.atan2(SILL, RUN);
 G('ramp', (p) => {
   const a = p.count;
-  box(p, [0, -0.1, -RAMP / 2], [1.18, 0.1, RAMP / 2 + 0.05], C.plate, { e: 0.15 });
+  box(p, [0, -0.1, -RAMP / 2], [1.18, 0.1, RAMP / 2 + 0.05], C.steel, { e: 0.15 });
   for (const s of [-1, 1]) box(p, [1.18 * s, -0.02, -RAMP / 2], [0.1, 0.17, RAMP / 2 + 0.05], C.rib, { e: 0.3 });
   for (let k = 0; k < (CLOSED ? 6 : 9); k++) box(p, [0, 0.01, -0.55 - k * 0.46], [1.05, 0.045, 0.08], C.dark, { e: 0.4, nu: 8, nv: 4 });
-  box(p, [0, -0.05, -RAMP + 0.2], [1.2, 0.12, 0.26], C.light, { e: 0.3 });
+  box(p, [0, -0.05, -RAMP + 0.2], [1.2, 0.12, 0.26], C.yellow, { e: 0.3 });
   if (CLOSED) { // what is seen of it now: its underside - two beams, a riveted sheet, the latch at its top, the hinge's knuckles
     for (const s of [-1, 1]) box(p, [0.62 * s, -0.22, -RAMP / 2], [0.1, 0.08, RAMP / 2 - 0.25], C.rib, { e: 0.3 });
     box(p, [0, -0.21, -RAMP * 0.52], [0.36, 0.05, 0.7], C.light, { e: 0.25 }); for (const x of [-0.26, 0.26]) for (const z of [-0.6, 0.6]) ball(p, [x, -0.27, -RAMP * 0.52 + z], 0.05, C.light, { nu: 8, nv: 4 });
@@ -336,30 +357,31 @@ for (const [name, s, z] of [['leg_fl', 1, 3.6], ['leg_fr', -1, 3.6], ['leg_bl', 
     const d = z > 0 ? -1 : 1, A = 2.74 * s, knee = H(A, z + d * 1.25, 0.34), ankle = H(A, z + d * 2.15, 0.32), ft = SZ(A, z + d * 2.75);
     const well = (u, v) => SZ(A + lerp(-0.2, 0.2, u), z + d * lerp(0.3, 3.6, v)); plate(p, well, 0.08, C.dark, { nu: 6, nv: 10 });
     box(p, hip, [0.62, 0.5, 0.66], C.dark, { e: 0.3 });
-    beam(p, hip, knee, 0.3, 0.3, C.plate, 0.3);
+    beam(p, hip, knee, 0.3, 0.3, C.steel, 0.3);
     { const M = mount(knee); box(p, knee, [0.44, 0.36, 0.48], C.rib, { e: 0.35, M }); cyl(p, add(knee, mv(M, [-0.56, 0, 0])), 0.2, 1.12, C.dark, { M: mm(M, rotZ(-PI / 2)), nu: 12 }); }
-    beam(p, knee, ankle, 0.24, 0.26, C.plate2, 0.3);
-    { const M = mm(mount(ft), rotX(PI)), c = lift(ft, 0.52); box(p, lift(ft, 0.3), [0.5, 0.2, 0.6], C.plate, { e: 0.35, M }); const fv = p.count, fi = p.idx.length; lathe(p, c, [[0, 0], [0.92, 0], [0.98, 0.06], [0.72, 0.36], [0.6, 0.4], [0, 0.4]], C.rib, { nu: 4, zs: 1.12, M: mm(M, rotY(PI / 4)) }); p.faceOut(fv, fi, lift(ft, 0.32)); }
+    beam(p, knee, ankle, 0.24, 0.26, C.steelDark, 0.3);
+    { const M = mm(mount(ft), rotX(PI)), c = lift(ft, 0.52); box(p, lift(ft, 0.3), [0.5, 0.2, 0.6], C.steel, { e: 0.35, M }); const fv = p.count, fi = p.idx.length; lathe(p, c, [[0, 0], [0.92, 0], [0.98, 0.06], [0.72, 0.36], [0.6, 0.4], [0, 0.4]], C.rib, { nu: 4, zs: 1.12, M: mm(M, rotY(PI / 4)) }); p.faceOut(fv, fi, lift(ft, 0.32)); }
     for (const v of [0.45, 0.75]) { const q = SZ(A, z + d * lerp(0.3, 3.6, v) - d * 0.2), M = mount(q); box(p, lift(q, 0.3), [0.5, 0.36, 0.09], C.dark, { e: 0.3, M }); } // the clamps that hold it up
   }, { at: hip }); continue; }
   G(name, (p) => {
     const knee = [hip[0] + 0.75 * s, 1.35, z + 0.1], ankle = [knee[0] + 0.1 * s, 0.5, z];
     box(p, hip, [0.62, 0.5, 0.66], C.dark, { e: 0.3 });
-    beam(p, hip, knee, 0.3, 0.36, C.plate, 0.3);
+    beam(p, hip, knee, 0.3, 0.36, C.steel, 0.3);
     box(p, knee, [0.44, 0.4, 0.5], C.rib, { e: 0.35 }); cyl(p, add(knee, [0, 0, -0.56]), 0.2, 1.12, C.dark, { M: rotX(PI / 2), nu: 12 });
-    beam(p, knee, ankle, 0.24, 0.28, C.plate2, 0.3);
-    box(p, [ankle[0], 0.52, z], [0.52, 0.2, 0.62], C.plate, { e: 0.35 });
+    beam(p, knee, ankle, 0.24, 0.28, C.steelDark, 0.3);
+    box(p, [ankle[0], 0.52, z], [0.52, 0.2, 0.62], C.steel, { e: 0.35 });
     { const fv = p.count, fi = p.idx.length; lathe(p, [ankle[0], 0, z], [[0, 0], [0.92, 0], [0.98, 0.06], [0.72, 0.36], [0.6, 0.4], [0, 0.4]], C.rib, { nu: 4, zs: 1.12, M: rotY(PI / 4) }); p.faceOut(fv, fi, [ankle[0], 0.2, z]); }
   }, { at: hip });
 }
 
 // ---- for scale, the study only: a grey figure as tall as Roblin (1.8 m) at the ramp's foot
-if (!GAME) G('figure', (p) => { const x = 2.3, z = HINGE[2] - 3; { const fv = p.count, fi = p.idx.length; capsule(p, [x, 0.3, z], [x, 1.2, z], 0.3, C.light, { nu: 14 }); p.faceOut(fv, fi, [x, 0.75, z]); } ball(p, [x, 1.5, z], 0.3, C.light); });
+if (!GAME) G('figure', (p) => { const x = 2.3, z = HINGE[2] - 3; { const fv = p.count, fi = p.idx.length; capsule(p, [x, 0.3, z], [x, 1.2, z], 0.3, C.figure, { nu: 14 }); p.faceOut(fv, fi, [x, 0.75, z]); } ball(p, [x, 1.5, z], 0.3, C.figure); });
 
 // ------------------------------------------------------------------ write it
 const materials = [
-  { name: 'clay', pbrMetallicRoughness: { baseColorTexture: { index: 0 }, metallicFactor: 0, roughnessFactor: 0.92 } },
-  { name: 'glass', alphaMode: 'BLEND', doubleSided: false, pbrMetallicRoughness: { baseColorFactor: [0.72, 0.8, 0.9, 0.38], metallicFactor: 0, roughnessFactor: 0.25 } },
+  { name: 'matte', pbrMetallicRoughness: { baseColorTexture: { index: 0 }, metallicFactor: 0, roughnessFactor: 0.95 } },
+  { name: 'metal', pbrMetallicRoughness: { baseColorTexture: { index: 0 }, metallicFactor: 0.35, roughnessFactor: 0.5 } }, // (kept low: with no sky to mirror a full metal goes black)
+  { name: 'glass', alphaMode: 'BLEND', doubleSided: false, pbrMetallicRoughness: { baseColorFactor: [0.16, 0.24, 0.46, 0.5], metallicFactor: 0, roughnessFactor: 0.2 } }, // the concept's dark blue pane, the cockpit seen through it
 ];
 for (const j of joints) j.parts = j.parts.filter((q) => q.idx.length);
 saveSoft({ name: 'ship', script: 'build-ship.mjs', joints, materials, palette: pal, scale: 1, outDir });
