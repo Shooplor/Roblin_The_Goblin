@@ -443,6 +443,45 @@ body.noUi .floppy { display: none; }
 .hub-plate .pts.on b { animation: wkRock 1.7s infinite; }
 .hub-plate .lv.up b, .hub-plate .pts.up b { animation: wPop 0.6s steps(7); }
 @keyframes wPop { 0% { transform: scale(2.4) rotate(-8deg); } 100% { transform: scale(1); } }
+/* THE UPGRADES IN THE WACKY YELLOW (the designer, 2026-12-03, on mockup 286: "the design is good"; "make it 40%
+   smaller"; "not really clear what is selected"): a black sheet cut crooked with a yellow one behind it, UPGRADES
+   on a yellow strip over its corner, a red Q to close, every card its own crooked cut and tilt. A card's paper says
+   what it is: YELLOW owned, WHITE can be bought, GREY not yet. THE ONE UNDER THE CURSOR jumps up, grows, gets a
+   white edge and an arrow over it while the others go dark; its name and text are on the strip under the box. */
+.hub-sec.ups { position: relative; z-index: 0; width: auto; margin: calc(22 * var(--u)) 0 0 calc(14 * var(--u)); padding: calc(64 * var(--u)) calc(24 * var(--u)) calc(20 * var(--u)); background: none; border: 0; box-shadow: none; font-family: 'Goblin One', 'Black Ops One', Georgia, serif; transform: rotate(0.7deg); }
+.hub-sec.ups::before { content: ''; position: absolute; inset: 0; z-index: -1; background: #070707; clip-path: polygon(0 5%, 38% 0, 100% 4%, 98.5% 95%, 55% 100%, 1.5% 93%); }
+.hub-sec.ups::after { content: ''; position: absolute; inset: 0; z-index: -2; background: #f6e52e; transform: translate(calc(6 * var(--u)), calc(7 * var(--u))) rotate(0.8deg); clip-path: polygon(1% 6%, 40% 1%, 99% 3%, 100% 95%, 52% 100%, 0 95%); }
+.hub-sec.ups h3 { position: absolute; left: calc(-12 * var(--u)); top: calc(-14 * var(--u)); display: block; margin: 0; padding: calc(8 * var(--u)) calc(22 * var(--u)) calc(9 * var(--u)) calc(18 * var(--u)); background: #f6e52e; color: #0b0a08; font-family: inherit; font-size: calc(28 * var(--u)); letter-spacing: 0.04em; transform: rotate(-3deg); clip-path: polygon(0 4%, 100% 0, 98% 94%, 2% 100%); }
+.hub-sec.ups .skills { display: flex; gap: calc(12 * var(--u)); }
+.hub-sec.ups .skill { --r: -2.5deg; --y: 0px; --cp: polygon(3% 2%, 98% 0, 100% 97%, 0 100%); position: relative; display: block; width: calc(84 * var(--u)); padding: 0; overflow: visible; background: none; border: 0; color: #0b0a08; font-family: inherit; transform: rotate(var(--r)) translateY(var(--y)); transition: transform 0.1s steps(2), filter 0.1s steps(2); }
+.hub-sec.ups .skill:nth-child(5n + 2) { --r: 1.8deg; --y: calc(4 * var(--u)); --cp: polygon(0 0, 100% 3%, 97% 100%, 2% 96%); }
+.hub-sec.ups .skill:nth-child(5n + 3) { --r: -1deg; --y: calc(-2 * var(--u)); --cp: polygon(2% 3%, 100% 0, 98% 98%, 0 95%); }
+.hub-sec.ups .skill:nth-child(5n + 4) { --r: 2.6deg; --y: calc(3 * var(--u)); --cp: polygon(0 2%, 96% 0, 100% 100%, 4% 97%); }
+.hub-sec.ups .skill:nth-child(5n + 5) { --r: -2deg; --y: calc(-1 * var(--u)); --cp: polygon(4% 0, 100% 4%, 96% 96%, 0 100%); }
+.hub-sec.ups .skill .pp { display: block; padding: calc(6 * var(--u)) calc(6 * var(--u)) 0; background: #6d685b; clip-path: var(--cp); }
+.hub-sec.ups .skill.can .pp { background: #f7f3e8; }
+.hub-sec.ups .skill.owned .pp { background: #f6e52e; }
+.hub-sec.ups .skill .pic { display: block; height: calc(58 * var(--u)); border: 0; background: repeating-linear-gradient(-45deg, #2a2822 0 calc(7 * var(--u)), #38352c calc(7 * var(--u)) calc(14 * var(--u))); clip-path: polygon(0 3%, 100% 0, 98% 100%, 2% 96%); }
+.hub-sec.ups .skill .tag { position: static; display: block; padding: calc(7 * var(--u)) 0 calc(9 * var(--u)); background: none; color: inherit; font-size: calc(11 * var(--u)); letter-spacing: 0.01em; line-height: 1; text-align: center; white-space: nowrap; }
+.hub-sec.ups .skill.off .tag { color: #1d1b15; }
+.hub-sec.ups .skill .cost { right: calc(-7 * var(--u)); top: calc(-8 * var(--u)); gap: calc(3 * var(--u)); padding: calc(4 * var(--u)) calc(5 * var(--u)); background: #070707; transform: rotate(6deg); clip-path: polygon(3% 0, 100% 8%, 96% 100%, 0 90%); }
+.hub-sec.ups .skill .cost i { width: calc(18 * var(--u)); height: calc(14 * var(--u)); filter: none; }
+.hub-sec.ups .skill.off .cost i { opacity: 0.45; }
+.hub-sec.ups .skill .own { position: absolute; left: calc(-4 * var(--u)); right: calc(-4 * var(--u)); top: calc(24 * var(--u)); padding: calc(5 * var(--u)) 0 calc(6 * var(--u)); background: #070707; color: #f6e52e; font-size: calc(11 * var(--u)); letter-spacing: 0.05em; line-height: 1; text-align: center; transform: rotate(-9deg); clip-path: polygon(0 8%, 100% 0, 99% 92%, 1% 100%); }
+/* the one under the cursor */
+.hub-sec.ups .skills:hover .skill:not(:hover) { filter: brightness(0.62); }
+.hub-sec.ups .skill:hover, .hub-sec.ups .skill:focus-visible { z-index: 2; background: none; outline: none; transform: rotate(calc(var(--r) - 5deg)) translateY(calc(-13 * var(--u))) scale(1.24); filter: drop-shadow(calc(3 * var(--u)) 0 0 #fff) drop-shadow(calc(-3 * var(--u)) 0 0 #fff) drop-shadow(0 calc(3 * var(--u)) 0 #fff) drop-shadow(0 calc(-3 * var(--u)) 0 #fff); }
+.hub-sec.ups .skill:hover::before { content: ''; position: absolute; left: 50%; top: calc(-27 * var(--u)); margin-left: calc(-10 * var(--u)); border: calc(10 * var(--u)) solid transparent; border-top: calc(13 * var(--u)) solid #f6e52e; border-bottom: 0; animation: selBob 0.5s steps(3) infinite; }
+@keyframes selBob { 50% { transform: translateY(calc(5 * var(--u))); } }
+.hub-sec.ups .note { margin: calc(15 * var(--u)) 0 0; color: #fff; font-size: calc(11 * var(--u)); letter-spacing: 0.03em; line-height: 1; white-space: nowrap; }
+.hub-sec.ups .ups-back, .hub-sec.ups .ups-back:hover, .hub-sec.ups .ups-back:focus-visible { position: absolute; right: calc(-14 * var(--u)); top: calc(-15 * var(--u)); width: calc(46 * var(--u)); height: calc(46 * var(--u)); margin: 0; padding: 0; background: #e0352b; border: 0; color: #fff; font: 400 calc(26 * var(--u)) / 1 'Goblin One', Georgia, serif; letter-spacing: 0; outline: none; transform: rotate(6deg); clip-path: polygon(4% 0, 100% 5%, 95% 100%, 0 94%); }
+.hub-sec.ups .ups-back:hover, .hub-sec.ups .ups-back:focus-visible { transform: rotate(-4deg) scale(1.15); filter: brightness(1.2); }
+.hub-tip { width: calc(330 * var(--u)); padding: calc(13 * var(--u)) calc(20 * var(--u)) calc(16 * var(--u)); background: #070707; border: 0; box-shadow: none; font-family: 'Goblin One', 'Black Ops One', Georgia, serif; transform: rotate(-1.4deg); clip-path: polygon(0 5%, 100% 0, 98.5% 100%, 1.5% 93%); }
+.hub-tip .nm { color: #f6e52e; font-size: calc(21 * var(--u)); letter-spacing: 0.04em; }
+.hub-tip .tx { margin-top: calc(8 * var(--u)); color: #fff; font-size: calc(13 * var(--u)); letter-spacing: 0.02em; line-height: 1.3; }
+.hub-tip .tx i { color: #b9b4a4; }
+.hub-tip .ft { margin-top: calc(9 * var(--u)); font-size: calc(13 * var(--u)); letter-spacing: 0.04em; }
+.hub-tip .ft b { color: #f6e52e; }
 .subt { --u: min(calc(100vw / 2000), calc(100vh / 1125)); position: absolute; left: 50%; top: 50%; z-index: 9; pointer-events: none; transform: translate(-50%, -100%); }
 .subt[hidden] { display: none; }
 .subt b { display: block; padding: calc(13 * var(--u)) calc(32 * var(--u)) calc(15 * var(--u)); background: #070707; color: #fff; font: 400 calc(32 * var(--u)) / 1 'Goblin One', 'Black Ops One', Georgia, serif; letter-spacing: 0.05em; white-space: nowrap; clip-path: polygon(0 4%, 100% 10%, 99% 88%, 1% 100%); animation: wbRock 2.3s infinite; }

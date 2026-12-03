@@ -23,7 +23,7 @@ export const BINDINGS = {
   // in the ship: E / Square works the spot he stands at; Esc / O goes back out of what is open; the planet is
   // picked with the mouse, or X / Square (the designer, 2026-12-03: Square is the controller's E)
   use: ['KeyE', 'Pad2'],
-  back: ['Escape', 'Pad1'],
+  back: ['Escape', 'KeyQ', 'Pad1'], // (Q: the red Q on the ship's boxes)
   pick: ['Mouse0', 'Pad0', 'Pad2', 'Enter'],
   // the planets, one at a time: the last / the next (the designer, 2026-12-03: "A and D prompts"; the controller's arrows)
   prev: ['KeyA', 'ArrowLeft', 'Pad14'], next: ['KeyD', 'ArrowRight', 'Pad15'],

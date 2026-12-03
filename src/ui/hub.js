@@ -78,9 +78,10 @@ export class Hub {
       this.h.onHover?.();
       this.tip.innerHTML = `<div class="nm">${name}</div><div class="tx">${text}</div><div class="ft">${foot()}</div>`;
       this.tip.hidden = false;
-      const r = tile.getBoundingClientRect(), s = this.side.getBoundingClientRect(), g = this.root.getBoundingClientRect();
-      this.tip.style.left = Math.round(s.right - g.left + 14) + 'px';
-      this.tip.style.top = Math.round(r.top - g.top) + 'px';
+      const r = tile.getBoundingClientRect(), s = this.ups.getBoundingClientRect(), g = this.root.getBoundingClientRect();
+      // (under the box, below its card)
+      this.tip.style.left = Math.round(r.left - g.left) + 'px';
+      this.tip.style.top = Math.round(s.bottom - g.top + 2) + 'px';
     });
     tile.addEventListener('pointerleave', () => { this.tip.hidden = true; });
   }
@@ -140,21 +141,23 @@ export class Hub {
     const p = this.p;
     this.plateOf(p);
     const U = this.ups;
-    U.replaceChildren(el('h3', '', 'UPGRADES<span>One skill point a level. Kept for good.</span>'));
+    U.replaceChildren(el('h3', '', 'UPGRADES'));
     const grid = el('div', 'skills');
     for (const [sid, S] of Object.entries(CONFIG.progress.skills)) {
       const why = skillProblem(CONFIG, p, sid), b = el('button', 'skill' + (why === 'owned' ? ' owned' : why ? ' off' : ' can'));
       b.type = 'button'; b.id = 'skill-' + sid;
       // (its picture: an empty frame until the designer paints the upgrades' icons)
-      b.append(el('div', 'pic'), el('span', 'tag', skillTag(S)), el('span', 'cost', why === 'owned' ? '' : '<i></i>'.repeat(S.cost)), el('span', 'nm', S.name.toUpperCase()));
+      // (the card: a sheet of cut paper - .pp - with the picture and what it gives; its price on a tab at its corner, or OWNED
+      // slapped across it. Its name is in the box under the cards: at this size it cannot be read on the card)
+      b.append(el('span', 'pp', `<i class="pic"></i><span class="tag">${skillTag(S)}</span>`), why === 'owned' ? el('span', 'own', 'OWNED') : el('span', 'cost', '<i></i>'.repeat(S.cost)));
       const needs = (S.needs || []).map((n) => CONFIG.progress.skills[n].name).join(', ');
       this.hover(b, S.name.toUpperCase(), S.text + (needs ? ` <i>Needs: ${needs}.</i>` : ''), () => (skillProblem(CONFIG, this.p, sid) === 'owned' ? '<b class="ok">OWNED</b>' : `<b>${S.cost} SKILL ${S.cost > 1 ? 'POINTS' : 'POINT'}</b>`));
       b.addEventListener('click', (e) => { e.currentTarget.blur(); if (skillProblem(CONFIG, this.p, sid)) { this.h.onDeny?.(); return; } if (this.h.onBuySkill(sid)) { this.fill(); this.flash('skill-' + sid); } });
       grid.append(b);
     }
-    const back = this.btn('BACK', 'ups-back', () => this.h.onUpgradesBack?.(), 'hubUpgradesBack');
+    const back = this.btn('Q', 'ups-back', () => this.h.onUpgradesBack?.(), 'hubUpgradesBack');
     back.addEventListener('pointerenter', () => this.h.onHover?.());
-    U.append(grid, back);
+    U.append(grid, el('p', 'note', 'One skill point a level. Kept for good.'), back);
   }
   // a bought upgrade flashes
   flash(id) { const e = document.getElementById(id); if (!e) return; e.classList.remove('flash'); void e.offsetWidth; e.classList.add('flash'); }
