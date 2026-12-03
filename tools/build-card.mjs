@@ -149,8 +149,25 @@ const materials = [
   { name: 'art', pbrMetallicRoughness: { metallicFactor: 0, roughnessFactor: 0.8 } },
   { name: 'glow', pbrMetallicRoughness: { baseColorFactor: [0.9, 0.5, 0.1, 1], metallicFactor: 0, roughnessFactor: 1 }, emissiveFactor: [0.85, 0.4, 0.05] },
 ];
-const child = (name, part) => ({ name, parent: 'card', at: [0, 0, 0], parts: [part] });
-const tris = saveSoft({ name: 'card', script: 'build-card.mjs', materials, palette: pal, scale: 1, outDir, external: GAME, joints: [{ name: 'card', parent: null, at: [0, 0, 0], parts: [] }, child('card_back', back), child('card_frame', frame), child('card_print', print), child('card_art', art), child('card_badge', badge), child('card_tag', tag), child('card_glow', glow), child('card_check', check)] });
+const child = (name, part, at = [0, 0, 0]) => ({ name, parent: 'card', at, parts: [part] });
+check.shift([0, HH, 0]); // the tick's badge grows from its own middle (its joint is there)
+
+// ------------------------------------------------------------------ how it moves (the shape approved 2026-12-03; every number the programmer's)
+// deal: it comes up from below with its back to us and turns round; focus: it lifts towards us and its edge lights;
+// hover: it rocks while in focus (a loop, from focus's last pose); choose: from focus, a squeeze, a punch, the tick pops;
+// drop: one not chosen tips back and falls away. The game holds them at its 12 poses a second.
+const ease = (t) => { t = clamp(t); return t * t * (3 - 2 * t); }, over = (t) => { t = clamp(t); return 1 + 2.7 * (t - 1) ** 3 + 1.7 * (t - 1) ** 2; }; // (over: past its end and back)
+const GONE = [0.001, 0.001, 0.001], S = (k) => [k, k, k], TAU = Math.PI * 2;
+const FOCUS = { up: 0.05, near: 0.14, big: 1.07, lean: -0.03 };
+const pose = (card, glowS, checkS) => ({ card, card_glow: { s: glowS }, card_check: { s: checkS } });
+const CLIPS = [
+  { name: 'deal', duration: 0.6, fps: 30, pose: (t) => { const k = over(t / 0.45), w = t > 0.45 ? 0.035 * Math.sin(((t - 0.45) / 0.15) * TAU) * (1 - (t - 0.45) / 0.15) : 0.12 * Math.sin((t / 0.45) * TAU) * (1 - t / 0.45); return pose({ p: [0, -1.7 * (1 - k), 0], r: [0, Math.PI * (1 - ease(t / 0.4)), w], s: S(0.75 + 0.25 * k) }, GONE, GONE); } },
+  { name: 'focus', duration: 0.25, fps: 30, pose: (t) => { const u = over(t / 0.2); return pose({ p: [0, FOCUS.up * u, FOCUS.near * u], r: [0, 0, FOCUS.lean * u], s: S(1 + (FOCUS.big - 1) * u) }, t <= 0 ? GONE : S(0.975 + 0.025 * clamp(u)), GONE); } },
+  { name: 'hover', duration: 1.6, fps: 30, loop: true, pose: (t) => { const a = (t / 1.6) * TAU; return pose({ p: [0, FOCUS.up + 0.02 * Math.sin(a), FOCUS.near], r: [0, 0.1 * Math.sin(a), FOCUS.lean + 0.025 * Math.sin(a + 1) - 0.025 * Math.sin(1)], s: S(FOCUS.big) }, S(1), GONE); } },
+  { name: 'choose', duration: 0.5, fps: 30, pose: (t) => { const s = t < 0.1 ? FOCUS.big - 0.11 * ease(t / 0.1) : t < 0.3 ? 0.96 + 0.2 * over((t - 0.1) / 0.2) : 1.16 - 0.06 * ease((t - 0.3) / 0.2); return pose({ p: [0, FOCUS.up, FOCUS.near], r: [0, 0, FOCUS.lean * (1 - ease(t / 0.3)) + 0.05 * Math.sin(clamp((t - 0.1) / 0.25) * Math.PI)], s: S(s) }, S(1), t < 0.18 ? GONE : S(Math.max(0.001, over((t - 0.18) / 0.2)))); } },
+  { name: 'drop', duration: 0.45, fps: 30, pose: (t) => { const e = (t / 0.45) ** 2; return pose({ p: [0, -1.9 * e, 0], r: [0.8 * e, 0, 0.35 * e], s: S(1 - 0.25 * e) }, GONE, GONE); } },
+];
+const tris = saveSoft({ name: 'card', script: 'build-card.mjs', materials, palette: pal, scale: 1, outDir, external: GAME, joints: [{ name: 'card', parent: null, at: [0, 0, 0], parts: [] }, child('card_back', back), child('card_frame', frame), child('card_print', print), child('card_art', art), child('card_badge', badge), child('card_tag', tag), child('card_glow', glow), child('card_check', check, [0, -HH, 0])], clips: CLIPS });
 console.log(`the pictures a card brings: print ${PRINT_PX.join(' x ')} px over the whole front, art ${ART_PX.join(' x ')} px (4:3)`);
 
 // ------------------------------------------------------------------ the study: three stand-in cards and the views
@@ -201,6 +218,9 @@ if (!GAME) {
     c4_states: { w: 420, h: 600, views: [[N('idle'), 0, { ...base, tex: tex(CARDS[1]) }], [N('in focus: lifted, amber edge'), 0, { ...base, tex: tex(CARDS[1]), hide: ['card_check'], dist: 4, bloom }], [N('chosen: the tick'), 0, { ...base, tex: tex(CARDS[1]), hide: [], dist: 4, bloom }]] },
     turn: { w: 420, h: 560, nums: [n], labels: ['turning'], more: [{ ...base, pitch: 0.08 }] },
   };
+  // the clips' GIFs: node tools/render-study.mjs card 1 --clips (front, side, from above)
+  const CN = Number(process.env.CLIPNUM || 306), cm = { ...base, tex: tex(CARDS[1]), hide: [], dist: 7, bloom: undefined };
+  fs.writeFileSync(path.join(outDir, 'clips.json'), JSON.stringify([['deal', 3], ['focus', 4], ['hover', 0], ['choose', 3], ['drop', 3]].map(([name, slow], k) => { const c = CLIPS.find((q) => q.name === name); return { num: CN + k * 2, name, duration: c.duration, loop: !!c.loop, ...(slow ? { slow } : {}), more: cm }; }), null, 1));
   fs.writeFileSync(path.join(outDir, 'views.json'), JSON.stringify(views, null, 1));
   console.log(`${tris} triangles; pictures ${NUM}-${n}: SHOTS=${Object.keys(views).filter((k) => k !== 'turn').join(',')} node tools/render-study.mjs card 1 --gif`);
 }
