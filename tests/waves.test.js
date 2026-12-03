@@ -110,3 +110,19 @@ test('hurtPlayer_blows_takeHealth_safeForAMoment_theLastKills', () => {
   stepHealth(p, 0.5); assert.equal(p.dead, 0.5);
   assert.equal(hurtPlayer(p, 1, P), null, 'the dead are not hurt again');
 });
+
+test('swarm_fewHoles_eachGivesManyBugs_outOfItsOwnMouth', () => {
+  const E = createEnemies(N), Wv = createWaves('story'), rng = createRng(5), spawns = [];
+  for (let t = 0; t < 60 && Wv.cleared < 1; t += dt) {
+    stepWaves(Wv, E, dt, V);
+    for (const e of stepEnemies(E, { x: 0, z: 0, dead: -1 }, dt, N, A, rng)) if (e.what === 'spawn') spawns.push(e);
+    for (const e of E.list) if (!e.under && e.rise <= 0) hurtEnemy(e, 99, 0, 1, 0, N);
+  }
+  const w = waveOf(1, V);
+  assert.equal(spawns.length, w.total, 'the whole wave came');
+  assert.equal(E.holes.length, Math.ceil(w.total / w.swarm), 'one hole a swarm, no more');
+  for (const s of spawns) {
+    const near = Math.min(...E.holes.map((h) => Math.hypot(s.e.x - h.x, s.e.z - h.z)));
+    assert.ok(near <= N.burst.hole + 1e-9, 'each comes out of a hole');
+  }
+});

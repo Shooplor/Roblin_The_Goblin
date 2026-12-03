@@ -102,7 +102,9 @@ export const CONFIG = {
     // cell: metres between the painted ground's lines; kinds: what is painted into it (the beginnings of the
     // names in src/world/arena.js - only what lies flat and small: what stands up stays real); shadow: the side
     // of the shadows' picture while it is painted; room: how much brighter than white the picture can hold.
-    paint: { on: true, size: 4096, reach: 3, cell: 0.3, kinds: ['pebble', 'bone', 'rib'], shadow: 4096, room: 2 },
+    // grey: how much of the painted ground's colour is drained (the designer, 2026-12-03: "desaturate the color of the
+    // background image please so that I can see them better" - the gems; 0.5 is the programmer's)
+    paint: { on: true, size: 4096, reach: 3, cell: 0.3, kinds: ['pebble', 'bone', 'rib'], shadow: 4096, room: 2, grey: 0.5 },
     colors: { floor: 0xb5553a, floorPale: 0xd08a5c, floorDark: 0x86382a, scorch: 0x4a2620, rock: 0x8a3f2c, rockDark: 0x5e2a20, bone: 0xe6d9b8, boneDark: 0xa8845e },
     // (past / thick: behind the belt, wherever the picture can still look - the map's corners - more rocks stand,
     // from `front` to `past` metres past the edge, `thick` times as thickly as the belt's back rows: camera.edge)
@@ -185,7 +187,11 @@ export const CONFIG = {
   // and the next wave; total: how many come in wave 1, and how many more in each wave after; atOnce: how many are
   // alive at once in wave 1, more each wave, never more than; every: s between two coming in wave 1, less each
   // wave, never less than. (Wave 1: 8 of them, 6 at once; wave 10: 53, 33 at once.)
-  waves: { story: 10, lead: 1.5, rest: 3.5, total: [8, 5], atOnce: [6, 3, 60], every: [0.9, 0.06, 0.3] },
+  // SINCE THE SWARMS (the designer, 2026-12-03: "more of them should be on the screen at one time"; "make much less
+  // holes but from those holes a lot of enemies should emerge like a swarm of bugs"): every is now s between two
+  // HOLES opening, and swarm how many come out of one hole [wave 1, more each wave, never more than]. (Wave 1: 16 of
+  // them out of 3 holes, 12 at once; wave 10: 88 out of 6 holes, 66 at once.) The programmer's numbers.
+  waves: { story: 10, lead: 1.2, rest: 3.5, total: [16, 8], atOnce: [12, 6, 90], every: [3.2, 0.15, 1.6], swarm: [6, 1, 16] },
   // THE WAVE'S BAR at the top of the picture (the designer, 2026-12-03: "a wacky progress bar which is full and
   // then depletes as we kill enemies"; src/ui/waveBar.js). pop: s it stands big as a wave begins; fill: s the bar
   // takes to fill then; ghost: s a lost piece stands white before it is gone. won: what stands on it when the
@@ -265,7 +271,9 @@ export const CONFIG = {
   // from / inMost: how far out from the middle they land (1 = the picture's edge) while he is nearly whole, and
   // the nearest the middle they ever come; drops / runs: how many drops are flung from a stain and how many run
   // down the glass [from, to]. The programmer's numbers.
-  blood: { size: [1024, 576], seed: 77, perHit: [1, 3], radius: [0.04, 0.085], from: 0.85, inMost: 0.42, drops: [5, 12], runs: [0, 2],
+  // see: how solid it lies on the picture at most (the designer, 2026-12-03: "not transparent at all so they affect
+  // the view": 1 before); thin: how much thinner its middle is than its edges; spikes: how many are flung out of a splat.
+  blood: { size: [1024, 576], seed: 77, perHit: [1, 2], radius: [0.035, 0.07], from: 0.88, inMost: 0.5, drops: [10, 24], runs: [0, 2], spikes: [7, 13], see: 0.55, thin: 0.6,
     colours: { blood: 0x1848e0, dark: 0x0a1c7a, light: 0x3a86ff, shine: 0xc8f4ff } },
 
   // ---------------------------------------------------------------- the two attacks (FIRST GUESSES: src/game/combat.js)
@@ -314,7 +322,9 @@ export const CONFIG = {
   // lunge: the cut launches him forward, a mini dash (the designer, 2026-12-02: "like the attack launched him a bit
   // forward. Not as long as a dash") - dist: m; from / to: s into the swing between which he goes (quick at first,
   // done just before the blow; the programmer's numbers)
-  melee: { range: 2.4, arc: 130, damage: 3, time: 0.4, hitAt: 0.167, rest: 0.08, knock: 9, color: 0xfff1c2, lunge: { dist: 1.2, from: 0.03, to: 0.16 },
+  // rest: THE COOLDOWN, s after a swing ends before the next may start (the designer, 2026-12-03: "The melee strike
+  // shuld have a cooldown now it is too powerful"; 0.08 before; 1.1 is the programmer's: a swing every 1.5 s at most)
+  melee: { range: 2.4, arc: 130, damage: 3, time: 0.4, hitAt: 0.167, rest: 1.1, knock: 9, color: 0xfff1c2, lunge: { dist: 1.2, from: 0.03, to: 0.16 },
     fx: { height: 0.98, ahead: 0.35, size: 2.5, from: 0.4, every: 1 / 12, alpha: 0.85, add: 0.25, tint: 0xfff4e2,
       dust: { at: 0.02, size: 1.25, ahead: -0.25, lift: 0.14, alpha: 0.8, tint: 0xb98258 }, rush: { at: 0.05, wide: 0.75, long: 1.15, ahead: 0.45, height: 0.75, alpha: 0.7 } } },
 
@@ -359,7 +369,13 @@ export const CONFIG = {
       dust: { n: 5, size: 1.1, life: 0.6, alpha: 0.75, tint: 0xb98258 },
       colours: { lip: 0x4a2418, deep: 0x040202, earth: 0x7c3828, dry: 0xc0603f } },
     attack: { time: 0.75, hitAt: 0.34, rest: 0.7, near: 0.15, reach: 0.45, damage: 1 },
-    max: 28, first: 1.5, every: 0.9, speed: 2.6, radius: 0.5, stop: 0.55, hp: 3, turn: 8, steps: 4.33, outside: 9, flash: 0.1, knockStop: 7, fall: 2.4, rounds: 4, skirt: 0.3, seed: 12, colors: { body: 0x6b4a78, head: 0xd8c8a0, flash: 0xffffff } },
+    // swarm: out of one hole (since the designer's "like a swarm of bugs", 2026-12-03) - size: how many when no wave
+    // says; gap: s between two coming out (about); mouth: how far off the hole's middle they come up (of its radius);
+    // spill: m/s they are thrown off the hole as they get out (dying away as a knock does). The programmer's numbers.
+    swarm: { size: 6, gap: 0.16, mouth: 0.85, spill: 3.2 },
+    // speed: 4.1 since 2026-12-03 (the designer: "Enemies should be faster ... now they cant even reach me"; 2.6 before);
+    // steps 5.6: a little slower than the speed asks (6.8: under two poses a round at 12 a second), so the feet slide a hair
+    max: 28, first: 1.5, every: 0.9, speed: 4.1, radius: 0.5, stop: 0.55, hp: 3, turn: 10, steps: 5.6, outside: 9, flash: 0.1, knockStop: 7, fall: 2.4, rounds: 4, skirt: 0.3, seed: 12, colors: { body: 0x6b4a78, head: 0xd8c8a0, flash: 0xffffff } },
 
   // ---------------------------------------------------------------- the loot: gems (src/game/loot.js, src/world/gemView.js)
   // The designer, 2026-12-03: "a collectible 3D gem that the enemies will drop when dying ... 5 variants that will
@@ -381,8 +397,10 @@ export const CONFIG = {
   // [from, to] m, lasting last s; ground - the size (m) of its light on the ground.
   loot: { seed: 4107, chance: 1, kinds: 5, most: 300, from: 0.5, throw: [0.8, 1.9], high: 1.2, fly: 0.6, edge: 1, radius: 0.25, reach: 1.8, take: 0.5,
     pull: { start: 2.5, gain: 40, most: 16 },
-    view: { scale: 1, hover: 0.14, bob: 0.05, bobTime: 1.8, spin: 1.3, tilt: 0.3, tumble: 11, glow: 0.42, lit: 0.6, rough: 0.34, land: 0.25, pulse: 0.35, chest: 0.9, tint: 0x10e070, bright: 0.8, cover: 1,
-      trail: { len: 0.3, segs: 8, wide: 0.22, alpha: 0.9, hot: 0.8 }, under: { size: 1.0, alpha: 0.55, lift: 0.05 }, pop: { size: 1.1, life: 0.2, alpha: 0.9 },
+    // (since 2026-12-03, the designer: "Diamonds should shine brighter, i still do not see them": scale 1.35 (was 1), glow 1.0
+    // (0.42), the light under one 1.7 m and 0.85 (1.0, 0.55) - the programmer's numbers)
+    view: { scale: 1.35, hover: 0.14, bob: 0.05, bobTime: 1.8, spin: 1.3, tilt: 0.3, tumble: 11, glow: 1.0, lit: 0.6, rough: 0.34, land: 0.25, pulse: 0.35, chest: 0.9, tint: 0x10e070, bright: 0.95, cover: 1,
+      trail: { len: 0.3, segs: 8, wide: 0.22, alpha: 0.9, hot: 0.8 }, under: { size: 1.7, alpha: 0.85, lift: 0.05 }, pop: { size: 1.1, life: 0.2, alpha: 0.9 },
       burst: { up: 0.42, flash: 2.0, life: 0.3, ring: 1.9, drops: 12, speed: [1.6, 4.2], rise: [1.5, 4.5], fall: 13, size: [0.1, 0.22], last: [0.35, 0.7], ground: 2.4 } } },
 
   // ---------------------------------------------------------------- the sandstorms (src/game/storm.js, src/world/stormView.js)
@@ -636,7 +654,10 @@ export const CONFIG = {
 
   // ---------------------------------------------------------------- letters and the cursor
   letters: { line: 9, lineSmall: 8, family: 'Jersey 10', wait: 4 }, // (src/core/pixelfont.js)
-  cursor: { scale: 2, fill: '#ded4b8', edge: '#14140f', target: '#e8402c' }, // the game's cursor, drawn in pixels
+  // the game's cursor, drawn in pixels (src/ui/cursor.js). ear: the pointer, a goblin's ear (the designer, 2026-12-03) - its
+  // skin, inside and rim's light; lit: the same over what can be worked. aim: the crosshair in a fight. The colours are the programmer's.
+  cursor: { scale: 2, fill: '#ded4b8', edge: '#14140f', target: '#e8402c',
+    ear: { colors: { fill: '#f6e52e', inner: '#d07a1c', light: '#fff8c8' }, lit: { fill: '#fffbe2', inner: '#f6c02e', light: '#ffffff' } }, aim: { fill: '#fff4b0' } },
 
   // ---------------------------------------------------------------- the sound
   // masterVolume; gap: one sound of a kind at most every so many seconds.
@@ -795,7 +816,9 @@ export const CONFIG = {
       melee2: { name: 'Keen edge II', text: 'The machete\'s cut does another 3% more damage.', cost: 1, needs: ['melee1'], mods: { melee: 0.03 } },
     },
   },
-  ui: { abandonSure: 4 }, // Return to hub asks first: a second click within so many seconds gives the run up
+  // layer: THE MENUS PAINTED UNDER THE LOOK (src/ui/menuLayer.js: the pause menu, the settings, the save slots) - fps:
+  // poses a second they are painted in; most: the canvas's pixels a page pixel, at most. The programmer's numbers.
+  ui: { abandonSure: 4, layer: { fps: 12, most: 1.5 } }, // Return to hub asks first: a second click within so many seconds gives the run up
   look: {
     // the screen transition into a battle and back to the hub (src/ui/blocksWipe.js): the screen into blocks of up
     // to `block` px (at 2000 px wide) and darkened by `dim` over `pixel` s; black squares, `across` to the screen's

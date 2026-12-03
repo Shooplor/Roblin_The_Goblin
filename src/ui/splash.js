@@ -208,12 +208,13 @@ export class Splash {
     this.what = what;
     this.main.hidden = false;
     this.panel.hidden = what === 'menu' || what === 'quit';
-    this.panel.classList.remove('modes');
+    this.panel.classList.remove('modes', 'slotwin');
+    if (what === 'slots' && this.slotNav) this.slotNav.i = 0; // (the first card in focus: a controller starts there)
     this.title.hidden = what === 'mode'; // (the windows take its place)
     this.quitNote.hidden = what !== 'quit';
     this.menu.hidden = what !== 'menu';
     if (what === 'menu') { this.fillMenu(); this.signal?.write(); } // (the name is written in again each time the splash comes up)
-    if (what === 'slots') this.fillSlots(kind);
+    if (what === 'slots') this.fillSlots();
     if (what === 'mode') this.fillMode();
   }
   fillMenu() {
@@ -232,9 +233,48 @@ export class Splash {
   }
   continue() {
     const saves = this.h.saves(), have = saves.map((s, i) => (s ? i : -1)).filter((i) => i >= 0);
-    if (have.length === 1) this.h.onLoad(have[0]); else this.show('slots', 'load');
+    if (have.length === 1) this.h.onLoad(have[0]); else this.show('slots');
   }
-  fillSlots(kind) {
+  // THE SLOTS' WINDOW (the designer, 2026-12-03: "Return the save slots ... right before the camera zooms in to the ship
+  // you choose the slot there, make a simple horizontal wacky rectangular window with three slot cards there and the
+  // ability to choose a slot, to delete an existing slot with right click"): after ENTER SHIP, three cards in a row;
+  // a click (E, the controller's X) picks one - empty: a new game in it, saved: that game - and the camera flies in
+  // (h.onSlot); a RIGHT CLICK on a saved one asks (it turns red: DELETE?), a second right click deletes it; leaving it
+  // or anything else keeps it; the red Q (Q, the circle) goes back to ENTER SHIP. Painted under the look by
+  // src/ui/menuLayer.js: this HTML is unseen and only takes the mouse.
+  fillSlots() {
+    const saves = this.h.saves(), newest = saves.reduce((b, s, i) => (s && (b < 0 || s.at > saves[b].at) ? i : b), -1);
+    const P = this.panel;
+    P.classList.add('slotwin');
+    P.replaceChildren(el('h2', '', 'CHOOSE SLOT'));
+    const list = el('div', 'slots');
+    saves.forEach((sv, i) => {
+      const c = el('button', 'slot', sv ? `SLOT ${i + 1} - LEVEL ${sv.level}` : `SLOT ${i + 1} - EMPTY`);
+      c.type = 'button'; c.id = 'slot' + i; c.dataset.slot = i;
+      if (sv) { c.classList.add('full'); c.dataset.level = sv.level; c.dataset.date = dateText(sv.at); if (sv.thumb) c.dataset.thumb = sv.thumb; if (i === newest) c.classList.add('last'); }
+      c.addEventListener('pointerenter', () => { if (this.slotNav) this.slotNav.i = i; });
+      c.addEventListener('pointerleave', () => this.undoom());
+      c.addEventListener('click', () => {
+        if (c.classList.contains('doom')) { this.undoom(); this.h.onClick?.(); return; } // (asked to delete: a click keeps it)
+        this.h.onClick?.(); this.h.onSlot?.(i);
+      });
+      c.addEventListener('contextmenu', (e) => {
+        e.preventDefault();
+        if (!sv) { this.h.onDeny?.(); return; }
+        if (c.classList.contains('doom')) { this.h.onDelete(i); this.fillSlots(); return; }
+        this.undoom(); c.classList.add('doom'); this.h.onDeny?.();
+      });
+      list.append(c);
+    });
+    const q = el('button', 'slotq', 'Q'); q.type = 'button'; q.id = 'slotBack';
+    q.addEventListener('pointerenter', () => { this.qHot = true; }); q.addEventListener('pointerleave', () => { this.qHot = false; });
+    q.addEventListener('click', () => { this.h.onClick?.(); this.qHot = false; this.show('menu'); });
+    P.append(list, q);
+  }
+  undoom() { this.panel.querySelectorAll('.slot.doom').forEach((c) => c.classList.remove('doom')); }
+  // a slot picked: the window and the button go (the camera flies; the name fades with it)
+  away() { this.panel.hidden = true; this.menu.hidden = true; }
+  fillSlotsOld(kind) {
     const saves = this.h.saves(), newest = saves.reduce((b, s, i) => (s && (b < 0 || s.at > saves[b].at) ? i : b), -1);
     const P = this.panel;
     P.replaceChildren(el('h2', '', kind === 'new' ? 'CHOOSE MEMORY SLOT' : 'CHOOSE SURVIVAL'));

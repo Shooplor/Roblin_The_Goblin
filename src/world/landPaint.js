@@ -71,6 +71,9 @@ export function paintLand(renderer, arena, A, G, lights, SH) {
   renderer.setRenderTarget(before);
   let brightest = 0;
   for (let i = 0; i < bytes.length; i += 64) brightest = Math.max(brightest, bytes[i], bytes[i + 1], bytes[i + 2]); // (every 16th pixel: enough to see it overflow)
+  // the ground's colour drained by P.grey (the designer, 2026-12-03: "desaturate the color of the background image please
+  // so that I can see them better" - the gems): every pixel moved towards its own grey
+  if (P.grey > 0) for (let i = 0; i < bytes.length; i += 4) { const y = 0.3 * bytes[i] + 0.59 * bytes[i + 1] + 0.11 * bytes[i + 2]; for (let c = 0; c < 3; c++) bytes[i + c] += (y - bytes[i + c]) * P.grey; }
   target.dispose();
   if (sun) { sun.shadow.dispose(); }
   depth.dispose();
@@ -95,6 +98,9 @@ export function paintLand(renderer, arena, A, G, lights, SH) {
     for (let i = 0; i < 6; i++) (inside ? inIdx : outIdx).push(src[q + i]);
   }
   far.setIndex(outIdx);
+  // (the ground past the picture drained the same, so no seam shows where the picture ends)
+  const col = far.attributes.color;
+  if (col && P.grey > 0) for (let i = 0; i < col.count; i++) { const r = col.getX(i), g = col.getY(i), b = col.getZ(i), y = 0.3 * r + 0.59 * g + 0.11 * b; col.setXYZ(i, r + (y - r) * P.grey, g + (y - g) * P.grey, b + (y - b) * P.grey); }
   const near = new THREE.BufferGeometry(), pos = far.attributes.position, uv = new Float32Array(pos.count * 2), up = new Float32Array(pos.count * 3);
   for (let i = 0; i < pos.count; i++) { uv[i * 2] = (pos.getX(i) + half) / (2 * half); uv[i * 2 + 1] = (half - pos.getZ(i)) / (2 * half); up[i * 3 + 1] = 1; }
   near.setAttribute('position', pos);

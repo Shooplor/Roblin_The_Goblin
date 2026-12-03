@@ -13,13 +13,14 @@
 //   e: { id, x, z, yaw, hp, flash (s left of its hit flash), vx, vz (a knock, dying away), dead (s since
 //        it died, or -1: alive), phase (its walk), rise (s still to go of its climb out of the ground: it
 //        stands where its hole is), under (still under the ground: nothing can hit it) }
+//   nests: the swarms still coming out of a hole - { hole (h), left (how many still to come), t (s until the next) }
 //   h: { id, x, z, age (s since it broke open), out (s since it began to fill up, or -1: it stays) }
 //   N: CONFIG.enemies, A: CONFIG.arena
 import { damp, angleDelta } from '../core/math.js';
 import { keepOff, steerRound } from './ground.js';
 
 export function createEnemies(N) {
-  return { list: [], next: N.first, id: 0, holes: [], hid: 0 };
+  return { list: [], next: N.first, id: 0, holes: [], hid: 0, nests: [] };
 }
 
 // can it be hit: alive, and no longer under the ground
@@ -42,11 +43,19 @@ export function burstSpot(E, p, N, A, rng, solids = []) {
   return last || [p.x > 0 ? -hx : hx, p.z > 0 ? -hz : hz];
 }
 
-// One more: it breaks out of the ground (its hole is left there) and takes N.burst.time s to climb out
-export function spawnEnemy(E, N, A, rng, p = { x: 0, z: 0 }, solids = []) {
-  const B = N.burst, [x, z] = burstSpot(E, p, N, A, rng, solids);
-  const e = { id: E.id++, x, z, yaw: Math.atan2(p.x - x, p.z - z), hp: N.hp, flash: 0, vx: 0, vz: 0, dead: -1, phase: rng.next(), rise: B.time, under: true, atk: -1, wait: 0 };
+// One more: it breaks out of the ground (its hole is left there) and takes N.burst.time s to climb out.
+// from: a hole already open (a swarm's, N.swarm): it comes out of that one, a little off its middle, and once out
+// it spills away from the hole (N.swarm.spill m/s, dying away as a knock does); no new hole is made.
+export function spawnEnemy(E, N, A, rng, p = { x: 0, z: 0 }, solids = [], from = null) {
+  const B = N.burst;
+  let x, z, vx = 0, vz = 0;
+  if (from) {
+    const a = rng.range(0, Math.PI * 2), r = rng.range(0.15, 1) * B.hole * (N.swarm?.mouth ?? 0.8), out = N.swarm?.spill ?? 0;
+    x = from.x + Math.cos(a) * r; z = from.z + Math.sin(a) * r; vx = Math.cos(a) * out; vz = Math.sin(a) * out;
+  } else [x, z] = burstSpot(E, p, N, A, rng, solids);
+  const e = { id: E.id++, x, z, yaw: Math.atan2(p.x - x, p.z - z), hp: N.hp, flash: 0, vx, vz, dead: -1, phase: rng.next(), rise: B.time, under: true, atk: -1, wait: 0 };
   E.list.push(e);
+  if (from) return e;
   E.holes.push({ id: E.hid++, x, z, age: 0, out: -1 });
   // (more holes than may stay: the oldest that still stays begins to fill up)
   const stay = E.holes.filter((h) => h.out < 0);
@@ -67,15 +76,32 @@ export function bellyOf(e, N) {
 export const aliveOf = (E) => E.list.reduce((n, e) => n + (e.dead < 0 ? 1 : 0), 0);
 export function stepEnemies(E, p, dt, N, A, rng, solids = []) {
   const events = [], AT = N.attack, pAlive = !(p.dead >= 0);
+  // THE SWARMS (the designer, 2026-12-03: "make much less holes but from those holes a lot of enemies should emerge
+  // like a swarm of bugs"): every E.every s a hole breaks open and the first comes out of it; the rest of its swarm
+  // (E.swarm, or N.swarm.size: how many a hole gives) follow out of the same hole, one every N.swarm.gap s - never
+  // more alive at once than E.max. A swarm's members are the wave's (E.left counts them down as they come out).
   E.next -= dt;
-  const alive = aliveOf(E);
+  E.nests ??= [];
+  let alive = aliveOf(E);
+  const most = E.max ?? N.max, SW = N.swarm;
   if (E.next <= 0) {
     E.next = E.every ?? N.every;
-    if (alive < (E.max ?? N.max) && (E.left ?? 1) > 0) {
+    const free = (E.left ?? Infinity) - E.nests.reduce((n, s) => n + s.left, 0);
+    if (alive < most && free > 0) {
       if (E.left != null) E.left--;
-      events.push({ what: 'spawn', e: spawnEnemy(E, N, A, rng, p, solids) });
+      events.push({ what: 'spawn', e: spawnEnemy(E, N, A, rng, p, solids), hole: true }); alive++;
+      const n = SW ? Math.min(free, E.swarm ?? SW.size) : 1;
+      if (n > 1) E.nests.push({ hole: E.holes[E.holes.length - 1], left: n - 1, t: SW.gap });
     }
   }
+  for (const s of E.nests) {
+    s.t -= dt;
+    if (s.t > 0 || alive >= most) continue;
+    s.t = SW.gap * rng.range(0.5, 1.5); s.left--;
+    if (E.left != null) E.left--;
+    events.push({ what: 'spawn', e: spawnEnemy(E, N, A, rng, p, solids, s.hole) }); alive++;
+  }
+  if (E.nests.some((s) => s.left <= 0)) E.nests = E.nests.filter((s) => s.left > 0);
   // the holes: each a little older; one that fills up is gone when it is full
   for (const h of E.holes) { h.age += dt; if (h.out >= 0) h.out += dt; }
   if (E.holes.some((h) => h.out >= N.burst.close)) E.holes = E.holes.filter((h) => h.out < N.burst.close);

@@ -41,7 +41,8 @@ const LooksShader = {
     harm: { value: new THREE.Vector3(0, 0, 0) },        // how broken the screen is (0..1), a blow just taken (1 -> 0), the run's own number (where its dead lines lie)
     harmA: { value: new THREE.Vector4(70, 5, 0.3, 0.3) }, // the tears' furthest jump (pixels), the colours apart (pixels), the snow, the rolling bar's dark
     harmB: { value: new THREE.Vector2(0.4, 0.15) },     // how much colour drains, how much it flickers
-    blood: { value: null },                  // his blood on the glass (src/fx/screenBlood.js)
+    blood: { value: null },
+    bloodSee: { value: 1 },                  // how solid the blood lies at most (CONFIG.blood.see)                  // his blood on the glass (src/fx/screenBlood.js)
   },
   vertexShader: /* glsl */`
     varying vec2 vUv;
@@ -56,6 +57,7 @@ const LooksShader = {
     uniform vec3 harm;
     uniform vec4 harmA;
     uniform sampler2D blood;
+    uniform float bloodSee;
     varying vec2 vUv;
 
     vec2 heat; // (the heat's shimmer: how far this dot of the picture is pushed aside, for every reading of it)
@@ -121,12 +123,7 @@ const LooksShader = {
         c = mix(c, vec3(snow), clamp((harmA.z * kk * kk + 0.35 * hh) * mix(0.3, 1.0, smoothstep(0.15, 0.9, r)), 0.0, 0.9));
         float bar = fract(vUv.y * 1.3 - tick / fps * 0.35);
         c *= 1.0 - harmA.w * kk * smoothstep(0.0, 0.12, bar) * (1.0 - smoothstep(0.2, 0.34, bar));
-        for (int i = 0; i < 4; i++) {
-          float fi = float(i), at = 0.08 + 0.84 * hash(vec2(fi * 7.3 + 1.0, harm.z));
-          float on = step(0.3 + 0.17 * fi, kk) * step(abs(vUv.y - at) * res.y / u, 1.2 + fi * 0.5);
-          vec3 junk = vec3(hash(vec2(floor(px.x / 9.0) + fi, tick)), hash(vec2(floor(px.x / 13.0), tick + fi)), 1.0) * vec3(0.5, 0.9, 1.0);
-          c = mix(c, junk, on * 0.85);
-        }
+        // (no dead lines across it since 2026-12-03, the designer: "Those blue glitchy lines when i get damaged should be removed")
         c = mix(c, vec3(lum(c)), harmB.x * kk);
         c *= 1.0 - harmB.y * kk * hash(vec2(tick, 7.0));
       }
@@ -141,7 +138,7 @@ const LooksShader = {
       c *= 1.0 - rim.x * smoothstep(rim.y, 1.0, r);
       // ---- HIS BLOOD on the glass: over everything (the dark edges too), under the screen's lines; fresh, it is brighter
       vec4 bl = texture2D(blood, vUv);
-      c = mix(c, bl.rgb * (1.0 + 0.6 * hh) * (1.0 - crt.y * line * 0.7), bl.a);
+      c = mix(c, bl.rgb * (1.0 + 0.6 * hh) * (1.0 - crt.y * line * 0.7), bl.a * bloodSee);
       gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0);
     }`,
 };
@@ -153,7 +150,7 @@ export function createLooksPass({ fps, film, edge, lines, harm }) {
   if (harm) { pass.uniforms.harmA.value.set(harm.tear, harm.split, harm.snow, harm.bar); pass.uniforms.harmB.value.set(harm.grey, harm.flicker); }
   // a see-through dot until his blood's picture is given (setBlood): the shader always reads one
   pass.uniforms.blood.value = new THREE.DataTexture(new Uint8Array(4), 1, 1); pass.uniforms.blood.value.needsUpdate = true;
-  pass.setBlood = (texture) => { pass.uniforms.blood.value = texture; };
+  pass.setBlood = (texture, see = 1) => { pass.uniforms.blood.value = texture; pass.uniforms.bloodSee.value = see; };
   // how broken the screen is: k 0 (he is whole) .. 1 (dead); hit: a blow just taken, 1 dying away to 0; seed: the run's own number
   pass.setHarm = (k, hit = 0, seed = 0) => { pass.uniforms.harm.value.set(k, hit, seed); };
   pass.harm = () => pass.uniforms.harm.value.toArray();

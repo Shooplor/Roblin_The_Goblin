@@ -36,6 +36,7 @@ import { Menus, loadSettings } from './ui/settings.js';
 import { BlocksWipe } from './ui/blocksWipe.js';
 import { installBackButton } from './ui/backButton.js';
 import { fullscreenOnFirstClick } from './ui/fullscreen.js';
+import { createMenuLayer } from './ui/menuLayer.js';
 import { Sfx } from './audio/sfx.js';
 import { buildArena } from './world/arena.js';
 import { paintLand } from './world/landPaint.js';
@@ -76,8 +77,9 @@ const R = CONFIG.render, CAM = CONFIG.camera, H = CONFIG.hub, P = CONFIG.player,
 
 // the game's own mouse cursor, everywhere on the page: an arrow, and a hand over what can be worked
 const CURSOR = pixelCursors(CONFIG.cursor);
-document.documentElement.style.setProperty('--cursor', CURSOR.arrow);
-document.documentElement.style.setProperty('--cursor-hand', CURSOR.hand);
+// (since 2026-12-03: a goblin's ear, paler over what can be worked; in a fight the crosshair - CURSOR.aim, set by the flow)
+document.documentElement.style.setProperty('--cursor', CURSOR.ear);
+document.documentElement.style.setProperty('--cursor-hand', CURSOR.earLit);
 
 // ------------------------------------------------------------------ renderer
 const canvas = document.getElementById('view');
@@ -139,6 +141,9 @@ composer.addPass(worldPass);
 const bloom = R.bloom.on && !ps1 ? new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), R.bloom.strength, R.bloom.radius, R.bloom.threshold) : null;
 if (bloom) composer.addPass(bloom);
 composer.addPass(new OutputPass());
+// THE MENUS, painted into the picture under the look (src/ui/menuLayer.js: the pause menu, the settings, the save slots)
+const menuLayer = createMenuLayer(CONFIG.ui.layer);
+composer.addPass(menuLayer.pass);
 // the LOOK over the picture: Scorched, on film, the edges darker and their colours apart (the designer's pick)
 const looks = createLooksPass(R.looks);
 composer.addPass(looks);
@@ -250,13 +255,15 @@ function writeProfile(sign = true) { if (slot == null || !profile) return; profi
 const endlessOpen = () => !!profile?.storyWon || store.get(UNLOCK) === '1';
 // a picture of the game now for the slot's card: the middle of the view, the card's shape
 function thumbNow() {
+  // (the game alone: the menus painted into the picture are left out of it; shaped for the slots' cards since 2026-12-03)
   try {
+    menuLayer.pass.enabled = false;
     composer.render();
-    const c = document.createElement('canvas'), sw = canvas.width * 0.5, sh = (sw * 95) / 414;
-    c.width = 414; c.height = 95;
-    c.getContext('2d').drawImage(canvas, (canvas.width - sw) / 2, (canvas.height - sh) / 2, sw, sh, 0, 0, 414, 95);
+    const c = document.createElement('canvas'), sw = canvas.width * 0.42, sh = (sw * 200) / 340;
+    c.width = 340; c.height = 200;
+    c.getContext('2d').drawImage(canvas, (canvas.width - sw) / 2, (canvas.height - sh) / 2, sw, sh, 0, 0, 340, 200);
     return c.toDataURL('image/jpeg', 0.7);
-  } catch { return null; }
+  } catch { return null; } finally { menuLayer.pass.enabled = true; }
 }
 
 // The screen transition (CONFIG.look.wipe): into a battle and back to the hub; `swap` is done under the
@@ -293,6 +300,8 @@ const splash = new Splash({
   onNew: (i) => { slot = i; profile = newProfile(); writeProfile(); goHub(); },
   // a slot opened: its hub
   onLoad: (i) => { const p = readSlot(i); if (!p) { sfx.play('deny'); return; } slot = i; profile = p; goHub(); },
+  // a slot picked on the slots' window that comes after ENTER SHIP: the camera flies in, and it is opened - or begun - there
+  onSlot: (i) => slotPicked(i),
   // the travel: the planet picked, then a mode - off she goes (the light-travel in the window). Without the
   // room's model there is no ship to fly: straight into the battle
   onMode: (mode) => {
@@ -312,6 +321,10 @@ const splash = new Splash({
   mosaic: (px) => { canvas.style.filter = px ? 'url(#pxl)' : ''; },
 });
 splash.version(CONFIG.meta.version);
+// (the pause menu, the settings and the save slots: painted under the look, worked by the mouse, the keys and a controller)
+menuLayer.watch('pause');
+splash.slotNav = menuLayer.watch('slots', splash).nav;
+splash.byPad = () => byPad;
 installBackButton(); // (the mouse's back button: one screen back)
 // no browser menu on a right click anywhere in the game (a right click deletes a save slot, and swings)
 document.addEventListener('contextmenu', (e) => e.preventDefault());
@@ -464,9 +477,23 @@ const subtitle = new Subtitle($('game'));
 let subView = null; // (it drawn in the room's picture: built in boot())
 let line = null, walked = 0; // (walked: m he has walked in the ship while the first time's keys are up)
 function sayNow(id) { const L = H.lines[id]; subtitle.say(id, L.text, L.time); }
-function enterShip() { slot = SPL.save; profile = readSlot(slot) || newProfile(); goHub(); writeProfile(); }
+// THE SAVE SLOTS ARE BACK (the designer, 2026-12-03: "Return the save slots in the game right before the camera zooms in
+// to the ship you choose the slot there"): ENTER SHIP puts up the slots' window (src/ui/splash.js, painted by
+// src/ui/menuLayer.js); a slot picked - empty: a new game in it; saved: that game - the camera flies in. (The tests go
+// straight in with the old one save, CONFIG.splash.save, unless window.__slots.)
+let pickedSlot = null;
+function enterShip() { slot = pickedSlot ?? SPL.save; profile = readSlot(slot) || newProfile(); goHub(); writeProfile(); }
 function enterPressed() {
   if (entering || flow.state !== 'ready') return;
+  if (DEBUG && !window.__slots) { pickedSlot = SPL.save; flyIn(); return; }
+  splash.show('slots');
+}
+function slotPicked(i) {
+  if (entering || flow.state !== 'ready') return;
+  pickedSlot = i; splash.away();
+  flyIn();
+}
+function flyIn() {
   if (!splashView || (DEBUG && !window.__fly)) { enterShip(); return; }
   entering = { z: 0, inside: false };
   sfx.play('travel');
@@ -559,6 +586,7 @@ flow.onChange((to) => {
   sfx.music(overShip ? MUS.where.hub : MUS.where[to] || null, to === 'paused' ? MUS.paused : to === 'ready' ? MUS.far : 1);
   sfx.musicFar(to === 'ready' ? 1 : 0);
   $('start').hidden = to !== 'ready';
+  document.documentElement.style.setProperty('--cursor', to === 'playing' ? CURSOR.aim : CURSOR.ear); // (the mouse aims in a fight)
   if (to === 'ready') { splash.show('menu'); splash.fade(1); entering = null; enterDark.style.opacity = '0'; screenFx.tv(0); screenFx.lids(0); canvas.style.cursor = ''; }
   if (to !== 'hub' && !overShip) { hub.hide(); travelScreen.hide(); subtitle.clear(); line = null; hubView?.shake(0, 0, 0); hub.root.style.transform = ''; }
   if (to === 'hub' || to === 'ready') { draft = createDraft(); draftIn = -1; } // (a run left with the cards up: they go with it)
@@ -630,9 +658,6 @@ function endRun() {
 function updateShip(dt) {
   shipClock += dt;
   if (tvBack > 0) { tvBack = Math.max(0, tvBack - dt); if (!hubView) screenFx.tv(tvBack / RUN.back); } // (back from a run: the picture comes on)
-  // (whose hands: a controller's button or stick, or a key / the mouse - the prompt shows that one's key)
-  if ([...input.pressed].some((c) => c.startsWith('Pad')) || input.pads.some((g) => Math.hypot(g.axes[0] || 0, g.axes[1] || 0) > 0.5)) byPad = true;
-  else if (input.pressed.size || input.cursor.moved) byPad = false;
   // without the room's model there is no ship: E (or the controller's X) opens the modes, as New Battle did
   if (!hubView) { if ((input.was('use') || input.was('padPlay')) && $('start').hidden && !wipe.on) { click(); showModes(); } return; }
 
@@ -798,7 +823,7 @@ function updateDraft(dt) {
     sfx.play('card');
     Wrun = { ...Wrun, damage: baseGun * (1 + draftMods(draft.taken, DR).gun) }; // (what it gives counts from now on)
   }
-  canvas.style.cursor = draft.state === 'choose' && draft.focus >= 0 && draft.focus === under ? 'var(--cursor-hand)' : '';
+  canvas.style.cursor = draft.state === 'choose' && draft.focus >= 0 && draft.focus === under ? 'var(--cursor-hand)' : CURSOR.ear; // (no aiming at the cards)
   // (heard: each knock from inside, then the burst)
   if (draft.state === 'opening') { const O = DR.view.open; while (draftCue <= O.bumps && draft.t >= DR.time.come + draftCue * O.each) { sfx.play(draftCue < O.bumps ? 'knock' : 'crateBurst'); draftCue++; } }
   for (const e of stepDraft(draft, dt, DR)) {
@@ -843,6 +868,11 @@ function readAim() {
 }
 function update(dt) {
   input.poll(); // (the controller)
+  // (whose hands: a controller's button or stick, or a key / the mouse - prompts and hints show that one's keys)
+  if ([...input.pressed].some((c) => c.startsWith('Pad')) || input.pads.some((g) => Math.hypot(g.axes[0] || 0, g.axes[1] || 0) > 0.5)) byPad = true;
+  else if (input.pressed.size || input.cursor.moved) byPad = false;
+  // a menu that is up (the pause menu, the settings, the save slots) takes the menu keys first
+  menuLayer.keys(input, (n) => sfx.play(n));
   if (input.was('toggleUi')) document.body.classList.toggle('noUi');
   if (input.was('stopMotion') && playerView?.stopMotion) { playerView.stopMotion(!playerView.stopMotion()); sfx.play('ui'); }
   if (flow.state === 'hub') updateShip(dt);
@@ -859,7 +889,7 @@ function update(dt) {
     if (!hold.enemies && !ending) for (const e of stepWaves(waves, enemies, dt, WV)) onWave(e);
     if (hold.enemies) enemies.next = 1; // (the tests: none come, and those there stand - but the dead still fall)
     // (each breaks out of the ground: heard; one that has reached him bites; a dead one's belly bursts: its gem pops out of it)
-    for (const e of stepEnemies(enemies, player, dt, hold.enemies ? STILL : N, A, rng, ground.solids)) { if (e.what === 'spawn') sfx.play('burst'); else if (e.what === 'bite') hurtHim(e.dmg); else if (e.what === 'pop') { sfx.play('pop'); gemView?.on(e); dropFrom(e); } }
+    for (const e of stepEnemies(enemies, player, dt, hold.enemies ? STILL : N, A, rng, ground.solids)) { if (e.what === 'spawn') { if (e.hole) sfx.play('burst'); } else if (e.what === 'bite') hurtHim(e.dmg); else if (e.what === 'pop') { sfx.play('pop'); gemView?.on(e); dropFrom(e); } }
     // the two attacks: the gun while its button is held, the swing on its button's press
     for (const e of stepCombat(combat, player, enemies.list, alive && input.is('fire'), alive && input.was('melee'), dt, Wrun, Mrun, N, ground.solids)) {
       shotFx.on(e);
@@ -890,6 +920,7 @@ function update(dt) {
   showNow();
   updateEnter(dt);
   floppy.update(dt);
+  menuLayer.update(dt, stopNow(), window.innerWidth, window.innerHeight); // (the menus, painted under the look)
   const cardsUp = draft.state !== 'none'; // (the cards are up: the battle's picture stands still behind them)
   waveBar.root.style.visibility = cardsUp ? 'hidden' : ''; // (the designer: "the upper wave bar should disappear when this is happening")
   const vdt = (flow.state === 'playing' && !cardsUp) || flow.state === 'hub' ? dt : 0;
@@ -1011,7 +1042,7 @@ async function boot() {
   }
   blood = buildScreenBlood(CONFIG.blood); // (his blood on the screen: its picture made now, empty)
   renderer.initTexture(blood.texture);
-  looks.setBlood(blood.texture);
+  looks.setBlood(blood.texture, CONFIG.blood.see);
   stormView = buildStorm(S); // (the sandstorm's haze and grains: there from the start, see-through in the calm)
   stormView.setSize(window.innerWidth, window.innerHeight);
   scene.add(stormView.group);
@@ -1077,6 +1108,7 @@ if (DEBUG) {
     ready: false,
     drawn: [], lifted: null, // (the state each of the first frames was drawn in; those drawn when the loading cover went)
     get state() { return flow.state; },
+    get menus() { return { ...menuLayer.state, slot, pickedSlot, slots: SLOTS.map((i) => !!readSlot(i)), cursor: document.documentElement.style.getPropertyValue('--cursor').trim() === CURSOR.aim.trim() ? 'aim' : document.documentElement.style.getPropertyValue('--cursor').trim() === CURSOR.ear.trim() ? 'ear' : 'other' }; },
     get player() { return { ...player }; },
     get aim() { return { ...aim }; },
     get combat() { return { shots: combat.shots.length, swing: combat.swing, wait: combat.wait }; },

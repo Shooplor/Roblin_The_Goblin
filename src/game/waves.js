@@ -17,14 +17,16 @@ export function createWaves(mode = 'story') {
   return { mode, n: 0, state: 'rest', t: 0, total: 0, cleared: 0 };
 }
 
-// wave n's numbers: { total (how many come), atOnce (how many alive at once), every (s between two) }
+// wave n's numbers: { total (how many come), atOnce (how many alive at once), every (s between two holes opening),
+// swarm (how many come out of one hole) }
 // V.total / V.atOnce: [the first wave's, more each wave, (atOnce) never more than]; V.every: [the first wave's,
-// less each wave, never less than]
+// less each wave, never less than]; V.swarm: [the first wave's, more each wave, never more than]
 export function waveOf(n, V) {
   return {
     total: Math.round(V.total[0] + V.total[1] * (n - 1)),
     atOnce: Math.min(V.atOnce[2], Math.round(V.atOnce[0] + V.atOnce[1] * (n - 1))),
     every: Math.max(V.every[2], V.every[0] - V.every[1] * (n - 1)),
+    swarm: V.swarm ? Math.min(V.swarm[2], Math.round(V.swarm[0] + V.swarm[1] * (n - 1))) : undefined,
   };
 }
 
@@ -42,7 +44,7 @@ export function stepWaves(Wv, E, dt, V) {
       Wv.n++; Wv.state = 'fight';
       const w = waveOf(Wv.n, V);
       Wv.total = w.total;
-      E.left = w.total; E.max = w.atOnce; E.every = w.every; E.next = V.lead;
+      E.left = w.total; E.max = w.atOnce; E.every = w.every; E.swarm = w.swarm; E.nests = []; E.next = V.lead;
       events.push({ what: 'wave', n: Wv.n, total: w.total });
     }
   } else if (Wv.state === 'fight' && (E.left ?? 0) <= 0 && aliveOf(E) === 0) {

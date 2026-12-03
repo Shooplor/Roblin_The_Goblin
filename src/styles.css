@@ -609,3 +609,18 @@ body.noUi .floppy { display: none; }
 .subt.in { animation: subtIn 0.25s both; }
 @keyframes subtIn { 0% { animation-timing-function: steps(2); transform: translate(-50%, -100%) scale(0.3) rotate(-8deg); } 60% { animation-timing-function: steps(1); transform: translate(-50%, -100%) scale(1.12) rotate(2deg); } 100% { transform: translate(-50%, -100%) scale(1); } }
 body.noUi .subt { display: none; }
+
+/* THE MENUS PAINTED UNDER THE LOOK (src/ui/menuLayer.js, 2026-12-03): the pause menu, the settings and the save slots are
+   painted into the game's picture; their HTML stays only to take the mouse and to lay them out - unseen. Change a size
+   here and the painting follows it (it reads where each part is). */
+#pause.painted { background: none; }
+#pause.painted > * { opacity: 0; }
+.sett { position: relative; }
+/* (the settings' BACK is the red Q at the sheet's upper right) */
+.sett #btnSettingsBack { position: absolute; top: calc(-26 * var(--u)); right: calc(-30 * var(--u)); width: calc(64 * var(--u)); height: calc(64 * var(--u)); margin: 0; padding: 0; font-size: calc(30 * var(--u)); }
+/* the slots' window after ENTER SHIP: three cards in a row */
+.splash2 .sp-panel.slotwin { top: calc(560 * var(--u)); width: calc(1260 * var(--u)); padding: calc(56 * var(--u)) calc(34 * var(--u)) calc(66 * var(--u)); background: none; border: 0; opacity: 0; }
+.sp-panel.slotwin h2 { height: 0; margin: 0; overflow: hidden; }
+.sp-panel.slotwin .slots { display: flex; gap: calc(44 * var(--u)); }
+.sp-panel.slotwin .slot { flex: 1; height: calc(330 * var(--u)); padding: 0; font: inherit; }
+.sp-panel.slotwin .slotq { position: absolute; top: calc(-18 * var(--u)); right: calc(-14 * var(--u)); width: calc(64 * var(--u)); height: calc(64 * var(--u)); padding: 0; }
