@@ -1177,6 +1177,7 @@ if (DEBUG) {
       gem(x, z) { dropFrom({ x, z }); }, // (a gem thrown from there)
       cards() { draftIn = 0.001; }, // (the crate with its cards comes now)
       enemy(x, z, hp = N.hp) { const e = { id: enemies.id++, x, z, yaw: 0, hp, flash: 0, vx: 0, vz: 0, dead: -1, phase: 0, rise: 0, under: false, atk: -1, wait: 0 }; enemies.list.push(e); return e.id; },
+      heal() { player.hp = P.hp; player.safe = 0; player.hurt = -1; hitFx = 0; blood?.clear(); }, // (whole again, the glass wiped: the tests)
       hurt(n = 1) { player.safe = 0; hurtHim(n); }, // (a blow on him now, whatever his safe moment)
       // wave n begins now: what is there is gone, the rest before it is over
       wave(n) { enemies.list.length = 0; enemies.left = 0; waves.n = n - 1; waves.state = 'rest'; waves.t = 0; },

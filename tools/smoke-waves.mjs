@@ -106,19 +106,21 @@ for (const [name, at] of Object.entries(spots)) {
   await G(([x, z]) => window.__game.debug.put(x, z), [half - 0.5, 0]); await run(2, 0.1); const b = await game('cam');
   check(Math.hypot(b.x - a.x, b.z - a.z) < 0.6, `6.5 m further towards the edge: the camera moved ${Math.hypot(b.x - a.x, b.z - a.z).toFixed(2)} m`); }
 await G(() => window.__game.debug.put(0, 0)); await run(2, 0.1);
+await G(() => window.__game.debug.heal()); await run(0.2, 0.1); // (the swarms may have bitten him already in wave 1: whole again)
 
 // ---- THE SCREEN BREAKS as he is hurt, and his blood stays on it
 check((await game('harm')).k === 0 && (await game('harm')).stains === 0, 'whole: nothing on the screen');
 // a real bite first: they come, reach him, strike - and it lands
+const bit0 = (await game('tally')).bites;
 await G(() => window.__game.debug.hold(false));
-for (let i = 0; i < 600 && (await game('tally')).bites < 1; i++) await tick(1 / 30);
+for (let i = 0; i < 600 && (await game('tally')).bites <= bit0; i++) await tick(1 / 30);
 { const t = await game('tally'), h = await game('harm');
-  check(t.bites === 1 && h.hp === P.hp - N.attack.damage, 'a Gnawer that reached him bit him: ' + h.hp + ' of ' + P.hp + ' left');
+  check(t.bites === bit0 + 1 && h.hp === P.hp - N.attack.damage, 'a Gnawer that reached him bit him: ' + h.hp + ' of ' + P.hp + ' left');
   check(h.shown[1] > 0.5, 'the screen jolts'); check((await game('sounds')).includes('hurt'), 'and it is heard'); check(h.stains >= 1, 'his blood is on the glass');
   await shot('bitten-the-blow'); await run(0.5); await shot('hurt-1-of-' + P.hp); }
 await G(() => { window.__game.debug.hold(true); window.__game.debug.clear(); });
 let stains = (await game('harm')).stains;
-for (let i = (await game('tally')).bites + 1; i < P.hp; i++) {
+for (let i = 2; i < P.hp; i++) {
   await G(() => window.__game.debug.hurt(1)); await tick(1 / 30);
   const h = await game('harm');
   check(h.stains > stains, `blow ${i}: more blood on the screen (${h.stains} stains)`); stains = h.stains;

@@ -135,7 +135,7 @@ src/
   fx/               the gun's shot (shotFx.js: flash, bolt, trail, where it lands); the cut's crescent of wind (slashFx.js); the holes the enemies break out of (burstFx.js); his blue blood on the screen (screenBlood.js); the teleport's beam (teleportFx.js); particles, decals and the
                     earlier games' combat effects (not wired)
   input/            keyboard, mouse, controller -> abstract actions
-  ui/               the pixel cursor; the travel screen on the cockpit window, the planets and then the modes (travelScreen.js; the glass it fills: travelGlass.data.js); the splash (one button: ENTER SHIP; its save slots are unreached for now), the autosave's floppy disc (floppy.js), the hub, the settings and pause menu, the
+  ui/               the pixel cursor (a goblin's ear; the fight's crosshair); the pause menu, the settings and the save slots painted under the look (menuLayer.js); the travel screen on the cockpit window, the planets and then the modes (travelScreen.js; the glass it fills: travelGlass.data.js); the splash (ENTER SHIP, then the slots' window), the autosave's floppy disc (floppy.js), the hub, the settings and pause menu, the
                     screen transition, the whole picture's effects (screenFx.js: the old TV off and on, the eyelids), the wave's bar that empties with the kills (waveBar.js), what Roblin says as subtitles (subtitle.js), the mouse's back button (the make of Gaia's Stand's: the base to restyle)
   audio/            sound (Web Audio API): the synthesised sounds, the wind, the music and which track plays where
 assets/             models, images, sounds, music (assets/music/*.ogg) - lowercase_with_underscores names
@@ -269,6 +269,49 @@ prototypes/<name>/  throwaway experiments, each with a README
   commit and push.
 
 ## Decisions
+
+- 2026-12-03, V0.0.0.61 (the designer's batch of that day, item by item):
+  (1) **The blood on the screen is see-through and drawn as thrown splats** ("not transparent at all ... how these
+  splatters look like is also not good"; `src/fx/screenBlood.js`, `CONFIG.blood`): a ragged body with lumps, spikes
+  thrown mostly one way, drops on along them, a fine mist, a run or two; thin in its middle, darker at its rim, a wet
+  light; never more than `see` 0.55 solid. (2) **No dead lines on the broken screen** ("Those blue glitchy lines ...
+  should be removed"; `src/render/looks.js`): the tears, the colours apart, the snow, the rolling bar stay.
+  (3) **SWARMS OUT OF FEW HOLES** ("make much less holes but from those holes a lot of enemies should emerge like a
+  swarm of bugs"; `E.nests` in `src/game/enemies.js`, `CONFIG.waves.swarm`, `CONFIG.enemies.swarm`): a hole breaks
+  open every `waves.every` s and its whole swarm climbs out of it, one every ~0.16 s, thrown off the hole as they get
+  out; the burst's sound only for a new hole. **More at once and faster** ("Enemies should be faster and more of them
+  should be on the screen ... now they cant even reach me"): wave 1 is 16 out of 3 holes, 12 at once; wave 10 88 out
+  of 6, 66 at once (90 at most); they run 4.1 m/s (2.6), their walk 5.6 rounds a second (the feet slide a hair: at 12
+  poses a second a faster walk would be under two poses a round). (4) **The cut has a cooldown** ("now it is too
+  powerful"): `melee.rest` 1.1 s after a swing (0.08) - one every 1.5 s at most; nothing shows it yet. (5) **The gems
+  shine brighter on a greyer ground** ("i still do not see them, desaturate the color of the background image"):
+  the painted ground and the ground past it are drained halfway to grey (`arena.paint.grey` 0.5; the rocks and
+  bones that stand up keep their colour); the gems are 1.35 times bigger, glow 1.0 (0.42), the green light under one
+  1.7 m and 0.85 strong. (6) **The cursor is a goblin's ear; in a fight a crosshair** (`EAR`, `AIM` in
+  `src/ui/cursor.js`, `CONFIG.cursor.ear / aim`): a yellow ear with its inside in orange, its tip the point, paler
+  over what can be worked; in the fight (flow 'playing') a crooked yellow-white crosshair; the ear over the cards and
+  menus. Picture 352 (`tests/screens/slots/`; `node tools/render-cursors.mjs`). (7) **THE MENUS ARE PAINTED UNDER
+  THE LOOK and worked by a controller** ("The settings popup should be made in our wacky style plus something that
+  can be used with controller as well"; `src/ui/menuLayer.js`): one page-sized canvas, laid over the picture by a
+  pass right after the tone mapping and before the look (`menuLayer.pass`; no bloom, no tone mapping on it), painted
+  in poses only while a menu is up; the HTML of `#pause` stays unseen (opacity 0) and takes the mouse, the painting
+  reads its layout. The pause menu and the settings: a crooked black sheet on a yellow one, the name on a yellow tab,
+  cut-paper buttons, the sliders as crooked strips filling with yellow, OFF / ON as two paper tabs, **the red Q in
+  place of BACK**. **Keys** (`keys` there, called first in `update`): up / down (W S, the arrows, the controller's
+  arrows, a flick of the stick) row to row; left / right turn a slider or the switch; E / Enter / X / Square work it;
+  **Q / the circle go back** (Esc as before). A menu comes up with its first row in focus. (8) **THE SAVE SLOTS ARE
+  BACK, AFTER ENTER SHIP** ("Return the save slots ... right before the camera zooms in ... a simple horizontal wacky
+  rectangular window with three slot cards ... to delete an existing slot with right click"; `fillSlots` in
+  `src/ui/splash.js`, `enterPressed` / `slotPicked` in `src/main.js`): CHOOSE SLOT, three cards in a row - a saved
+  one white with SLOT n, its picture (now taken without the menus over it, 340 x 200), its level, its date, LAST
+  PLAYED; an empty one grey (START HERE in focus); a click / E / X picks it and the camera flies in; **a right click
+  asks (the card turns red: DELETE?), a second right click deletes; anything else keeps it**; Triangle / Delete do the
+  same on a controller; the red Q / Q goes back to ENTER SHIP. The tests' games still go straight in with
+  `CONFIG.splash.save` unless `window.__slots`. **The programmer's, NOT the designer's:** every number and colour
+  above, the ear's and the crosshair's drawings, the words CHOOSE SLOT / DELETE? and the hints, that a delete asks
+  twice. Test: `tools/smoke-slots.mjs`. Known: the cut's cooldown is not shown anywhere (a press during it does
+  nothing); the splash's name and the subtitles, the first time's keys and the travel screen are still HTML over the
+  look; the slider moves in steps of 5% with the keys; the cursor itself is the browser's (not under the look).
 
 - 2026-12-03, V0.0.0.60 (the designer, on the old CHOOSE MODE windows over the window: "do this in the same style as the
   travel screen since this is also part of the same screen. The back should be Q again. The mode cards should be

@@ -58,7 +58,7 @@ const tick = (dt) => G((dt) => window.__game.debug.tick(dt), dt);
 const run = async (s, step = 1 / 30) => { for (let t = 0; t < s - 1e-9; t += step) await tick(Math.min(step, s - t)); };
 
 // ---- the first one: nothing before its time, then a hole and an enemy in it, under the ground
-await run(N.first - 0.1);
+await run(CONFIG.waves.lead - 0.1); // (a wave's first hole opens CONFIG.waves.lead s in)
 check((await G(() => window.__game.enemies.length)) === 0 && (await G(() => window.__game.holes.length)) === 0, 'before the first comes: no enemy, no hole');
 await run(0.1 + 1 / 30);
 const first = await G(() => ({ e: window.__game.enemies[0], h: window.__game.holes[0], p: window.__game.player, sounds: window.__game.sounds }));
@@ -86,7 +86,7 @@ await G(([x, z]) => window.__game.debug.view(x, z), [first.h.x, first.h.z]); awa
 await G(() => { window.__game.debug.camHold(false); window.__game.debug.view(0, 0); window.__game.debug.wave(5); }); // (a later wave: enough of them at once)
 await run(12, 1 / 20); await G(() => window.__game.debug.hold(true)); await tick(0.1); // (a pose's time with nothing new: the last hole is drawn)
 { const s = await G(() => ({ holes: window.__game.holes, land: window.__game.land.solids, bursts: window.__game.bursts, n: window.__game.enemies.length }));
-  check(s.holes.length >= 10 && s.holes.every((h) => h.out < 0), `their holes stay (${s.holes.length} holes, ${s.n} enemies)`);
+  check(s.holes.length >= 4 && s.n >= s.holes.length * 2 && s.holes.every((h) => h.out < 0), `their holes stay, each with its swarm (${s.holes.length} holes, ${s.n} enemies)`);
   check(s.bursts.holes === s.holes.length, `every hole is drawn (${s.bursts.holes} of ${s.holes.length})`);
   check(s.holes.every((h) => s.land.every((r) => Math.hypot(h.x - r.x, h.z - r.z) >= r.r + N.radius)), 'none under a rock or a rib cage');
   let near = Infinity; for (let i = 0; i < s.holes.length; i++) for (let j = i + 1; j < s.holes.length; j++) near = Math.min(near, Math.hypot(s.holes[i].x - s.holes[j].x, s.holes[i].z - s.holes[j].z));

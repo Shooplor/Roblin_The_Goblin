@@ -66,7 +66,7 @@ const frame = async () => { let best = null; for (let i = 0; i < 3; i++) { const
 const empty = await frame();
 
 // ---- one comes out of the ground: its clip, picture by picture, from near by
-await run(N.first + 1 / 30);
+await run(CONFIG.waves.lead + 1 / 30); // (a wave's first hole opens CONFIG.waves.lead s in)
 const first = await G(() => window.__game.enemies[0]);
 check(!!first && first.under && first.rise > 0, 'the first breaks out of the ground');
 await G(([x, z]) => { window.__game.debug.camHold(true); window.__game.debug.view(x, z, 11); window.__game.debug.hold(true); }, [first.x, first.z]);
@@ -80,7 +80,7 @@ await G(() => window.__game.debug.hold(true));
 { const e = await G(() => window.__game.enemies[0]); await G((id) => window.__game.debug.kill(id), e.id);
   for (const [t, name] of [[0.2, 'death-thrown'], [0.3, 'death-over'], [0.6, 'death-on-its-back'], [N.fall - 1.1 - V.corpse.sink, 'death-lying'], [V.corpse.sink * 0.6, 'death-sinking']]) { await run(t); await shot(name); }
   await run(V.corpse.sink * 0.4 + 0.1);
-  check((await G(() => window.__game.enemies.length)) === 0 && (await G(() => window.__game.fx.gnawers)) === 0, 'the dead one is gone'); }
+  check(!(await G((id) => window.__game.enemies.some((q) => q.id === id), e.id)) && (await G(() => window.__game.fx.gnawers)) === (await G(() => window.__game.enemies.length)), 'the dead one is gone (its swarm still there)'); }
 // ---- at Roblin it strikes (a picture: he is not hurt)
 { const p = await G(() => window.__game.player);
   await G(([x, z]) => { window.__game.debug.enemy(x + 1.05, z + 0.2); window.__game.debug.enemy(x - 0.9, z - 0.7); window.__game.debug.view(x, z, 12); }, [p.x, p.z]);
