@@ -22,6 +22,7 @@ import { createCamera, cameraPose, screenAxes, followCamera, frameMap, kickCamer
 import { createPlayer, movePlayer, pushPlayer, keepInArena, onFloor, yawAlong, yawTo } from './game/player.js';
 import { createCombat, stepCombat } from './game/combat.js';
 import { createEnemies, stepEnemies } from './game/enemies.js';
+import { createLoot, dropGem, stepLoot } from './game/loot.js';
 import { flyAt } from './game/enter.js';
 import { createShip, shipDo, stepShip, spotOpen, spotNear, lidsAt, keepOffWalls, shipHeight } from './game/ship.js';
 import { createRng } from './core/rng.js';
@@ -53,6 +54,7 @@ import { buildShotFx } from './fx/shotFx.js';
 import { buildSlashFx } from './fx/slashFx.js';
 import { buildFight } from './world/fightView.js';
 import { buildGnawers } from './world/gnawerView.js';
+import { buildGems } from './world/gemView.js';
 import { createStorm, stepStorm, gustOf, callStorm } from './game/storm.js';
 import { buildStorm } from './world/stormView.js';
 
@@ -60,7 +62,7 @@ installPs1(); // patch mesh shaders for the PS1 filter (off: CONFIG.render.ps1),
 installStaticMatrices(); // objects that don't move aren't recomputed every frame
 
 const DEBUG = location.hash === '#' + CONFIG.debug.allowHash;
-const R = CONFIG.render, CAM = CONFIG.camera, H = CONFIG.hub, P = CONFIG.player, A = CONFIG.arena, W = CONFIG.weapon, M = CONFIG.melee, N = CONFIG.enemies, S = CONFIG.storm, TP = CONFIG.teleport, SPL = CONFIG.splash, MUS = CONFIG.audio.music;
+const R = CONFIG.render, CAM = CONFIG.camera, H = CONFIG.hub, P = CONFIG.player, A = CONFIG.arena, W = CONFIG.weapon, M = CONFIG.melee, N = CONFIG.enemies, S = CONFIG.storm, LT = CONFIG.loot, TP = CONFIG.teleport, SPL = CONFIG.splash, MUS = CONFIG.audio.music;
 
 // the game's own mouse cursor, everywhere on the page: an arrow, and a hand over what can be worked
 const CURSOR = pixelCursors(CONFIG.cursor);
@@ -150,6 +152,10 @@ let combat = createCombat(), enemies = createEnemies(N), rng = createRng(N.seed)
 // the sandstorms: when one blows and how strongly (its own dice: the weather must not change who comes when)
 let stormRng = createRng(S.seed), storm = createStorm(S, stormRng);
 const tally = { shots: 0, swings: 0, hits: 0, kills: 0 }; // (the tests: what has happened since Play)
+// the loot: the gems the dying enemies drop (src/game/loot.js; its own dice: the loot must not change who comes
+// when), and how they are drawn (src/world/gemView.js; null if their model did not load - then none drop)
+let loot = createLoot(), lootRng = createRng(LT.seed), gemView = null;
+const dropFrom = (at) => { if (gemView) dropGem(loot, at.x, at.z, LT, A, lootRng, ground.solids); };
 // the aim: the yaw the player should face (null: where it goes), and what gave it last - the mouse
 // (it faces the point under the cursor) or the right stick (it faces along the stick, and keeps
 // facing there when the stick is let go)
@@ -258,7 +264,7 @@ const menus = new Menus(settings, {
   onFullscreen: fullscreen,
   onShipSettingsBack: () => shipDo(ship, 'back'), // (the settings at the engine: their Back)
 });
-function leaveRun() { if (!profile) return; profile.thumb = thumbNow() || profile.thumb; writeProfile(); }
+function leaveRun() { if (!profile) return; profile.gems = (profile.gems || 0) + loot.got; loot.got = 0; /* (the gems taken are kept with the save: what they are worth is not designed) */ profile.thumb = thumbNow() || profile.thumb; writeProfile(); }
 
 const splash = new Splash({
   saves: () => SLOTS.map(readSlot),
@@ -462,6 +468,7 @@ function newRun() {
   player = createPlayer(P); cam = newCamera(); aim.by = null; aim.yaw = null;
   combat = createCombat(); enemies = createEnemies(N); rng = createRng(N.seed);
   tally.shots = tally.swings = tally.hits = tally.kills = 0;
+  loot = createLoot(); lootRng = createRng(LT.seed);
   stormRng = createRng(S.seed); storm = createStorm(S, stormRng);
   intro = null; beamT = -1; slashT = -1; screenFx.wave(''); playerView?.beam?.(1, 1, 0);
 }
@@ -638,7 +645,7 @@ function update(dt) {
     keepOff(player, P.radius, ground.solids); // (the larger rocks and the great rib cages are in his way)
     if (hold.enemies) enemies.next = 1; // (the tests: none come, and those there stand - but the dead still fall)
     // (each breaks out of the ground: heard)
-    for (const e of stepEnemies(enemies, player, dt, hold.enemies ? STILL : N, A, rng, ground.solids)) if (e.what === 'spawn') sfx.play('burst');
+    for (const e of stepEnemies(enemies, player, dt, hold.enemies ? STILL : N, A, rng, ground.solids)) { if (e.what === 'spawn') sfx.play('burst'); else if (e.what === 'pop') { sfx.play('pop'); gemView?.on(e); dropFrom(e); } } // (a dead one's belly bursts: its gem pops out of it)
     // the two attacks: the gun while its button is held, the swing on its button's press
     for (const e of stepCombat(combat, player, enemies.list, input.is('fire'), input.was('melee'), dt, Wrun, Mrun, N, ground.solids)) {
       shotFx.on(e);
@@ -653,6 +660,8 @@ function update(dt) {
       else if (e.what === 'hit') { tally.hits++; if (e.by === 'shot') sfx.play('hit'); }
       else if (e.what === 'kill') { tally.hits++; tally.kills++; sfx.play('kill'); }
     }
+    // the gems: thrown, landing, coming to him when he is near, taken
+    for (const e of stepLoot(loot, player, dt, LT)) { gemView?.on(e); if (e.what === 'take') sfx.play('gem'); }
     if (combat.swing >= 0) { keepInArena(player, P, A); keepOff(player, P.radius, ground.solids); } // (the cut launches him forward: not out of the map, not into a rock)
     if (!hold.storm) stepStorm(storm, dt, S, stormRng); // (it only blows: no rule of the fight changes)
     if (!CAM.still && !hold.camera) followCamera(cam, [player.x, player.z], CAM, dt);
@@ -674,6 +683,7 @@ function update(dt) {
   if (slashT >= 0) slashT += vdt; // (the crescent goes by the time since the swing began: it outlives the swing)
   slashFx?.set(slashT >= 0 ? slashT / M.time : -1, player.x, ground.heightAt(player.x, player.z), player.z, player.yaw);
   shotFx?.update(combat, vdt, mouthNow(), camera, W.fx.stop.on && stopOn);
+  gemView?.update(loot, player, vdt, camera, stopOn, P.view.stop.fps); // (the gems, their light paths)
   burstFx?.update(enemies, camera, vdt, stopOn, P.view.stop.fps); // (the holes they break out of, their earth and dust)
   // the storm: its sand over the picture, the sun dimmed by it, the wind heard (not in the menus)
   const gust = gustOf(storm.t, S);
@@ -755,6 +765,8 @@ async function boot() {
   burstFx = buildBurstFx(N, ground.heightAt, grainTexture(A.land?.seed ?? 7), R.sun.from);
   renderer.initTexture(burstFx.sheet);
   scene.add(burstFx.group);
+  gemView = model('gem') && buildGems(model('gem'), LT, ground.heightAt); // (the gems: five shapes and their lights, all made now, none showing)
+  if (gemView) { renderer.initTexture(gemView.sheet); scene.add(gemView.group); }
   teleportFx = buildTeleportFx(TP); // (the beam that brings him down: made now, nothing of it until then)
   for (const t of teleportFx.textures) renderer.initTexture(t);
   scene.add(teleportFx.group);
@@ -844,6 +856,7 @@ if (DEBUG) {
     get floppy() { return floppy.state; }, get musicFar() { return sfx.musicFarK ?? 0; },
     get splashScene() { return splashView?.scene; }, get splashCamera() { return splashView?.camera; },
     get intro() { return intro ? { ...intro } : null; }, get beam() { return { t: beamT, ...teleportFx.state, scale: playerView.group.scale.toArray() }; },
+    get loot() { return { got: loot.got, list: loot.list.map((g) => ({ ...g })), view: gemView?.state ?? null }; },
     get holes() { return enemies.holes.map((h) => ({ ...h })); }, get bursts() { return burstFx.state; },
     planetOnPage(i) { return shipView.planetOnPage(i, window.innerWidth, window.innerHeight); }, get slidPicture() { return slid || (roomOn && hubView.slid); },
     // the hub's room: is it what is drawn, its parts and lamps by name, where its floor is under him
@@ -877,6 +890,7 @@ if (DEBUG) {
       stormHold(on) { hold.storm = on; },
       clear() { enemies.list.length = 0; },
       kill(id) { const e = enemies.list.find((q) => q.id === id); if (e && e.dead < 0) { e.hp = 0; e.dead = 0; } }, // (it dies now)
+      gem(x, z) { dropFrom({ x, z }); }, // (a gem thrown from there)
       enemy(x, z, hp = N.hp) { const e = { id: enemies.id++, x, z, yaw: 0, hp, flash: 0, vx: 0, vz: 0, dead: -1, phase: 0, rise: 0, under: false }; enemies.list.push(e); return e.id; },
       // a battle at once, as the tests that are not about the ship need it (no travel, no arrival)
       battle(mode = 'story') { startRun(mode); },

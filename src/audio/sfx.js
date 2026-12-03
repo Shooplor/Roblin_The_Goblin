@@ -125,6 +125,15 @@ export class Sfx {
         this.tone(t, 220, 50, 0.18, 'triangle', 0.16);
         this.noise(t, 0.1, 500, 'lowpass', 0.14, 0.8);
         break;
+      case 'pop': // a dead Gnawer's belly bursts: a wet burst
+        this.noise(t, 0.14, 800, 'bandpass', 0.24, 0.7);
+        this.tone(t, 320, 70, 0.12, 'sine', 0.16);
+        this.noise(t + 0.02, 0.08, 2600, 'highpass', 0.06, 0.8);
+        break;
+      case 'gem': // a gem taken: a small bright ping, two notes up
+        this.tone(t, 1320, 1400, 0.07, 'triangle', 0.06);
+        this.tone(t + 0.05, 1980, 2100, 0.14, 'sine', 0.05);
+        break;
       // (the menus' and the hub's: stand-ins, as all of these)
       case 'success': // something bought or opened: two notes up
         this.tone(t, 440, 460, 0.08, 'square', 0.05);

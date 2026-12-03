@@ -5,7 +5,8 @@
 //   - every clip is played through once and each part's place and turn at each pose written into a row of a
 //     small table (a float texture: 3 texels a part, one row a pose);
 //   - every copy on screen is an instance of that one mesh: where it stands (its matrix) and four numbers of its
-//     own (`inst`: which row of the table it is posed by, how white its hit flash is, how much its belly glows).
+//     own (`inst`: which row of the table it is posed by, how white its hit flash is, how much its belly glows, how big
+//     its belly is - swollen before it bursts, torn after).
 // The graphics card poses each corner from the table. So a horde costs ONE draw (and one more for its shadow),
 // no mixers, no joints, nothing per part on the processor - only a matrix and four numbers a copy.
 // The poses are held, not blended: the game shows them in stop-motion anyway (12 a second).
@@ -45,6 +46,9 @@ export function bakeHorde(model, { most = 256, fps = 24, loops = [], glowOf = ()
     if (G.index) for (let i = 0; i < faces; i++) index[oi + i] = G.index.getX(i) + o; else for (let i = 0; i < n; i++) index[oi + i] = i + o;
     o += n; oi += faces;
   });
+  // the glowing part's middle and top, as built (it swells about there and hangs torn from there: `inst.w`)
+  const heart = new THREE.Vector3();
+  { let n = 0, top = -Infinity; for (let i = 0; i < nv; i++) if (lit[i] > 0.5) { heart.x += pos[i * 3]; heart.z += pos[i * 3 + 2]; top = Math.max(top, pos[i * 3 + 1]); n++; } if (n) { heart.x /= n; heart.z /= n; heart.y = top; } }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
@@ -84,21 +88,24 @@ export function bakeHorde(model, { most = 256, fps = 24, loops = [], glowOf = ()
   poses.minFilter = poses.magFilter = THREE.NearestFilter; poses.generateMipmaps = false; poses.needsUpdate = true;
 
   // ---- one material; the same posing for the picture and for the shadow
-  const U = { hordePoses: { value: poses }, hordeGlow: { value: glow }, hordeFlash: { value: new THREE.Color(flash) }, hordeSoft: { value: soft } };
+  const U = { hordeHeart: { value: heart }, hordePoses: { value: poses }, hordeGlow: { value: glow }, hordeFlash: { value: new THREE.Color(flash) }, hordeSoft: { value: soft } };
   const posed = (sh, full) => {
     Object.assign(sh.uniforms, U);
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>
 attribute float part;
 attribute vec4 inst;
-${full ? 'attribute float lit;\nvarying vec3 vHorde;' : ''}
+attribute float lit;
+uniform vec3 hordeHeart;
+${full ? 'varying vec3 vHorde;' : ''}
 uniform highp sampler2D hordePoses;
 mat4 hordePart() {
   int x = int(part + 0.5) * 3, y = int(inst.x + 0.5);
   vec4 a = texelFetch(hordePoses, ivec2(x, y), 0), b = texelFetch(hordePoses, ivec2(x + 1, y), 0), c = texelFetch(hordePoses, ivec2(x + 2, y), 0);
   return mat4(a.x, b.x, c.x, 0.0, a.y, b.y, c.y, 0.0, a.z, b.z, c.z, 0.0, a.w, b.w, c.w, 1.0);
 }`)
-      .replace('#include <begin_vertex>', 'vec3 transformed = (hordePart() * vec4(position, 1.0)).xyz;');
+      // (the glowing part by inst.w: over 1 swollen that much, under 1 torn - hanging flat from its top, that much of its depth left)
+      .replace('#include <begin_vertex>', 'vec3 hordeAt = position;\nif (lit > 0.5) hordeAt = hordeHeart + (hordeAt - hordeHeart) * (inst.w >= 1.0 ? vec3(inst.w) : vec3(0.82 + 0.18 * inst.w, inst.w, 0.82 + 0.18 * inst.w));\nvec3 transformed = (hordePart() * vec4(hordeAt, 1.0)).xyz;');
     if (full) {
       sh.vertexShader = sh.vertexShader.replace('#include <beginnormal_vertex>', 'vec3 objectNormal = mat3(hordePart()) * normal;\nvHorde = vec3(lit * inst.z, inst.y, lit);');
       sh.fragmentShader = sh.fragmentShader
@@ -131,8 +138,8 @@ diffuseColor.rgb = mix(diffuseColor.rgb, hordeFlash, vHorde.y);`);
       if (C.loop) { const k = (((t / C.duration) % 1) + 1) % 1; return C.from + Math.min(C.n - 1, Math.floor(k * C.n)); }
       return C.from + Math.max(0, Math.min(C.n - 1, Math.round((t / C.duration) * (C.n - 1))));
     },
-    // copy i: where it stands, the row it is posed by, its flash (0..1), its glow (0..1)
-    set(i, matrix, row, fl = 0, gl = 1) { mesh.setMatrixAt(i, matrix); inst.array[i * 4] = row; inst.array[i * 4 + 1] = fl; inst.array[i * 4 + 2] = gl; },
+    // copy i: where it stands, the row it is posed by, its flash (0..1), its glow (0..1), its glowing part's size (1 as built; over 1 swollen; under 1 torn)
+    set(i, matrix, row, fl = 0, gl = 1, big = 1) { mesh.setMatrixAt(i, matrix); inst.array[i * 4] = row; inst.array[i * 4 + 1] = fl; inst.array[i * 4 + 2] = gl; inst.array[i * 4 + 3] = big; },
     // n copies were set this frame: the rest are put away
     end(n) { if (n === 0) mesh.setMatrixAt(0, NONE); mesh.count = Math.max(1, Math.min(most, n)); mesh.instanceMatrix.needsUpdate = true; inst.needsUpdate = true; },
     dispose() { geo.dispose(); material.dispose(); depth.dispose(); poses.dispose(); },

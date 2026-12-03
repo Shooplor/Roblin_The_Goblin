@@ -2,8 +2,10 @@
 // tools/build-gnawer.mjs, assets/models/README.md). All of them are ONE object and one draw: src/render/horde.js.
 // The rules (src/game/enemies.js) are untouched and know nothing of this; each enemy's state picks its clip:
 //   climbing out of the ground (e.rise)  -> 'emerge', by how long it has been coming
-//   dead (e.dead)                        -> 'death', then it lies on its back, its belly's light going out,
-//                                           and sinks into the ground at the end
+//   dead (e.dead)                        -> 'death': thrown onto its back, ITS BELLY SWELLS AND BURSTS (the designer,
+//                                           2026-12-03: "their bellies burst when they die and then from there the
+//                                           gem pops out"; when: N.pop.at, the rules'), then it hangs torn and dark,
+//                                           and the body sinks into the ground at the end
 //   standing at Roblin                   -> 'attack' now and then (A PICTURE ONLY: nothing hurts him yet)
 //   otherwise                            -> 'walk', by its own step (e.phase)
 // Posed in stop-motion with the rest of the game (V.fps poses a second, the T key); where it stands is not held.
@@ -15,7 +17,7 @@ const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector
 
 // model: the loaded 'gnawer'; N: CONFIG.enemies (N.view: how they are drawn); high(x, z): the ground's height there
 export function buildGnawers(model, N, high = () => 0) {
-  const V = N.view, B = N.burst;
+  const V = N.view, B = N.burst, PO = N.pop;
   const horde = bakeHorde(model, { most: V.most, fps: V.bake, loops: ['walk'], glowOf: (m) => (m.name === 'belly' ? 1 : 0), glow: V.glow, flash: N.colors.flash });
   if (!horde) return null;
   const group = new THREE.Group();
@@ -34,11 +36,13 @@ export function buildGnawers(model, N, high = () => 0) {
       let i = 0;
       for (const e of E.list) {
         if (i >= horde.most) break;
-        let row, y = 0, k = 1, glow = 1;
+        let row, y = 0, k = 1, glow = 1, belly = 1;
         if (e.dead >= 0) {
           row = horde.frame('death', hold(e.dead));
           const dead = hold(e.dead); // (its light going out and its sinking are posed with it)
-          glow = Math.max(V.corpse.glow, 1 - dead / V.corpse.dim);
+          // (its belly swells and burns brighter, then bursts: torn and dark from then on)
+          const u = Math.max(0, 1 - (PO.at - dead) / V.pop.swell);
+          if (dead < PO.at) { belly = 1 + (V.pop.big - 1) * u * u; glow = 1 + V.pop.hot * u * u; } else { belly = V.pop.torn; glow = V.corpse.glow; }
           const s = Math.max(0, (dead - (N.fall - V.corpse.sink)) / V.corpse.sink); // (the last of its time: into the ground)
           y = -V.corpse.deep * s * s; k = 1 - 0.25 * s;
         } else if (e.rise > 0) row = horde.frame('emerge', hold((B.time - e.rise) * (C.emerge.duration / B.time)));
@@ -48,7 +52,7 @@ export function buildGnawers(model, N, high = () => 0) {
         }
         q.setFromAxisAngle(up, e.yaw);
         m4.compose(v.set(e.x, high(e.x, e.z) + y, e.z), q, sc.setScalar(V.scale * k));
-        horde.set(i++, m4, row, e.flash > 0 ? 1 : 0, glow);
+        horde.set(i++, m4, row, e.flash > 0 ? 1 : 0, glow, belly);
       }
       horde.end(i); drawn = i;
     },

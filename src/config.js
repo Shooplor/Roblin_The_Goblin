@@ -4,7 +4,7 @@
 export const CONFIG = {
   title: 'Roblin the Goblin', // working name, from the folder (the designer names the game)
   // the version: bumped with every build (0.0.0.N); shown on the start panel and in the pause menu
-  meta: { version: '0.0.0.42' },
+  meta: { version: '0.0.0.43' },
 
   // ---------------------------------------------------------------- the picture
   render: {
@@ -235,16 +235,43 @@ export const CONFIG = {
   // view: most - copies that can be drawn at once; bake - poses a second its clips are baked at (shown in
   // stop-motion, player.view.stop.fps); scale - drawn this many times its built size; glow - how strongly the
   // belly's picture is also its light; strike: at Roblin it plays its attack (A PICTURE: no harm yet) - near: m
-  // past its reach it begins, rest: s between two; corpse: dim - s its belly's light takes to go out, glow - what
-  // is left of it, sink / deep - the last s of 'fall' it goes into the ground, and how far (m).
+  // past its reach it begins, rest: s between two; pop - THE BELLY BURSTS (the rule: pop.at s after it died, when it
+  // lies on its back; pop.off: where the belly then is, [to its right, ahead] m - the gem leaves from there): swell - s
+  // before that it swells, big - to how many times its size, hot - how much brighter it burns, torn - how much of
+  // its depth hangs there afterwards; corpse: glow - what is left of the belly's light, sink / deep - the last s of 'fall' it goes into the ground, and how far (m).
   // EVERY number here is the programmer's.
-  enemies: { view: { most: 400, bake: 24, scale: 1, glow: 0.6, strike: { near: 0.15, rest: 0.5 }, corpse: { dim: 0.9, glow: 0.12, sink: 0.5, deep: 0.8 } },
+  enemies: { view: { most: 400, bake: 24, scale: 1, glow: 0.6, strike: { near: 0.15, rest: 0.5 }, pop: { swell: 0.3, big: 1.35, hot: 1.6, torn: 0.22 }, corpse: { glow: 0.1, sink: 0.5, deep: 0.8 } },
+    pop: { at: 0.6, off: [-0.24, -0.39] },
     burst: { time: 0.9, safe: 0.3, clear: 5, edge: 2, apart: 1.6, holes: 60, close: 1.2, deep: 1.75, hop: 0.22,
       hole: 0.4, pit: 0.8, rim: [0.95, 0.13], open: 0.14,
       clods: { n: 7, size: [0.07, 0.17], far: [0.65, 1.6], up: [3.2, 5.4], fall: 15 },
       dust: { n: 5, size: 1.1, life: 0.6, alpha: 0.75, tint: 0xb98258 },
       colours: { lip: 0x4a2418, deep: 0x040202, earth: 0x7c3828, dry: 0xc0603f } },
     max: 28, first: 1.5, every: 0.9, speed: 2.6, radius: 0.5, stop: 0.55, hp: 3, turn: 8, steps: 4.33, outside: 9, flash: 0.1, knockStop: 7, fall: 2.4, rounds: 4, skirt: 0.3, seed: 12, colors: { body: 0x6b4a78, head: 0xd8c8a0, flash: 0xffffff } },
+
+  // ---------------------------------------------------------------- the loot: gems (src/game/loot.js, src/world/gemView.js)
+  // The designer, 2026-12-03: "a collectible 3D gem that the enemies will drop when dying ... 5 variants that will
+  // randomly drop as loot flying with a light path from dead enemies". EVERY number is the programmer's.
+  // THE RULES: seed - its own dice; chance: of a dying enemy dropping one (1 = every one); kinds: how many shapes;
+  // most: how many may lie at once (then the oldest is gone); from: m up in the body it leaves from; throw: it lands
+  // this far away [from, to] m; high: m its arc rises over a straight throw; fly: s in the air; edge: m it keeps
+  // from the map's edge; radius: m it keeps off rocks; reach: m from Roblin it begins to come to him; take: m at
+  // which it is his; pull: it comes at start m/s, gain m/s faster each second, never past most.
+  // AS DRAWN: scale - times its built size; hover: m it floats over the ground, bobbing bob m every bobTime s;
+  // spin: rad/s it turns lying; tilt: rad it may lean; tumble: rad/s in the air; glow: how strongly its picture is
+  // its own light; lit: how much of the sun's light it takes (1 = all: washed out); rough: its surface; land / pulse: s and how much it throbs as it lands; chest: m up it goes
+  // to as it comes to him; tint / bright: the colour and strength of the flat lights below.
+  // trail - THE LIGHT PATH behind a flying gem: len: s of its flight it reaches back, segs: pieces, wide: m,
+  // alpha, hot: how white its middle is. under - the light on the ground under a lying gem: size (m), alpha,
+  // lift: m over the ground. pop - the flash as it is taken: size (m), life (s), alpha. burst - THE BELLY BURSTING, in
+  // light: up - m over the ground it is; flash - its size (m), life (s); ring - the ragged splash's size (m); drops -
+  // how many drops of light fly out, at speed [from, to] m/s outwards and rise m/s up, falling at fall m/s2, size
+  // [from, to] m, lasting last s; ground - the size (m) of its light on the ground.
+  loot: { seed: 4107, chance: 1, kinds: 5, most: 300, from: 0.5, throw: [0.8, 1.9], high: 1.2, fly: 0.6, edge: 1, radius: 0.25, reach: 1.8, take: 0.5,
+    pull: { start: 2.5, gain: 40, most: 16 },
+    view: { scale: 1, hover: 0.14, bob: 0.05, bobTime: 1.8, spin: 1.3, tilt: 0.3, tumble: 11, glow: 0.42, lit: 0.6, rough: 0.34, land: 0.25, pulse: 0.35, chest: 0.9, tint: 0xffb43c, bright: 1.6,
+      trail: { len: 0.3, segs: 8, wide: 0.22, alpha: 0.9, hot: 0.8 }, under: { size: 1.3, alpha: 0.3, lift: 0.05 }, pop: { size: 1.1, life: 0.2, alpha: 0.9 },
+      burst: { up: 0.42, flash: 2.0, life: 0.3, ring: 1.9, drops: 12, speed: [1.6, 4.2], rise: [1.5, 4.5], fall: 13, size: [0.1, 0.22], last: [0.35, 0.7], ground: 2.4 } } },
 
   // ---------------------------------------------------------------- the sandstorms (src/game/storm.js, src/world/stormView.js)
   // The designer, 2026-12-02: storms that come in waves, partly hide the fight, mostly flavour; grains of
@@ -282,6 +309,8 @@ export const CONFIG = {
     roblin: { glb: 'assets/models/roblin.glb', texture: 'assets/models/roblin_cloth.png' },
     // the Gem Gnawer, the first enemy (tools/build-gnawer.mjs --game): 40 rigid parts and four clips, baked into one object at boot
     gnawer: { glb: 'assets/models/gnawer.glb', texture: 'assets/models/gnawer_texture.png' },
+    // the gems the Gnawers drop (tools/build-gem.mjs --game): five shapes, parts gem_a .. gem_e
+    gem: { glb: 'assets/models/gem.glb', texture: 'assets/models/gem_texture.png' },
     // the hub's room (tools/build-hub.mjs --game): its sheet of colours and painted pictures, and beside it the cloth's
     // weave, the metal's grain, how rough the metal is, and what glows
     // Roblin's ship from outside, seen on the splash only (tools/build-ship.mjs --game)

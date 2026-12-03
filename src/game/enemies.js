@@ -49,8 +49,14 @@ export function spawnEnemy(E, N, A, rng, p = { x: 0, z: 0 }, solids = []) {
   return e;
 }
 
+// Where a dead one's belly is once it lies on its back: { x, z } (N.pop.off: [to its right, ahead] m, as it faces)
+export function bellyOf(e, N) {
+  const [r, f] = N.pop.off, c = Math.cos(e.yaw), s = Math.sin(e.yaw);
+  return { x: e.x + r * c + f * s, z: e.z - r * s + f * c };
+}
+
 // A step of dt seconds. solids: what stands on the ground (./ground.js): they go round it. Returns what
-// happened: [{ what: 'spawn', e }].
+// happened: [{ what: 'spawn', e } | { what: 'pop', e, x, z } (a dead one's belly bursts, there)].
 export function stepEnemies(E, p, dt, N, A, rng, solids = []) {
   const events = [];
   E.next -= dt;
@@ -64,7 +70,8 @@ export function stepEnemies(E, p, dt, N, A, rng, solids = []) {
   if (E.holes.some((h) => h.out >= N.burst.close)) E.holes = E.holes.filter((h) => h.out < N.burst.close);
   for (const e of E.list) {
     e.flash = Math.max(0, e.flash - dt);
-    if (e.dead >= 0) { e.dead += dt; continue; }
+    // (dead: N.pop.at s on, on its back, its belly bursts - where the belly then is, is told)
+    if (e.dead >= 0) { const was = e.dead; e.dead += dt; if (was < N.pop.at && e.dead >= N.pop.at) events.push({ what: 'pop', e, ...bellyOf(e, N) }); continue; }
     // (still climbing out of its hole: it does not go anywhere yet)
     if (e.rise > 0) { e.rise = Math.max(0, e.rise - dt); e.under = e.rise > N.burst.time - N.burst.safe; if (e.rise > 0) continue; }
     // at the player, stopping when it touches him

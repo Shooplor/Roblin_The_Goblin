@@ -100,6 +100,16 @@ is per corner. Faces +Z, left is +X, stands on y = 0; about 1.4 m from hooks to 
 - The study: `node tools/build-gnawer.mjs`, `SHOTS=g1_turn,g2_close,g3_game node tools/render-study.mjs gnawer 1
   --gif`, `node tools/render-study.mjs gnawer 1 --clips`.
 
+## gem.glb - the gems the Gnawers drop (`tools/build-gem.mjs --game`; in the game since V0.0.0.43)
+
+Five uneven crystals, **parts `gem_a` (stub), `gem_b` (shard), `gem_c` (twin), `gem_d` (cluster), `gem_e`
+(broken)**: 74 / 64 / 130 / 196 / 138 triangles, 0.28-0.46 m high, flat faces. Each stands on y = 0 over its own
+middle; no joints, no clips. One material, `gem`; its picture (`gem_texture.png`: one strip from deep orange to
+pale yellow) is both its colour and its light - every corner picks its place on the strip, each face's middle
+brighter than its corners. Seeded: the same five every build. The game makes one instanced mesh a shape, turned
+about its middle (`src/world/gemView.js`). The study's pictures: `node tools/build-gem.mjs` then
+`node tools/render-study.mjs gem 1 --gif`.
+
 ## Made in code, not in a file (V0.0.0.30)
 
 Small things the walkable ship needed, built at boot (no `.glb`, no builder to run):

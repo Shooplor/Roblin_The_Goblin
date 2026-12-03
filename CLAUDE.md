@@ -101,14 +101,14 @@ src/
   config.js         ALL tuning numbers (camera, player, floor, colours, timings)
   core/             math, seeded RNG, timeline (scripted sequences), pixel font
   game/             game logic and state (no DOM, no rendering): flow, the ship he walks through (ship.js), the camera, the player
-                    (its two halves), combat (the gun, the melee swing), enemies (stand-ins), ground
+                    (its two halves), combat (the gun, the melee swing), enemies (stand-ins), loot (the gems they drop), ground
                     (heights, what stands in the way),
                     gait (walk / run), grid (who is near), paths (A* round obstacles)
   render/           model loader, static-matrix speed-up, a skinned figure baked into one object (oneSkin.js), a figure of rigid parts and its clips baked into one object
                     drawn many times in one draw (horde.js: the enemies), the old game's crowd.js (not used),
                     the PS1 shader (off), the look over the picture (looks.js: Scorched on film, darker edges with the colours apart)
   world/            what is drawn: the ground painted into one picture at boot (landPaint.js); the splash's ship in space (splashView.js, spaceView.js, the wreckage drifting past: wreckView.js), the hub's room (hubView.js; its lamps: hubLights.data.js, written by its builder; what the walkable ship adds - prompts, steam, planets, the window, the door's light: shipView.js), the map (arena.js; its rocks' and bones' shapes: props.js), Roblin (roblinView.js; playerView.js is the stand-in
-                    of blocks, used only if his model does not load), the Gem Gnawers (gnawerView.js; fightView.js is the
+                    of blocks, used only if his model does not load), the gems they drop and their light paths (gemView.js), the Gem Gnawers (gnawerView.js; fightView.js is the
                     stand-in enemies, used only if their model does not load)
   fx/               the gun's shot (shotFx.js: flash, bolt, trail, where it lands); the cut's crescent of wind (slashFx.js); the holes the enemies break out of (burstFx.js); the teleport's beam (teleportFx.js); particles, decals and the
                     earlier games' combat effects (not wired)
@@ -247,6 +247,30 @@ prototypes/<name>/  throwaway experiments, each with a README
   commit and push.
 
 ## Decisions
+
+- 2026-12-03, V0.0.0.43 (the designer: "Make a collectible 3D gem that the enemies will drop when dying. It should glow
+  and it should be an un-perfect form so you can create 5 variants that will randomly drop as loot flying with a
+  light path from dead enemies"; on GIFs 282-283 and pictures 269-281: "Approved, build drop"; on GIF 284: "it would be better if their bellies
+  burst when they die and then from there the gem pops out"): **A DEAD GNAWER'S BELLY BURSTS AND THE GEM POPS OUT
+  OF IT.** The burst is a rule (`stepEnemies` in `src/game/enemies.js`: `pop`, 0.6 s after it died, when it lies on
+  its back; `bellyOf`: where the belly then is - `CONFIG.enemies.pop`). Drawn: the belly swells to 1.35 times and
+  burns brighter for 0.3 s, then hangs torn, flat and dark (one more number a copy in `src/render/horde.js`: the
+  glowing part's size - the model and its death clip are unchanged); a flash, a ragged splash and twelve drops of
+  light (`src/world/gemView.js`); a wet burst is heard (`pop`). The model: `tools/build-gem.mjs --game` -> `assets/models/gem.glb` (five shapes, parts
+  `gem_a .. gem_e`, 64-196 triangles each, flat-faced; their glow is painted: `assets/models/README.md`). The
+  rules are `src/game/loot.js` (pure, `tests/loot.test.js`, its own dice): a gem of a random shape leaves the belly
+  in an arc (0.6 s), lands 0.8-1.9 m off (inside the map, off the rocks) and lies; within 1.8 m of Roblin it flies
+  to him and at 0.5 m it is his. Drawn by `src/world/gemView.js`: one instanced draw a shape, plus one for the
+  flat lights - **the light path** (a ribbon along the stretch of arc just flown), a soft light on the ground
+  under a lying gem, a flash as it is taken; in stop-motion with the rest. A ping is heard (`gem` in
+  `src/audio/sfx.js`). **The programmer's, NOT the designer's:** the amber colour (the crystals in the belly of
+  the concept), the size, EVERY gem's worth - **they are only counted** (`loot.got`, added to the save's
+  `profile.gems` on leaving the battle; nothing shows the count, nothing is bought with them: to design); that
+  every death drops one (`CONFIG.loot.chance`); that they come to him by themselves when he is near; that they
+  lie for ever (300 at most, then the oldest goes); every number in `CONFIG.loot`. Test: `tools/smoke-gems.mjs`.
+  Known: the kill's own low pop is still heard at the shot, the burst 0.6 s later; a body lying on a slope bursts
+  where flat ground would have its belly; a lying gem is small at the game's distance (`loot.view.scale`); a gem casts no shadow; the light on the
+  ground under gems is not dimmed by a storm; no sound as one lands.
 
 - 2026-12-03, V0.0.0.42 (the designer: "is the stop motion being applied to everything in the game by default?" -
   "check everywhere and apply it everywhere where it makes sense"): **STOP-MOTION IS THE RULE FOR EVERYTHING THAT
