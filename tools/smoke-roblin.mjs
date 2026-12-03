@@ -57,6 +57,8 @@ await page.waitForFunction(() => window.__game?.ready, null, { timeout: 60000 })
 const programs = await G(() => window.__game.programs);
 { const n = await G(() => { let n = 0; window.__game.scene.getObjectByName('player').traverse((o) => { if (o.isSkinnedMesh) n++; }); return n; });
   check(n === 1, `the player is Roblin's model, not the stand-in, baked into ONE object (${n} skinned mesh)`); }
+{ const f = await G(() => window.__game.roblinFaces);
+  check(f && f.shadow > 2000 && f.shadow < f.whole / 8, `his shadows are drawn from a light copy of him (${f?.shadow} faces of his ${f?.whole})`); }
 await startGame(page); await sleep(200);
 await G(() => { const g = window.__game.debug; g.hold(true); g.clear(); g.film(true); });
 const gunAt = await apart('gun', 'wrist_l'), sheathAt = await apart('knife', 'pelvis');

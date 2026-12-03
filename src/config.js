@@ -4,7 +4,7 @@
 export const CONFIG = {
   title: 'Roblin the Goblin', // working name, from the folder (the designer names the game)
   // the version: bumped with every build (0.0.0.N); shown on the start panel and in the pause menu
-  meta: { version: '0.0.0.39' },
+  meta: { version: '0.0.0.40' },
 
   // ---------------------------------------------------------------- the picture
   render: {
@@ -144,6 +144,9 @@ export const CONFIG = {
     // surely in his hand; gunScale: how many times as big as built the pistol is drawn (the designer, 2026-12-03: "scale up
     // the Gun ... now it is too small"; 1.7 is the programmer's - weapon.muzzle / side / height are measured with it); mouthDeep: how deep (m, as built) the front of the pistol counts as its mouth; metal: the most "metal" a material may be (there is no sky to mirror: more goes black).
     view: { gunScale: 1.7, blend: 12, shotIn: 90, cutIn: 40, cutOut: 14, grab: 0.158, put: 0.842, cutAt: 0.45, metal: 0.35, mouthDeep: 0.012,
+      // shadowCell: his shadows are drawn from a LIGHT copy of him (src/render/oneSkin.js): corners nearer than this
+      // (m, as built) are taken as one. Bigger = fewer faces in a shadow, a rougher outline; 0 = his whole model.
+      shadowCell: 0.03,
       // stop: the stop-motion of his model (the designer, 2026-12-02: "Add a stop motion effect"): he is posed
       // only fps times a second and held between (24 = a film, 12 = a puppet film, 8 = very jerky);
       // on: it starts that way; T switches it while playing. The number is the programmer's.

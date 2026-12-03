@@ -247,6 +247,19 @@ prototypes/<name>/  throwaway experiments, each with a README
 
 ## Decisions
 
+- 2026-12-03, V0.0.0.40 (the designer: "Lighter Roblin first"): **Roblin's shadows are drawn from a LIGHT COPY of
+  him** (`bakeSkin` in `src/render/oneSkin.js`, `CONFIG.player.view.shadowCell`). Every shadow drew all 197,770 of
+  his faces again - the sun's in a battle, five lamps' in the ship. At boot a second list of faces is made from the
+  same corners: corners that share a cube of 3 cm (as built, at rest) and the same joint count as one, faces that
+  fall to nothing are dropped - **9,110 faces** are left. The shadows draw that list (`onBeforeShadow` /
+  `onAfterShadow` of his one mesh), the picture the whole one; no corner is added, nothing more is drawn, the pistol
+  is still put away with the cup. His shadow on the ground and on himself looks the same, also from much nearer
+  than the game goes (`tests/screens/shadowlight`). **Measured (a battle without enemies): 0.97 -> 0.78 million
+  triangles a frame** (1.30 million before the day's work; 67 draws). The 3 cm is the programmer's. **Him as SEEN is
+  still his whole model** (197,770 triangles, the biggest thing in a frame): a lighter one changes how he looks, so
+  it is a study for the designer to judge (his builder can sculpt him coarser), not a silent change. Next: the
+  frame-time test with a few hundred enemies.
+
 - 2026-12-03, V0.0.0.39 (the designer, with a picture of the ship with five prompts drawn on it: "you need to make that
   prompt look exactly as I have designed and animate it slightly, moving like up and down and a little bit of a
   rotation as well. It should be wacky"; and the rest of that message, quoted below): **THE WACKY YELLOW.**

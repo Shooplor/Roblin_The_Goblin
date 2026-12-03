@@ -11,6 +11,12 @@
 // A part can still be hidden: the parts named in `last` are put at the end of the list of faces, and hide(true) draws
 // the list without them (Roblin's pistol while he holds his cup). parts: each old mesh's name -> its corners
 // { from, count } in the one mesh (the pistol's mouth is measured on them).
+//
+// A LIGHT COPY FOR HIS SHADOW (shadowCell > 0; the designer, 2026-12-03: "Lighter Roblin first"): a shadow is a
+// blurred outline, and every shadow drew all of his faces again. A second list of faces is made from the same
+// corners: the corners that share a small cube of space (shadowCell metres, as built, at rest) and the same joint
+// are taken as one, and the faces that fall to nothing are dropped - about a tenth are left. The shadows draw that
+// list (onBeforeShadow / onAfterShadow), the picture the whole one. No corner is added and nothing more is drawn.
 import * as THREE from 'three';
 
 const GET = ['getX', 'getY', 'getZ', 'getW'];
@@ -19,7 +25,7 @@ const GET = ['getX', 'getY', 'getZ', 'getW'];
 // picture; textured: the names of the materials wrapped in it; metalMost: no corner more metallic than this;
 // last: names of meshes that hide(true) puts away.
 // Returns { mesh, material, parts, hide(on), beam(colour, k) } or null when there is nothing to bake.
-export function bakeSkin(scene, { texture = null, textured = new Set(), metalMost = 1, last = [] } = {}) {
+export function bakeSkin(scene, { texture = null, textured = new Set(), metalMost = 1, last = [], shadowCell = 0 } = {}) {
   const meshes = [];
   scene.traverse((o) => { if (o.isSkinnedMesh) meshes.push(o); });
   if (!meshes.length) return null;
@@ -31,7 +37,7 @@ export function bakeSkin(scene, { texture = null, textured = new Set(), metalMos
   for (const m of order) { const G = m.geometry; nv += G.attributes.position.count; ni += G.index ? G.index.count : G.attributes.position.count; }
   const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), col = new Float32Array(nv * 3), uv = new Float32Array(nv * 2);
   const si = new Uint16Array(nv * 4), sw = new Float32Array(nv * 4), surf = new Float32Array(nv * 4), glow = new Float32Array(nv * 3);
-  const index = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni);
+  let index = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni);
   const parts = {};
   let o = 0, oi = 0, shownFaces = 0;
   for (const m of order) {
@@ -52,6 +58,26 @@ export function bakeSkin(scene, { texture = null, textured = new Set(), metalMos
     parts[m.name] = { from: o, count: n };
     o += n; oi += faces;
     if (!last.includes(m.name)) shownFaces = oi;
+  }
+  // the light copy for the shadows: its faces after the whole list's - first those always drawn, then those of `last`
+  let lightAll = 0, lightShown = 0;
+  if (shadowCell > 0) {
+    const one = new Map(), to = new Uint32Array(nv), light = [];
+    for (let i = 0; i < nv; i++) {
+      let j = 0; for (let k = 1; k < 4; k++) if (sw[i * 4 + k] > sw[i * 4 + j]) j = k; // (the joint that holds it most)
+      const key = si[i * 4 + j] + ':' + Math.floor(pos[i * 3] / shadowCell) + ',' + Math.floor(pos[i * 3 + 1] / shadowCell) + ',' + Math.floor(pos[i * 3 + 2] / shadowCell);
+      let r = one.get(key); if (r === undefined) one.set(key, r = i);
+      to[i] = r;
+    }
+    for (let f = 0; f < ni; f += 3) {
+      if (f === shownFaces) lightShown = light.length;
+      const a = to[index[f]], b = to[index[f + 1]], c = to[index[f + 2]];
+      if (a !== b && b !== c && a !== c) light.push(a, b, c);
+    }
+    if (shownFaces === ni) lightShown = light.length;
+    lightAll = light.length;
+    const both = new index.constructor(ni + lightAll); both.set(index); both.set(light, ni);
+    index = both;
   }
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.BufferAttribute(pos, 3));
@@ -93,11 +119,17 @@ export function bakeSkin(scene, { texture = null, textured = new Set(), metalMos
   first.parent.add(mesh);
   mesh.bind(first.skeleton, first.bindMatrix);
   for (const m of meshes) { m.parent.remove(m); m.geometry.dispose(); m.material.dispose(); }
+  // (which faces are drawn: the whole list in the picture, the light one in every shadow)
+  let hidden = false;
+  const whole = () => geometry.setDrawRange(0, hidden ? shownFaces : ni);
+  whole();
+  if (lightAll) { mesh.onBeforeShadow = () => geometry.setDrawRange(ni, hidden ? lightShown : lightAll); mesh.onAfterShadow = whole; }
 
   return {
     mesh, material, parts,
     // the parts named in `last` put away (true) or drawn again
-    hide(on) { geometry.setDrawRange(0, on ? shownFaces : ni); },
+    hide(on) { hidden = !!on; whole(); },
+    faces: { whole: ni / 3, shadow: lightAll / 3 }, // (how many faces the picture draws, and a shadow)
     // lit from inside by `colour` (a THREE.Color), k = 0..1 (0: only its own glow)
     beam(colour, k) { U.beam.value.set(colour?.r ?? 0, colour?.g ?? 0, colour?.b ?? 0, colour ? k : 0); },
   };

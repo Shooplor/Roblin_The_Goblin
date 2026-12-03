@@ -817,7 +817,7 @@ if (DEBUG) {
     get fx() { return { ...fight.state, ...shotFx.state, slash: slashFx.state.frame, slashAt: slashFx.state.at, sweep: slashFx.state.frame >= 0, dust: slashFx.state.dust, dustAt: slashFx.state.dustAt, rush: slashFx.state.rush }; },
     get cam() { return { ...cam }; },
     get muzzle() { const v = mouthNow(); return v ? [v.x, v.y, v.z] : null; }, // (the pistol's mouth as drawn)
-    get stopMotion() { return playerView.stopMotion?.() ?? null; }, get poses() { return playerView.poses ?? null; },
+    get stopMotion() { return playerView.stopMotion?.() ?? null; }, get poses() { return playerView.poses ?? null; }, get roblinFaces() { return playerView.faces ?? null; },
     get storm() { return { ...storm, drawnAt: stormView.time }; },
     get sounds() { return played.slice(); },
     get tunes() { return tunes.slice(); }, set battleTime(s) { battleT = s; }, get battleTime() { return battleT; }, /* (the tests jump the music's stand-in clock) */ get music() { return { want: sfx.musicWant, now: sfx.musicNow?.name ?? null, loaded: Object.entries(sfx.musicBuf || {}).filter(([n, b]) => Object.keys(b).length === Object.keys(sfx.layersOf(CONFIG.audio.music.tracks[n])).length).map(([n]) => n), level: sfx.musicLevel, stage: sfx.musicStageNow ?? 1, layers: Object.fromEntries(Object.entries(sfx.musicNow?.layers || {}).map(([k, g]) => [k, g.gain.value])), parts: sfx.musicNow?.srcs.length ?? 0, peak: sfx.musicPeak() }; },

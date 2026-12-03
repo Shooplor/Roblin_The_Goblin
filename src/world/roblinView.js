@@ -51,7 +51,7 @@ export function buildRoblin(m, P, W, M, K = null) {
   // each shadow, in place of twelve and twelve (src/render/oneSkin.js). The pistol's are put last: hidden while he
   // holds the cup. (no sky to mirror here: bare metal would go black - V.metal is the most metallic he gets)
   const GUN = ['roblin_gun', 'roblin_gungrip', 'roblin_guncell'];
-  const baked = bakeSkin(fig, { texture: m.texture, textured: m.textured, metalMost: V.metal, last: GUN });
+  const baked = bakeSkin(fig, { texture: m.texture, textured: m.textured, metalMost: V.metal, last: GUN, shadowCell: V.shadowCell ?? 0 });
   if (!baked) throw new Error('roblin: nothing to bake');
   let glowWas = 0; // (the teleport lights him green)
   const bone = (n) => fig.getObjectByName(n);
@@ -146,7 +146,7 @@ export function buildRoblin(m, P, W, M, K = null) {
     group,
     // where the pistol's mouth is now, in the world (after update): into `out`
     muzzle(out) { return out.copy(mouth).applyMatrix4(B.gun.matrixWorld); },
-    get poses() { return poses; }, // (the tests: how many times he was posed anew)
+    get poses() { return poses; }, faces: baked.faces, // (the tests: how many times he was posed anew)
     // what is in his left hand: 'gun' (the fight) or 'cup' (his ship); asked without a word: which?
     holding(what) { if (what && what !== has && cup) { has = what; cup.visible = has === 'cup'; baked.hide(has === 'cup'); posed = false; } return has; },
     // where the cup's mouth is now, in the world (after update): into `out` - the steam rises from there
