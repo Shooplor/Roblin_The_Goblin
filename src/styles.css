@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Jersey+10&family=Black+Ops+One&family=Goblin+One&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Jersey+10&family=Black+Ops+One&family=Goblin+One&family=Silkscreen:wght@400;700&display=swap');
 /* A PLACEHOLDER look (the designer designs the UI): ivory on charcoal. The picture fills the window;
    menus are HTML over it. */
 :root {
@@ -345,41 +345,74 @@ body.noUi .hub { visibility: hidden; }
 .hub-sec .ups-back:hover, .hub-sec .ups-back:focus-visible { transform: translateY(calc(-3 * var(--u))); border-color: var(--amber); color: var(--amber); outline: none; }
 .hub-sec .ups-back:active { transform: translateY(calc(2 * var(--u))); }
 
-/* ---- the planet shown at the window (src/ui/planetCard.js; the designer, 2026-12-03): its name in the header's
-   letters and a few sentences on the right; under the planet, on the left, A and D to the last and the next */
-.planets { position: absolute; inset: 0; pointer-events: none; }
-.pcard { position: absolute; left: 54%; top: 50%; width: calc(700 * var(--u)); transform: translateY(-50%); box-sizing: border-box; padding: calc(30 * var(--u)) calc(36 * var(--u)) calc(34 * var(--u)); background: rgba(12, 12, 14, 0.8); border: 2px solid #6a6a6a; border-left: calc(8 * var(--u)) solid var(--amber); box-shadow: 0 calc(10 * var(--u)) 0 rgba(0, 0, 0, 0.45); pointer-events: auto; }
-.pcard.locked { border-left-color: #6a6a6a; }
-.pcard.in { animation: pcardIn 0.22s steps(3) both; }
-@keyframes pcardIn { from { opacity: 0; transform: translate(calc(40 * var(--u)), -50%); } to { opacity: 1; transform: translate(0, -50%); } }
-.pcard .nm { margin: 0; font-family: 'Black Ops One', var(--font-ui); font-weight: 400; font-size: calc(76 * var(--u)); letter-spacing: 0.03em; line-height: 0.95; color: var(--cream); text-shadow: 0 calc(4 * var(--u)) 0 rgba(0, 0, 0, 0.8); }
-.pcard.locked .nm { color: #8d8a80; }
-.pcard .tx { margin: calc(18 * var(--u)) 0 0; font-size: calc(34 * var(--u)); letter-spacing: 0.04em; line-height: 1.12; color: #c9c4b6; }
-.pcard.locked .tx { color: #8d8a80; }
-.planets .key { display: inline-grid; place-items: center; width: calc(52 * var(--u)); height: calc(52 * var(--u)); color: #14110c; background: var(--amber); font-size: calc(44 * var(--u)); line-height: 1; }
-.planets .key b { font-weight: 400; }
-.planets .key .g { display: none; }
-.planets.pad .key b { display: none; }
-.planets.pad .key .g { display: block; }
-.planets .key .g.left { border: calc(13 * var(--u)) solid transparent; border-right-color: #14110c; border-left-width: 0; }
-.planets .key .g.right { border: calc(13 * var(--u)) solid transparent; border-left-color: #14110c; border-right-width: 0; }
-.planets .key .g.square { width: calc(20 * var(--u)); height: calc(20 * var(--u)); border: calc(5 * var(--u)) solid #14110c; }
-.pgo { margin-top: calc(26 * var(--u)); display: flex; align-items: center; gap: calc(16 * var(--u)); padding: calc(8 * var(--u)) calc(26 * var(--u)) calc(8 * var(--u)) calc(8 * var(--u)); font-size: calc(40 * var(--u)); letter-spacing: 0.14em; color: var(--amber); background: #000; border: 2px solid var(--amber); transition: transform 0.08s steps(2); }
-.pgo:hover, .pgo:focus-visible { transform: translateY(calc(-4 * var(--u))); background: var(--amber); color: #0b0b0c; outline: none; }
-.pgo:hover .key, .pgo:focus-visible .key { background: #0b0b0c; color: var(--amber); }
-.pgo:active { transform: translateY(calc(2 * var(--u))); }
-.plock { margin-top: calc(26 * var(--u)); display: inline-block; padding: calc(8 * var(--u)) calc(22 * var(--u)); font-size: calc(36 * var(--u)); letter-spacing: 0.18em; color: #8d8a80; border: 2px solid #555; }
-.pnav { position: absolute; left: 38.2%; top: 80%; transform: translateX(-50%); display: flex; align-items: center; gap: calc(34 * var(--u)); pointer-events: auto; }
-.pnav.in { animation: pnavIn 0.22s steps(3) both; }
-@keyframes pnavIn { from { opacity: 0; } to { opacity: 1; } }
-.pnav .cnt { min-width: calc(110 * var(--u)); text-align: center; font-size: calc(34 * var(--u)); letter-spacing: 0.12em; color: var(--cream); text-shadow: 0 calc(3 * var(--u)) 0 #000; }
-.pkey { padding: calc(6 * var(--u)); background: rgba(12, 11, 9, 0.86); border: 2px solid var(--amber); transition: transform 0.08s steps(2); }
-.pkey:hover, .pkey:focus-visible { transform: translateY(calc(-4 * var(--u))); outline: none; background: #2a1d0b; }
-.pkey:active, .pkey.hit, .pgo.hit { animation: pkeyHit 0.14s steps(3); }
-.pkey.off { opacity: 0.35; }
-.pkey.no, .pgo.no { animation: pkeyNo 0.2s steps(4); }
-@keyframes pkeyHit { 0% { transform: translateY(calc(4 * var(--u))) scale(0.92); filter: brightness(1.6); } 100% { transform: none; } }
-@keyframes pkeyNo { 0%, 100% { transform: none; } 25% { transform: translateX(calc(-6 * var(--u))); } 75% { transform: translateX(calc(6 * var(--u))); } }
+/* ---- THE TRAVEL SCREEN at the cockpit's window (src/ui/travelScreen.js; the designer's mockup with the UI session,
+   2026-12-03): the wacky yellow made digital, projected on the window. Laid out at 652 x 366 and scaled onto the
+   glass (place()); its pops go in steps like the rest of the game's HTML */
+.tscr { position: absolute; left: 0; top: 0; width: 652px; height: 366px; transform-origin: 0 0; border-radius: 22px / 16px; overflow: hidden; pointer-events: auto; font-family: 'Silkscreen', monospace; color: #d8ffe6; }
+.tscr .tin { position: absolute; inset: 0; background: rgba(8, 34, 24, 0.74); }
+.tscr .tgrid { position: absolute; inset: 0; background-image: linear-gradient(#17503a 1px, transparent 1px), linear-gradient(90deg, #17503a 1px, transparent 1px); background-size: 20px 20px; opacity: 0.55; }
+.tscr .tlines { position: absolute; inset: 0; background: repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.3) 0 1px, transparent 1px 3px); pointer-events: none; z-index: 5; }
+.tscr .tstatic { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; opacity: 0; pointer-events: none; z-index: 6; }
+.tscr .px { clip-path: polygon(0 4px, 4px 4px, 4px 0, calc(100% - 4px) 0, calc(100% - 4px) 4px, 100% 4px, 100% calc(100% - 4px), calc(100% - 4px) calc(100% - 4px), calc(100% - 4px) 100%, 4px 100%, 4px calc(100% - 4px), 0 calc(100% - 4px)); }
+.tscr .thead { position: absolute; left: 4%; top: 5%; padding: 5px 12px; font-size: 11px; letter-spacing: 2px; color: #ffd21f; background: #0b0b0b; }
+.tscr .blink { animation: tBlink 1s steps(1) infinite; }
+@keyframes tBlink { 50% { opacity: 0.2; } }
+.tscr .tsig { position: absolute; right: 4%; bottom: 13%; font-size: 11px; letter-spacing: 1px; color: #3fae7c; }
+.tscr.lost .tsig { color: #ffd21f; }
+.tscr button { font: inherit; border: 0; padding: 0; margin: 0; cursor: pointer; }
+.tscr .tkey { width: 34px; height: 34px; display: flex; align-items: center; justify-content: center; font-family: 'Goblin One', serif; font-size: 15px; background: #ffd21f; color: #1a1a1a; user-select: none; }
+.tscr .tkey i, .tscr .tgo i { display: none; font-style: normal; font-family: sans-serif; }
+.tscr.pad .tkey b, .tscr.pad .tgo b { display: none; }
+.tscr.pad .tkey i, .tscr.pad .tgo i { display: inline; font-size: 15px; line-height: 1; }
+.tscr.pad .tq i, .tscr.pad .tgo i { font-size: 24px; font-weight: 700; }
+.tscr .tkey.off { background: #6b6b60; }
+.tscr .tkey.tq { position: absolute; right: 3.5%; top: 4%; z-index: 2; background: #e0291b; color: #fff; }
+.tscr .tkey:hover, .tscr .tkey:focus-visible { transform: translateY(-2px) scale(1.12); outline: none; filter: brightness(1.15); }
+.tscr .tpl { position: absolute; left: 6%; top: 18%; width: 30%; aspect-ratio: 1; }
+.tscr .tring { position: absolute; inset: -4%; border: 3px dashed #ffd21f; border-radius: 50%; animation: tSpin 8s steps(96) infinite; }
+@keyframes tSpin { to { transform: rotate(360deg); } }
+.tscr .tball { position: absolute; inset: 6%; width: 88%; height: 88%; image-rendering: pixelated; }
+.tscr .tmark { position: absolute; left: 60%; top: 36%; width: 20px; height: 20px; border: 3px solid #ffd21f; box-sizing: border-box; animation: tBlink 0.5s steps(1) infinite; display: none; }
+.tscr .tlead { position: absolute; inset: 0; pointer-events: none; display: none; }
+.tscr .tlead svg { width: 100%; height: 100%; }
+.tscr .tlead polyline { fill: none; stroke: #ffd21f; stroke-width: 2; vector-effect: non-scaling-stroke; }
+.tscr.found .tmark, .tscr.found .tlead { display: block; }
+.tscr .tright { position: absolute; left: 47%; top: 17%; width: 49%; }
+.tscr .tname { font-family: 'Goblin One', serif; font-size: 22px; line-height: 1.15; color: #ffd21f; }
+.tscr .tbox { margin-top: 8px; border: 3px solid #ffd21f; background: rgba(5, 16, 11, 0.85); padding: 0 0 8px; }
+.tscr .tbh { font-family: 'Goblin One', serif; font-size: 11px; padding: 4px 10px; display: flex; justify-content: space-between; background: #ffd21f; color: #1a1a1a; }
+.tscr .tbh .co { font-family: 'Silkscreen', monospace; }
+.tscr .tlore { font-size: 11px; line-height: 1.5; color: #d8ffe6; padding: 6px 10px 0; min-height: 104px; }
+.tscr:not(.found) .tname { color: #9a9a8c; }
+.tscr:not(.found) .tlore { color: #8fa89b; }
+.tscr:not(.found) .tbox, .tscr:not(.found) .tring { border-color: #6b6b60; }
+.tscr:not(.found) .tbh { background: #6b6b60; }
+.tscr .tgo { display: inline-flex; align-items: center; margin-top: 8px; transform-origin: left center; background: none; animation: tWob 0.75s steps(1) infinite; }
+@keyframes tWob { 0% { transform: rotate(2deg); } 33% { transform: rotate(4deg) translateY(-2px); } 66% { transform: rotate(1deg) translateY(1px); } }
+.tscr .tgo .k1 { width: 36px; height: 36px; display: flex; align-items: center; justify-content: center; font-family: 'Goblin One', serif; font-size: 16px; flex: none; position: relative; z-index: 1; background: #ffd21f; color: #1a1a1a; }
+.tscr .tgo .k2 { margin-left: -6px; padding: 7px 16px; font-family: 'Goblin One', serif; font-size: 14px; background: #0b0b0b; color: #fff; }
+.tscr .tgo:hover .k2, .tscr .tgo:focus-visible .k2 { background: #ffd21f; color: #1a1a1a; }
+.tscr .tgo:hover .k1, .tscr .tgo:focus-visible .k1 { background: #0b0b0b; color: #ffd21f; }
+.tscr .tgo:focus-visible { outline: none; }
+.tscr .hit { animation: tHit 0.25s steps(3); }
+.tscr .no { animation: tNo 0.33s steps(4); }
+@keyframes tHit { 50% { transform: translateY(3px) scale(0.92); } }
+@keyframes tNo { 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
+.tscr .tnav { position: absolute; left: 6%; width: 30%; bottom: 12%; display: flex; align-items: center; justify-content: center; gap: 12px; }
+.tscr .tpips { display: flex; gap: 6px; align-items: center; }
+.tscr .tpips i { width: 10px; height: 10px; background: #1f5a43; }
+.tscr .tpips i.on { width: 16px; background: #ffd21f; }
+.tscr .terr { position: absolute; left: 50%; top: 46%; transform: translate(-50%, -50%) rotate(-1.5deg); background: #e0291b; padding: 5px; z-index: 3; display: flex; align-items: stretch; animation: tErrB 0.5s steps(1) infinite; }
+.tscr .terr[hidden] { display: none; }
+.tscr .terr.in { animation: tErr 0.42s steps(1) 1, tErrB 0.5s steps(1) infinite; }
+@keyframes tErr { 0% { transform: translate(-50%, -50%) rotate(-2deg) scale(1.08); } 20% { transform: translate(-48%, -50%) rotate(1.5deg); } 40% { transform: translate(-52%, -49%) rotate(-1deg); } 60%, 100% { transform: translate(-50%, -50%) rotate(-1.5deg); } }
+@keyframes tErrB { 50% { background: #8f1810; } }
+.tscr .terr .ex { font-family: 'Goblin One', serif; background: #0b0b0b; color: #ff4a3a; display: flex; align-items: center; justify-content: center; width: 44px; font-size: 24px; }
+.tscr .terr .ex + div { padding: 6px 16px 7px 12px; color: #fff; }
+.tscr .terr .e1 { font-family: 'Goblin One', serif; font-size: 18px; line-height: 1.2; }
+.tscr .terr .e2 { font-size: 12px; letter-spacing: 1px; margin-top: 2px; color: #ffe3df; }
+/* (while the planets are chosen the hub's plate is away: the screen is the whole picture) */
+.hub-side.away { visibility: hidden; }
 
 /* the splash since V0.0.0.32: the ship far off under the name, ONE button under her (the designer, 2026-12-03) */
 .splash2 .sp-menu { top: calc(838 * var(--u)); }

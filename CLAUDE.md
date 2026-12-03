@@ -113,7 +113,7 @@ src/
   fx/               the gun's shot (shotFx.js: flash, bolt, trail, where it lands); the cut's crescent of wind (slashFx.js); the holes the enemies break out of (burstFx.js); his blue blood on the screen (screenBlood.js); the teleport's beam (teleportFx.js); particles, decals and the
                     earlier games' combat effects (not wired)
   input/            keyboard, mouse, controller -> abstract actions
-  ui/               the pixel cursor; the splash (one button: ENTER SHIP; its save slots are unreached for now), the autosave's floppy disc (floppy.js), the hub, the settings and pause menu, the
+  ui/               the pixel cursor; the travel screen on the cockpit window (travelScreen.js); the splash (one button: ENTER SHIP; its save slots are unreached for now), the autosave's floppy disc (floppy.js), the hub, the settings and pause menu, the
                     screen transition, the whole picture's effects (screenFx.js: the old TV off and on, the eyelids), the wave's bar that empties with the kills (waveBar.js), what Roblin says as subtitles (subtitle.js), the mouse's back button (the make of Gaia's Stand's: the base to restyle)
   audio/            sound (Web Audio API): the synthesised sounds, the wind, the music and which track plays where
 assets/             models, images, sounds, music (assets/music/*.ogg) - lowercase_with_underscores names
@@ -247,6 +247,36 @@ prototypes/<name>/  throwaway experiments, each with a README
   commit and push.
 
 ## Decisions
+
+- 2026-12-03, V0.0.0.46 (the designer: "After the first travel, if the player wants to click on E for travel again, the
+  character should say. 'Naah, I'm already where the money is.' After wave 10 on planet 1 we will make him be able to
+  travel to planet 2"; and "Also build the travel screen within the game that I did with the UI UX session"):
+  (1) **THE SHIP STAYS WHERE SHE WENT.** The planet she is over and the mode picked there are kept in the save
+  (`profile.over`, `profile.mode`); coming back into the ship (a death, a reload) she is still there - the door works
+  at once, no new light-travel (`createShip(over, mode, free)` in `src/game/ship.js`, `goHub` in `src/main.js`).
+  **E at the chair while her planet's wave 10 is not won: he says "Naah, I'm already where the money is."** (over his
+  head; `CONFIG.hub.lines.stay`) and nothing opens (`mayTravel`). **Wave 10 won** (the Story's win): the planet goes
+  into `profile.won`, the chair works again and **the next planet opens** (`planetOpen` in `src/main.js`).
+  (2) **THE TRAVEL SCREEN** (`src/ui/travelScreen.js`, `.tscr` in `src/styles.css`, `CONFIG.hub.travel.screen` and
+  `.planets.list`) **as in the designer's mockup** (`tests/screens/travel-screen/travel-screen-mockup.html`): laid on
+  the cockpit's window as the camera goes in (the window's sheet's corners as the room's camera sees them: `glassOnPage`),
+  green and digital - NAV-COM // DESTINATION, grid, scanlines, pixel corners, Silkscreen and Goblin One; the planet a
+  small pixel picture turning in a dashed ring, a marker and a line to its name when it is located; a box with
+  Located and its coordinates (or No data) and what is known; E - Travel (or E - Scan); A and D with pips; **a red Q
+  closes it (Q, the controller's circle; NOT Esc)**; **the signal drops** now and then (a stutter or a while gone,
+  under static, sideways), and as it opens and closes. **The planets are the designer's: KARRA I** (its words),
+  **BOLE, OGON III, ARRIE V** (nothing located yet). **E - Scan on one: "Error 064 - Scanner malfunctioning"** and he
+  says **"Gotta fix that darn scanner first."** (`lines.scan`). Travel goes on to the Story / Endless windows as
+  before. The hub's plate is away while it is up. The 3D planets before the window are no longer shown (still built in
+  `src/world/shipView.js`). The old card (`planetCard.js`) is gone.
+  **The programmer's, NOT the designer's:** that a won planet opens only the next one, and that she may go back to any
+  open one; that a planet opened after a win still says No data and "Scan the planet..." over E - Travel (its words are
+  the designer's to write); the screen's size on the window (`inset`), where his subtitle stands on it (`say`), when
+  he says the scan line (0.35 s); the controller's signs on its keys; that the planet turns at 12 poses a second.
+  Known / not built: planet 2 (BOLE) is a stand-in - **its battle is the same map and the same Gnawers as Karra I's**,
+  and the window shows the same red planet once she is there; nothing else changes between planets; no sound for the
+  signal's drops; the screen is HTML (the look's film is not over it, it does not shake with the picture); Endless
+  never wins a planet.
 
 - 2026-12-03, in the game since V0.0.0.44 (built by the UI session, approved by the designer piece by piece on
   pictures 284-288 of `tests/screens/plate/` - that session's numbers, not this list's; "that arrow is not needed we

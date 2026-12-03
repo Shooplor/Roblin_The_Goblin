@@ -51,7 +51,7 @@ import { buildTeleportFx } from './fx/teleportFx.js';
 import { ScreenFx } from './ui/screenFx.js';
 import { WaveBar } from './ui/waveBar.js';
 import { buildScreenBlood } from './fx/screenBlood.js';
-import { PlanetCard } from './ui/planetCard.js';
+import { TravelScreen } from './ui/travelScreen.js';
 import { buildShotFx } from './fx/shotFx.js';
 import { buildSlashFx } from './fx/slashFx.js';
 import { buildFight } from './world/fightView.js';
@@ -181,7 +181,7 @@ let hubView = null; // (the hub's room, a scene of its own: src/world/hubView.js
 // its clock, the spot he is near, whether a controller is in his hands (the prompts show its square), the planet
 // under the cursor, how high the floor is under him (eased up the steps)
 let shipView = null, burstFx = null, teleportFx = null; // built in boot()
-let ship = createShip(), shipClock = 0, nearSpot = null, byPad = false, hotPlanet = -1, hubY = 0;
+let ship = createShip(), shipClock = 0, nearSpot = null, byPad = false, hubY = 0;
 let pausedFrom = 'playing'; // (the pause menu was opened in the fight, or in the ship: 'hub')
 const roomAt = [NaN, NaN]; // (where he stood in the ship in the last frame: its shadows follow him)
 let stickFlick = 0; // (the left stick pushed left / right at the planets: one push, one planet)
@@ -311,32 +311,53 @@ const hub = new Hub({
   onUpgradesBack: () => shipDo(ship, 'back'),
   onBuySkill: (id) => { if (!buySkill(CONFIG, profile, id)) { sfx.play('deny'); return false; } writeProfile(); sfx.play('success'); return true; },
 });
-// The planets at the window, one at a time (src/ui/planetCard.js: the shown one's name and words, A / D, E):
-// turned to the last or the next; the shown one picked - if a course can be set for it
+// The planets at the window, one at a time, on THE TRAVEL SCREEN projected on it (src/ui/travelScreen.js): turned
+// to the last or the next; E on the shown one travels - or, where no course can be set, scans (and fails)
 const PLANETS = H.travel.planets.list;
 // can a course be set for planet i? The open ones - and the next after each planet whose wave 10 is won (profile.won)
 const planetOpen = (i) => !!PLANETS[i]?.open || (profile?.won || []).includes(i - 1);
 function turnPlanet(dir) {
   const ok = ship.state === 'planets' && shipDo(ship, 'turn', [dir, PLANETS.length]);
-  sfx.play(ok ? 'ui' : 'deny'); planetCard.press(dir < 0 ? 'prev' : 'next', !ok);
+  sfx.play(ok ? 'ui' : 'deny'); travelScreen.press(dir < 0 ? 'prev' : 'next', !ok);
+}
+// Q (the red Q, the controller's circle): the screen's signal goes and the camera comes back
+function quitPlanets() {
+  if (ship.state !== 'planets' || !shipDo(ship, 'back')) return;
+  travelScreen.press('quit'); travelScreen.close(); sfx.play('travel');
 }
 function goPlanet() {
   if (ship.state !== 'planets') return;
   const open = planetOpen(ship.planet);
-  planetCard.press('go', !open);
-  if (!shipDo(ship, 'planet', open)) { shipView.deny(ship.planet); sfx.play('deny'); return; }
+  travelScreen.press('go', !open);
+  // ("Error 064 - Scanner malfunctioning", and he says: "Gotta fix that darn scanner first.")
+  if (!open) { travelScreen.scan(); sfx.play('deny'); line = { id: 'scan', t: H.travel.screen.scan }; return; }
+  if (!shipDo(ship, 'planet', open)) { sfx.play('deny'); return; }
+  travelScreen.hide(); // (the modes' windows come up in its place)
   sfx.play('success');
   // (a controller cannot work the modes' windows: its travel is the Story's)
   if (byPad) { if (shipDo(ship, 'mode', 'story')) sfx.play('warp'); } else showModes();
 }
-const planetCard = new PlanetCard(hub.root, PLANETS, { onPrev: () => turnPlanet(-1), onNext: () => turnPlanet(1), onGo: goPlanet, onHover: () => sfx.play('hover') });
+const travelScreen = new TravelScreen(hub.root, PLANETS, H.travel.screen, { onPrev: () => turnPlanet(-1), onNext: () => turnPlanet(1), onGo: goPlanet, onQuit: quitPlanets, onHover: () => sfx.play('hover') });
+// where the window's glass is on the page (the travel screen lies on it): its sheet's corners as the room's camera sees them
+const glassCorner = new THREE.Vector3();
+let glassAt = null; // (where it was last put: [x, y, w, h] px)
+function glassOnPage() {
+  const G = H.travel.window, K = H.travel.screen.inset, w = window.innerWidth, h = window.innerHeight;
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const sx of [-1, 1]) for (const sy of [-1, 1]) {
+    glassCorner.set(G.at[0] + sx * G.half[0] * (1 - K), G.at[1] + sy * G.half[1] * (1 - K), G.at[2]).project(hubView.camera);
+    const x = ((glassCorner.x + 1) / 2) * w, y = ((1 - glassCorner.y) / 2) * h;
+    x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+  }
+  return [x0, y0, x1 - x0, y1 - y0];
+}
 // The hub: Roblin in his ship, a cup of coffee in his hand; his plate over it
 function goHub() {
   newRun();
   // (she is where he left her: over the planet she last travelled to - free to go on once its wave 10 is won)
   ship = createShip(profile?.over ?? -1, profile?.mode ?? null, (profile?.won || []).includes(profile?.over));
   PLANETS.forEach((_, i) => shipView?.opened(i, planetOpen(i)));
-  nearSpot = null; hotPlanet = -1; screenFx.tv(0); screenFx.lids(0);
+  nearSpot = null; screenFx.tv(0); screenFx.lids(0);
   if (hubView) { player.x = H.stand[0]; player.z = H.stand[1]; player.yaw = player.legYaw = H.face; hubY = shipHeight(player.x, player.z, H.walk.steps); hubView.zoom(0); }
   // ("Mmmm...coffee." as the ship's inside comes up - later when it comes up from under the splash's black)
   subtitle.clear(); line = hubView ? { id: 'coffee', t: H.lines.coffee.after[entering ? 1 : 0] } : null; walked = 0;
@@ -472,7 +493,7 @@ flow.onChange((to) => {
   sfx.musicFar(to === 'ready' ? 1 : 0);
   $('start').hidden = to !== 'ready';
   if (to === 'ready') { splash.show('menu'); splash.fade(1); entering = null; enterDark.style.opacity = '0'; screenFx.tv(0); screenFx.lids(0); canvas.style.cursor = ''; }
-  if (to !== 'hub' && !overShip) { hub.hide(); planetCard.hide(); subtitle.clear(); line = null; hubView?.shake(0, 0, 0); hub.root.style.transform = ''; }
+  if (to !== 'hub' && !overShip) { hub.hide(); travelScreen.hide(); subtitle.clear(); line = null; hubView?.shake(0, 0, 0); hub.root.style.transform = ''; }
   menus.showPause(to === 'paused', overShip);
   $('hud').hidden = !(to === 'playing' || (to === 'paused' && !overShip));
 });
@@ -571,16 +592,15 @@ function updateShip(dt) {
     if (was === 'upgrades' && (input.was('use') || input.was('back'))) { shipDo(ship, 'back'); sfx.play('ui'); }
     else if (was === 'settings' && input.was('back')) { shipDo(ship, 'back'); menus.closeShipSettings(); sfx.play('ui'); }
     else if (was === 'planets') {
-      // one planet at a time before the window: A / D (the arrows, a flick of the left stick) to the last and the
-      // next; E / Square / X / Enter, or a click on the planet itself, travels to it
-      const w = window.innerWidth, h = window.innerHeight, ax = input.pads[0]?.axes[0] || 0, flick = Math.abs(ax) > 0.6 ? Math.sign(ax) : 0;
-      const [px, py, r] = shipView.planetOnPage(ship.planet, w, h);
-      hotPlanet = !byPad && input.cursor.inside && Math.hypot(input.cursor.px - px, input.cursor.py - py) <= r * 1.1 ? ship.planet : -1;
+      // one planet at a time on the travel screen: A / D (the arrows, a flick of the left stick) to the last and the
+      // next; E / Square / X / Enter travels to it (or scans); Q / the circle closes it (NOT Esc: it would drop the
+      // designer out of the whole screen)
+      const ax = input.pads[0]?.axes[0] || 0, flick = Math.abs(ax) > 0.6 ? Math.sign(ax) : 0;
       const dir = (input.was('next') ? 1 : 0) - (input.was('prev') ? 1 : 0) || (flick !== stickFlick ? flick : 0);
       stickFlick = flick;
-      if (input.was('back')) { shipDo(ship, 'back'); sfx.play('travel'); }
+      if (input.pressed.has('KeyQ') || input.pressed.has('Pad1')) quitPlanets();
       else if (dir) turnPlanet(dir);
-      else if (input.was('use') || input.pressed.has('Pad0') || input.pressed.has('Enter') || (input.pressed.has('Mouse0') && hotPlanet >= 0)) goPlanet();
+      else if (input.was('use') || input.pressed.has('Pad0') || input.pressed.has('Enter')) goPlanet();
     }
     // ('modes': the splash's windows are up and take the clicks and Esc themselves - onMode / onModeBack)
   }
@@ -589,10 +609,12 @@ function updateShip(dt) {
     else if (e.what === 'atWindow') line = { id: 'travel', t: H.lines.travel.after };
     else if (e.what === 'dark') { startRun(ship.mode || 'story', true); return; } // (under the dark: the planet)
   }
-  if (ship.state !== 'planets') hotPlanet = -1;
   if (ship.state !== 'walk') nearSpot = null;
-  canvas.style.cursor = hotPlanet >= 0 ? 'var(--cursor-hand, pointer)' : '';
-  if (ship.state === 'planets') planetCard.show(ship.planet, byPad, planetOpen(ship.planet)); else planetCard.hide();
+  // the travel screen: up while the planets are chosen (its signal going as Q closes it), the hub's plate away meanwhile
+  if (ship.state === 'planets') { glassAt = glassOnPage(); travelScreen.place(...glassAt); travelScreen.show(ship.planet, byPad, planetOpen(ship.planet)); }
+  else if (ship.state !== 'fromWindow') travelScreen.hide();
+  travelScreen.update(dt, stopNow() ? P.view.stop.fps : 0);
+  hub.side.classList.toggle('away', ship.state === 'planets' || ship.state === 'modes' || travelScreen.on);
   hub.upgrades(ship.state === 'upgrades');
   hub.teach(taught && { move: !taught.move, use: !taught.use }, byPad);
   hubView.zoom(ship.zoom);
@@ -609,7 +631,7 @@ function drawShip(dt) {
   const T = H.travel, sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
   const going = ship.warp >= 0 && !ship.arrived;
   roomNow.near = flow.state === 'hub' ? nearSpot : null; roomNow.pad = byPad;
-  roomNow.picking = ship.state === 'planets' || ship.state === 'modes'; roomNow.hot = hotPlanet; roomNow.sel = ship.planet;
+  roomNow.picking = false; roomNow.hot = -1; roomNow.sel = ship.planet; // (the 3D planets are not shown: the travel screen is)
   // the light-travel comes up, rushes, and thins out as the planet comes into the window
   roomNow.warp = going ? sm(0, 0.5, ship.warp) * (1 - sm(T.warp - 0.7, T.warp, ship.warp)) : 0;
   roomNow.there = ship.arrived ? 1 : going ? sm(T.warp - 0.7, T.warp, ship.warp) : 0;
@@ -623,6 +645,7 @@ function drawShip(dt) {
   hub.root.style.transform = a ? `translate(${(-sx * hgt).toFixed(1)}px, ${(sy * hgt).toFixed(1)}px)` : '';
   // the subtitle: over his head - or, at the window (he is out of the picture there), low in the middle
   if (subtitle.state.id === 'coffee' || subtitle.state.id === 'stay') { head.set(player.x, hubY + H.lines.over, player.z).project(hubView.camera); subtitle.at(((head.x + 1) / 2) * window.innerWidth, ((1 - head.y) / 2) * hgt); }
+  else if (subtitle.state.id && travelScreen.on && glassAt) subtitle.at(glassAt[0] + glassAt[2] / 2, glassAt[1] + glassAt[3] * H.travel.screen.say); // (in the strip under its A and D)
   else if (subtitle.state.id) subtitle.at(window.innerWidth / 2, hgt * 0.93);
 }
 const head = new THREE.Vector3();
@@ -918,7 +941,7 @@ if (DEBUG) {
     get hubOn() { return hub.on; }, get upgradesOn() { return hub.upgradesOn; }, get wipe() { return wipe.state; },
     // the ship: what it is doing, the spot he is near, what the room's added parts show, the screen's effects,
     // the arrival, the holes
-    get ship() { return { ...ship, near: nearSpot, pad: byPad, hot: hotPlanet, y: hubY, holding: playerView.holding?.() ?? null, view: shipView?.state ?? null }; },
+    get ship() { return { ...ship, near: nearSpot, pad: byPad, y: hubY, screen: travelScreen.state, holding: playerView.holding?.() ?? null, view: shipView?.state ?? null }; },
     get screenFx() { return screenFx.state; }, get subtitle() { return subtitle.state; }, get planetOpen() { return PLANETS.map((_, i) => planetOpen(i)); }, get teaching() { return hub.teaching; },
     // the splash: is the ship in space what is drawn, where the camera is on its way in, how black the picture is; the autosave's floppy
     get splash() { return { on: spaceOn, shown, entering: entering && { ...entering }, dark: Number(enterDark.style.opacity || 0), menu: Number(splash.main.style.opacity || 1), title: { ...splash.signal.state }, view: splashView && { ...splashView.state, dist: splashView.dist } }; },

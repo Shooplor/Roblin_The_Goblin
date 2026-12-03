@@ -181,44 +181,52 @@ check((await walkTo(2.6, 2.5)) < 0.4 && (await walkTo(0, 0.5)) < 0.4 && (await w
   await shot('prompt-travel');
   await page.keyboard.press('e'); await sleep(300);
   check((await ship()).state === 'toWindow', 'E: the camera goes in to the window');
-  check(await until(() => window.__game.ship.state === 'planets' && window.__game.ship.view.planets.every((k) => k === 1)), 'the planets are before the window');
+  check(await until(() => window.__game.ship.state === 'planets' && window.__game.ship.screen.mode === 'on'), 'the travel screen comes up on the window (its signal coming in)');
   check(await until(() => window.__game.subtitle.id === 'travel') && (await G(() => window.__game.subtitle.text)) === CONFIG.hub.lines.travel.text, 'at the window he says his second line');
-  await sleep(300); await shot('planet-1');
-  // one at a time: the first one on the left, its name and words on the right, A and D under it
-  const PL = CONFIG.hub.travel.planets.list, card = () => page.evaluate(() => ({ on: !document.querySelector('.planets').hidden, name: document.querySelector('.pcard .nm').textContent, text: document.querySelector('.pcard .tx').textContent, go: !document.getElementById('planetGo').hidden, lock: !document.querySelector('.plock').hidden, nm: document.querySelector('.pcard .nm').getBoundingClientRect(), tx: document.querySelector('.pcard .tx').getBoundingClientRect(), nmFont: parseFloat(getComputedStyle(document.querySelector('.pcard .nm')).fontSize), txFont: parseFloat(getComputedStyle(document.querySelector('.pcard .tx')).fontSize) }));
-  { const c = await card(), p0 = await G(() => window.__game.planetOnPage(0)), p1 = await G(() => window.__game.planetOnPage(1));
-    check(c.on && c.name === PL[0].name && c.text === PL[0].text && c.go && !c.lock, 'its name and its words are up, and E - TRAVEL');
-    check(c.nmFont > c.txFont * 1.5, `the name in larger letters than the words (${c.nmFont.toFixed(0)} against ${c.txFont.toFixed(0)} px)`);
-    check(p0[0] + p0[2] < c.nm.left && p0[2] > 90, `the planet is on the left and large (${p0[2].toFixed(0)} px), the words on the right`);
-    check(p1[2] < 2, 'only one planet is seen');
-    check(await page.isVisible('#planetPrev') && await page.isVisible('#planetNext'), 'A and D are shown'); }
-  // D: the next one - grey, locked; E on it says no
-  await page.keyboard.press('d'); await sleep(450);
-  { const c = await card(), s = await ship();
-    check(s.planet === 1 && s.view.sel === 1 && c.name === PL[1].name && c.text === PL[1].text && !c.go && c.lock, 'D: the next planet, its own name and words - locked');
-    await shot('planet-2-locked');
-    await page.keyboard.press('e'); await sleep(250);
-    check((await ship()).state === 'planets' && (await sounds()).slice(-3).includes('deny'), 'E on a locked one: it says no'); }
-  await page.keyboard.press('d'); await sleep(120); await page.keyboard.press('d'); await sleep(120); await page.keyboard.press('d'); await sleep(400);
-  check((await ship()).planet === PL.length - 1, 'D no further than the last');
-  await shot('planet-last');
-  await page.click('#planetPrev'); await sleep(150); await page.keyboard.press('a'); await sleep(150); await page.keyboard.press('ArrowLeft'); await sleep(150); await page.keyboard.press('a'); await sleep(450);
-  check((await ship()).planet === 0 && (await ship()).view.sel === 0 && (await card()).name === PL[0].name, 'A (its button, the key, the arrow): back to the first');
-  // the red one
-  const mars = await G(() => window.__game.planetOnPage(0));
-  await page.mouse.move(mars[0], mars[1], { steps: 3 }); await sleep(250);
-  check((await ship()).hot === 0 && (await ship()).view.hot === 0, 'the red planet lights under the cursor');
-  await shot('planet-hover');
-  await page.mouse.click(mars[0], mars[1]); await sleep(400);
-  check((await ship()).state === 'modes' && (await page.isVisible('#btnStart')) && (await page.isVisible('#btnEndless')), 'clicked: the Story and Endless windows');
+  await sleep(300); await shot('travel-screen');
+  // THE TRAVEL SCREEN: on the window's glass, one planet at a time - its pixel picture, its name, what is known, E - Travel
+  const PL = CONFIG.hub.travel.planets.list, scr = () => page.evaluate(() => { const q = (c) => document.querySelector('.tscr ' + c), r = document.querySelector('.tscr').getBoundingClientRect();
+    return { on: !document.querySelector('.tscr').hidden, rect: [r.left, r.top, r.width, r.height], name: q('.tname').textContent, lore: q('.tlore').textContent, head: q('.tbh span').textContent, go: q('.tgo .k2').textContent, err: !q('.terr').hidden, plate: getComputedStyle(document.querySelector('.hub-side')).visibility, pips: [...document.querySelectorAll('.tpips i')].findIndex((p) => p.classList.contains('on')), lit: (() => { const c = q('.tball'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) n += d[i] > 0; return n; })() }; });
+  { const c = await scr(), v = await G(() => [window.innerWidth, window.innerHeight]);
+    check(c.on && c.name === PL[0].name && c.lore === PL[0].text && c.head === 'Located' && c.go === 'Travel' && c.pips === 0, 'KARRA I: its name, what is known, Located, E - Travel, the first pip');
+    check(c.lit > 1500, `its planet is drawn in pixels (${c.lit} of them)`);
+    check(c.rect[2] > v[0] * 0.45 && c.rect[0] > 0 && c.rect[0] + c.rect[2] < v[0] && c.rect[1] > 0 && c.rect[1] + c.rect[3] < v[1], `it lies on the window (${c.rect.map((x) => x.toFixed(0)).join(', ')})`);
+    check(c.plate === 'hidden', "the hub's plate is away while the planets are chosen");
+    check(await page.isVisible('#planetPrev') && await page.isVisible('#planetNext') && await page.isVisible('#travelQuit'), 'A, D and the red Q are shown'); }
+  // D: the next one - not located; E scans: Error 064, and he says so
+  await page.keyboard.press('d'); await sleep(300);
+  { const c = await scr(), s = await ship();
+    check(s.planet === 1 && c.name === PL[1].name && c.lore === CONFIG.hub.travel.screen.nothing && c.head === 'No data' && c.go === 'Scan' && c.pips === 1, 'D: BOLE - No data, nothing located, E - Scan');
+    await page.keyboard.press('e'); await sleep(150);
+    check((await scr()).err && (await ship()).state === 'planets' && (await sounds()).slice(-3).includes('deny'), 'E: "Error 064 - Scanner malfunctioning"');
+    await shot('travel-scan-error');
+    check(await until(() => window.__game.subtitle.id === 'scan') && (await G(() => window.__game.subtitle.text)) === CONFIG.hub.lines.scan.text, 'and he says: "Gotta fix that darn scanner first."');
+    check(await until(() => !document.querySelector('.tscr .terr').hidden === false, null, 6000), 'the error goes by itself'); }
+  await page.keyboard.press('d'); await sleep(120); await page.keyboard.press('d'); await sleep(120); await page.keyboard.press('d'); await sleep(300);
+  check((await ship()).planet === PL.length - 1 && (await scr()).name === PL[PL.length - 1].name, 'D no further than the last');
+  await shot('travel-last');
+  await page.click('#planetPrev'); await sleep(150); await page.keyboard.press('a'); await sleep(150); await page.keyboard.press('ArrowLeft'); await sleep(150); await page.keyboard.press('a'); await sleep(300);
+  check((await ship()).planet === 0 && (await scr()).name === PL[0].name, 'A (its button, the key, the arrow): back to the first');
+  // the signal drops now and then, and comes back
+  check(await until(() => window.__game.ship.screen.mode === 'drop', null, 12000) && await until(() => window.__game.ship.screen.mode === 'on', null, 4000), 'the signal drops, and comes back');
+  // Esc does not close it (it would drop the designer out of the whole screen); Q does - its signal goes, the camera comes back
+  await page.keyboard.press('Escape'); await sleep(200);
+  check((await ship()).state === 'planets' && (await state()) === 'hub', 'Esc: it stays');
+  await page.keyboard.press('q'); await sleep(120);
+  check((await ship()).state === 'fromWindow' && (await ship()).screen.mode === 'closing', 'Q: its signal goes, the camera comes back');
+  check(await until(() => window.__game.ship.state === 'walk' && !window.__game.ship.screen.on), 'back in the room, the screen gone');
+  check((await G(() => getComputedStyle(document.querySelector('.hub-side')).visibility)) === 'visible', "the hub's plate is back");
+  await page.keyboard.press('e'); await sleep(300);
+  check(await until(() => window.__game.ship.state === 'planets' && window.__game.ship.screen.on), 'E at the chair: the screen again');
+  await page.mouse.move(10, 10); await page.hover('#planetGo'); await sleep(150);
+  check((await sounds()).slice(-2).includes('hover'), 'E - Travel answers the cursor');
+  await page.click('#planetGo'); await sleep(400);
+  check((await ship()).state === 'modes' && (await page.isVisible('#btnStart')) && (await page.isVisible('#btnEndless')) && !(await ship()).screen.on, 'Travel clicked: the Story and Endless windows, the screen put away');
   await shot('modes');
   await page.click('#modeBack'); await sleep(250);
-  check((await ship()).state === 'planets' && !(await page.isVisible('#btnStart')), 'their BACK: the planets again');
-  check((await card()).on, 'its name and words are up again');
+  check((await ship()).state === 'planets' && !(await page.isVisible('#btnStart')) && (await scr()).on, 'their BACK: the screen again');
   await page.keyboard.press('e'); await sleep(300);
-  check((await ship()).state === 'modes' && !(await card()).on, 'E travels too; the words are put away');
-  await page.click('#modeBack'); await sleep(250);
-  await page.click('#planetGo'); await sleep(300);
+  check((await ship()).state === 'modes', 'E travels too');
   await page.click('#btnStart'); await sleep(200);
   check((await ship()).state === 'fromWindow' && (await ship()).warp >= 0 && (await sounds()).includes('warp'), 'Story picked: the camera goes back, she is off (heard)');
   check(await until(() => window.__game.ship.state === 'walk'), 'and he can walk again while she flies');
@@ -310,10 +318,10 @@ await G(() => window.__game.debug.shipPut(-4.2, -0.2));
   await button(2);
   check(await until(() => window.__game.ship.state === 'planets'), 'Square at the chair: the planets');
   await sleep(200); await button(15); await sleep(350);
-  check((await ship()).planet === 1 && await page.evaluate(() => document.querySelector('.planets').classList.contains('pad')), 'the right arrow: the next planet; the keys shown are its own');
+  check((await ship()).planet === 1 && (await ship()).screen.pad, 'the right arrow: the next planet; the keys shown are its own');
   await shot('planet-pad');
   await button(15); await sleep(350); // (the second is open now: the third is the locked one)
-  await button(2); check((await ship()).state === 'planets', 'Square on a locked one: no');
+  await button(2); check((await ship()).state === 'planets' && (await ship()).screen.err, 'Square on one not located: it scans, Error 064');
   await button(14); await sleep(350); await button(14); await sleep(350);
   check((await ship()).planet === 0, 'the left arrow: back');
   await button(0);

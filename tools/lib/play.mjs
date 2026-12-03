@@ -20,12 +20,10 @@ export async function openUpgrades(page) {
   await page.keyboard.press('e');
   await page.waitForFunction(() => window.__game.upgradesOn, null, { timeout: 5000 });
 }
-// the red planet clicked (the planets are up): the modes' windows
+// the first planet's E - Travel clicked on the travel screen (the planets are up): the modes' windows
 export async function pickPlanet(page) {
-  await page.waitForFunction(() => window.__game.ship.state === 'planets' && window.__game.ship.view.planets.every((k) => k === 1), null, { timeout: 5000 });
-  const [x, y] = await game(page, () => window.__game.planetOnPage(0));
-  await page.mouse.move(x, y, { steps: 2 }); await page.waitForTimeout(120);
-  await page.mouse.click(x, y);
+  await page.waitForFunction(() => window.__game.ship.state === 'planets' && window.__game.ship.screen.mode === 'on' && window.__game.ship.planet === 0, null, { timeout: 5000 });
+  await page.click('#planetGo');
   await page.waitForSelector('#btnStart', { state: 'visible', timeout: 5000 });
 }
 // the chair's travel up to the modes' windows

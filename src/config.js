@@ -4,7 +4,7 @@
 export const CONFIG = {
   title: 'Roblin the Goblin', // working name, from the folder (the designer names the game)
   // the version: bumped with every build (0.0.0.N); shown on the start panel and in the pause menu
-  meta: { version: '0.0.0.45' },
+  meta: { version: '0.0.0.46' },
 
   // ---------------------------------------------------------------- the picture
   render: {
@@ -457,7 +457,17 @@ export const CONFIG = {
     // and the next comes; turn - s that takes; spin: turns a second; hover: how much bigger under the cursor;
     // colours: [land, dark, pale] each; grey: how dull the ones that cannot be travelled to are. list: each
     // planet's name, its few sentences and whether it can be travelled to (only the first: "only our Mars-like
-    // planet ... 3 more planets that are greyed out"). THE NAMES AND TEXTS ARE STAND-INS: the designer writes them.
+    // planet ... 3 more planets that are greyed out"; the next opens when one's wave 10 is won: src/main.js).
+    // SINCE V0.0.0.46 THE 3D PLANETS ARE NOT SHOWN: the travel screen is (screen, below); the list is the designer's
+    // (the mockup made with the UI session, 2026-12-03): name; text - what is known (null: screen.nothing); at - its
+    // coordinates once located (null: "No data"); pix - the travel screen's four colours of it, dark to light.
+    // screen: THE TRAVEL SCREEN on the window (src/ui/travelScreen.js) - inset: how much of the window's sheet it
+    // leaves round it (a share of each side); spin: how fast its planet turns; error: s "Error 064" stands; scan:
+    // s after it Roblin says his line; drop: THE SIGNAL DROPS - first: s before the first, every: [from, to] s
+    // between, long: the share that are long; seq: the screen's look pose by pose (12 a second) as it opens, closes,
+    // stutters, is lost a while (0 gone .. 1 there); slip: px it slips sideways; signal: [from, to] % shown; say:
+    // where Roblin's subtitle stands while it is up (a share of its height: under its A and D).
+    // The mockup's numbers; inset and scan are the programmer's.
     // window: the sheet over the glass that shows the light-travel and, once there, the planet - at, half sizes.
     // shake: THE WHOLE PICTURE SHAKES through the light-travel (the designer, 2026-12-03: "the whole screen should shake") -
     // size: how far, as a share of the picture's height; roll: rad; fast: shakes a second. The programmer's numbers.
@@ -465,13 +475,17 @@ export const CONFIG = {
       camera: { target: [0, 3.02, -6.46], distance: 5.4, pitch: 2 },
       planets: { show: [-0.52, 3.0, -6.1], radius: 0.47, slide: 2.4, turn: 0.22, spin: 0.06, hover: 1.07, grey: 0.82,
         list: [
-          { name: 'THE RED PLANET', open: true, text: 'A desolate red world. Rocks and the debris of old battles lie all round. Something lives under the ground, and it comes up in waves.' },
-          { name: 'UNCHARTED', open: false, text: 'No course is plotted to this world yet.' },
-          { name: 'UNCHARTED', open: false, text: 'No course is plotted to this world yet.' },
-          { name: 'UNCHARTED', open: false, text: 'No course is plotted to this world yet.' },
+          { name: 'KARRA I', open: true, at: 'X 41 · Y 17', pix: ['#3a0d06', '#a3301a', '#e8632a', '#ffb066'],
+            text: "We've located a nest of Bagerisms, a bug-like species that feed on them valuable gems we're after. So instead of mining for decades you just do the good old fashioned genocide and take the gems out of their bellies. Good luck Roblin." },
+          { name: 'BOLE', open: false, at: null, text: null, pix: ['#0c1418', '#25343a', '#43585e', '#6f878c'] },
+          { name: 'OGON III', open: false, at: null, text: null, pix: ['#120c18', '#2f2638', '#51465c', '#7f7489'] },
+          { name: 'ARRIE V', open: false, at: null, text: null, pix: ['#14140c', '#35351f', '#5a5a3a', '#8a8a66'] },
         ],
         colours: [[0xc0542e, 0x6e2a1c, 0xe8a070], [0x4e8a6a, 0x1e4a48, 0xb8e0a8], [0x6a78c8, 0x2a2e6a, 0xd8d8f8], [0xc8b070, 0x6a5430, 0xf4e8c0]] },
-      window: { at: [0, 2.85, -6.46], half: [1.93, 1.08] } },
+      window: { at: [0, 2.85, -6.46], half: [1.93, 1.08] },
+      screen: { inset: 0.04, say: 0.95, spin: 0.64, error: 3.6, scan: 0.35, nothing: 'Nothing located yet. Scan the planet to look for something worth the trip.',
+        drop: { first: 5, every: [3.5, 7.5], long: 0.4 }, slip: 14, signal: [70, 95],
+        seq: { open: [0.1, 0.5, 0.2, 0.8, 1], close: [0.7, 0.3, 0.5, 0.1, 0], short: [0.5, 0.8, 0.2, 0.9, 1], long: [0.6, 0.25, 0.7, 0.1, 0, 0, 0, 0.3, 0.05, 0.6, 1] } } },
     // WHAT ROBLIN SAYS (the designer's words, 2026-12-03; the designer records the voices - each line's name here is
     // its sound's name to come). A subtitle: text; time - s it stands; after - s before it comes. coffee: over his
     // head as the ship's inside comes up (after: [coming in plainly, through the splash's black lifting]); travel:
@@ -481,7 +495,9 @@ export const CONFIG = {
       coffee: { text: 'Mmmm...coffee.', time: 3.0, after: [0.5, 2.0] },
       travel: { text: 'Yawhhnnn, misfit profits here we come', time: 3.6, after: 0.15 },
       // stay: E at the chair while the planet she is over is not won yet (over his head, at once)
-      stay: { text: "Naah, I'm already where the money is.", time: 3.0 } },
+      stay: { text: "Naah, I'm already where the money is.", time: 3.0 },
+      // scan: E - Scan on a planet not located yet (the travel screen's "Error 064"; low in the middle: at the window)
+      scan: { text: 'Gotta fix that darn scanner first.', time: 3.0 } },
     // THE FIRST TIME IN THE SHIP (the designer, 2026-12-03: "in the upper left we should just see those wacky yellow
     // rectangles telling the player to: W S A D - to move, E - to interact. Because the player has never been in the
     // hub before"): they stand in the plate's place; each goes when he has done it (moved: walked this many metres;
