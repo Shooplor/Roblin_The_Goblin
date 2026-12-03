@@ -4,7 +4,7 @@
 export const CONFIG = {
   title: 'Roblin the Goblin', // working name, from the folder (the designer names the game)
   // the version: bumped with every build (0.0.0.N); shown on the start panel and in the pause menu
-  meta: { version: '0.0.0.48' },
+  meta: { version: '0.0.0.49' },
 
   // ---------------------------------------------------------------- the picture
   render: {
@@ -666,6 +666,11 @@ export const CONFIG = {
     // share - how many of the happenings are the signal going (the rest are glitches), poses it lasts, dim: how
     // much of the name is left while it flickers [least, most], static: how strong the static is then.
     title: { fps: 12, intro: 1.9, rewrite: 0.6, lead: 16, writing: 0.95, static: 0.1, every: [2.2, 5], glitch: { poses: [2, 5], shift: 26 }, loss: { share: 0.42, poses: [5, 9], dim: [0.25, 0.85], static: 0.7 } },
+    // ENTER SHIP's old screen (the designer, 2026-12-03: "apply the crt, the chromatic abberation"; crtFilter in
+    // src/ui/splash.js): lines - per: how many dark lines down the whole window's height (240: the look's own), thick:
+    // how much of a line's pitch is dark (0..1), dark: how dark (0..1); split: how far red and blue stand apart (px at a
+    // 2000 px wide screen). Its poses (the rocking, the growing under the cursor) are in src/styles.css (.sp-btn.eb).
+    button: { lines: { per: 240, thick: 0.34, dark: 0.32 }, split: 3 },
     enter: { time: 5.2, power: 1.7, menuOut: 0.7, darkFrom: 15, darkBy: 4.5, hold: 0.6, open: 4.0, into: [0.95, 5.35, 4.3], at: [1.2, 5.15, 3.6] },
   },
   // THE AUTOSAVE'S SIGN (the designer, 2026-12-03; src/ui/floppy.js): a 3D floppy disc in the lower right corner,

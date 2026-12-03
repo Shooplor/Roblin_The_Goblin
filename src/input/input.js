@@ -19,7 +19,7 @@ export const BINDINGS = {
   fire: ['Mouse0', 'Pad7'],
   melee: ['Mouse2', 'Space', 'Pad5'],
   pause: ['Escape', 'KeyP', 'Pad9'], // (Options)
-  padPlay: ['Pad0', 'Pad9'], // X or Options on the start panel: into the ship
+  padPlay: ['Pad0', 'Pad9', 'KeyE'], // X or Options on the start panel: into the ship (E too: it is on ENTER SHIP's sign)
   // in the ship: E / Square works the spot he stands at; Esc / O goes back out of what is open; the planet is
   // picked with the mouse, or X / Square (the designer, 2026-12-03: Square is the controller's E)
   use: ['KeyE', 'Pad2'],

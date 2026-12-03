@@ -417,6 +417,24 @@ body.noUi .hub { visibility: hidden; }
 /* the splash since V0.0.0.32: the ship far off under the name, ONE button under her (the designer, 2026-12-03) */
 .splash2 .sp-menu { top: calc(838 * var(--u)); }
 .sp-btn.enter { letter-spacing: 0.22em; }
+/* ENTER SHIP IN THE WACKY YELLOW (the designer, 2026-12-03: "made in our ui style ... the crt, the chromatic
+   abberation, slight stop motion movement of the button when it is idle and the stop motion scale when it grows on
+   hover"): the prompts' sign - a yellow square of cut paper with E on it, a black strip with the words in white,
+   Goblin One - its row under an old screen's lines with red and blue apart (#ebCrt, made in src/ui/splash.js). Idle
+   it rides and rocks a little, in poses (about 12 a second); under the cursor it grows in three poses and gets a
+   white edge (as an upgrade's card); pressed it gives. */
+.splash2 .sp-menu.crt { width: auto; align-items: center; filter: url(#ebCrt); }
+.sp-btn.eb { height: auto; padding: calc(26 * var(--u)) calc(40 * var(--u)); background: none; border: 0; color: #fff; font: 400 calc(40 * var(--u)) / 1 'Goblin One', 'Black Ops One', Georgia, serif; letter-spacing: 0.05em; transform: rotate(-1.5deg); transition: transform 0.25s steps(3, end); }
+.sp-btn.eb:hover, .sp-btn.eb:focus-visible { background: none; border: 0; color: #fff; outline: none; transform: rotate(-3deg) scale(1.16); }
+.sp-btn.eb:active { transform: rotate(-2deg) scale(1.06); filter: brightness(1.25); transition-duration: 0.08s; transition-timing-function: steps(1, end); }
+.eb-in { display: flex; align-items: center; animation: ebRide 2.6s infinite; }
+.eb-k { position: relative; z-index: 1; display: grid; place-items: center; width: calc(104 * var(--u)); height: calc(104 * var(--u)); background: #f6e52e; color: #0b0a08; font-size: calc(70 * var(--u)); font-style: normal; clip-path: polygon(3% 6%, 97% 1%, 100% 95%, 5% 99%); animation: ebKey 1.9s infinite; }
+.eb-s { position: relative; z-index: 0; margin-left: calc(-18 * var(--u)); padding: calc(19 * var(--u)) calc(44 * var(--u)) calc(21 * var(--u)) calc(46 * var(--u)); background: #070707; white-space: nowrap; clip-path: polygon(0 3%, 100% 9%, 99% 90%, 1% 100%); animation: ebStrip 2.3s infinite; animation-delay: -0.8s; }
+.sp-btn.eb:hover .eb-in, .sp-btn.eb:focus-visible .eb-in { filter: drop-shadow(calc(4 * var(--u)) 0 0 #fff) drop-shadow(calc(-4 * var(--u)) 0 0 #fff) drop-shadow(0 calc(4 * var(--u)) 0 #fff) drop-shadow(0 calc(-4 * var(--u)) 0 #fff); }
+.sp-btn.eb:hover .eb-k, .sp-btn.eb:focus-visible .eb-k { animation-duration: 0.95s; }
+@keyframes ebRide { 0%, 100% { transform: translateY(calc(2 * var(--u))) rotate(-0.4deg); animation-timing-function: steps(15); } 50% { transform: translateY(calc(-3 * var(--u))) rotate(0.4deg); animation-timing-function: steps(15); } }
+@keyframes ebKey { 0%, 100% { transform: rotate(-6deg) translateY(0); animation-timing-function: steps(11); } 50% { transform: rotate(-2.5deg) translateY(calc(-4 * var(--u))); animation-timing-function: steps(11); } }
+@keyframes ebStrip { 0%, 100% { transform: rotate(-1.2deg) translateY(calc(1 * var(--u))); animation-timing-function: steps(14); } 50% { transform: rotate(0.2deg) translateY(calc(-2 * var(--u))); animation-timing-function: steps(14); } }
 /* the black of the fly-in: over the picture and every menu, under the loading cover's place in time (it is long gone) */
 #enterDark { position: absolute; inset: 0; z-index: 40; background: #000; opacity: 0; pointer-events: none; }
 /* the autosave's floppy disc, lower right (src/ui/floppy.js) */

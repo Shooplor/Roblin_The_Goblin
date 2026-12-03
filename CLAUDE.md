@@ -248,6 +248,21 @@ prototypes/<name>/  throwaway experiments, each with a README
 
 ## Decisions
 
+- 2026-12-03, V0.0.0.49 (the designer, on the splash: "check why this button has not still been made in our ui style
+  ... make it please, also apply the crt, the chromatic abberation, slight stop motion movement of the button when it
+  is idle and the stop motion scale when it grows on hover"): **ENTER SHIP IS IN THE WACKY YELLOW.** Why it was not:
+  it was still Gaia's Stand's button of V0.0.0.19; the yellow passes since went to the ship, the hub and the bars.
+  Now the prompts' sign (`fillMenu` in `src/ui/splash.js`, `.sp-btn.eb` in `src/styles.css`): a yellow square of cut
+  paper with **E** on it, a black strip with ENTER SHIP in white, Goblin One, askew. **An old screen over it** (the
+  HTML is not under the look, so its row gets an SVG filter of its own, `crtFilter`, `CONFIG.splash.button`): red and
+  blue apart, a dark line every 1/240 of the window's height. **Idle** the sign rides and rocks a little, the square
+  and the strip by themselves, in poses (about 12 a second); **under the cursor** it grows to 1.16 in three poses and
+  gets a white edge (as an upgrade's card), the square rocks twice as fast; pressed it gives. **E enters too** (as
+  X does: `padPlay` in `src/input/input.js`), since the sign shows it. Every number is the programmer's; that E is on
+  it and works is the programmer's. GIF 296, picture 297 (`tests/screens/enter-button/`). Known: a controller still
+  sees E (X enters); the split is the same everywhere on it, not the look's growing-to-the-edges one; Safari's SVG
+  filters on HTML are not checked.
+
 - 2026-12-03, V0.0.0.46 (the designer: "After the first travel, if the player wants to click on E for travel again, the
   character should say. 'Naah, I'm already where the money is.' After wave 10 on planet 1 we will make him be able to
   travel to planet 2"; and "Also build the travel screen within the game that I did with the UI UX session"):

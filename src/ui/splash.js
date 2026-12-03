@@ -55,6 +55,50 @@ function lockIcon(px) {
   }
   return c;
 }
+// THE SPLASH BUTTON'S OLD SCREEN (the designer, 2026-12-03: "apply the crt, the chromatic abberation"): the HTML is
+// not under the look's own lines and colours (they are in the 3D picture), so its row gets an SVG filter of its own -
+// red to the left and blue to the right of what is drawn, then a dark line every so many pixels. Made once; its
+// sizes follow the window (CONFIG.splash.button).
+let crt = null;
+function crtFilter(host) {
+  const B = CONFIG.splash.button;
+  if (!crt) {
+    const ns = 'http://www.w3.org/2000/svg';
+    crt = document.createElementNS(ns, 'svg');
+    crt.setAttribute('aria-hidden', 'true');
+    crt.style.cssText = 'position:absolute;width:0;height:0;overflow:hidden';
+    // (each channel apart, red and blue moved, laid back together by 'screen'; then multiplied by a tiled stripe)
+    crt.innerHTML = `<filter id="ebCrt" x="-25%" y="-70%" width="150%" height="240%" color-interpolation-filters="sRGB">
+      <feColorMatrix in="SourceGraphic" type="matrix" values="1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0" result="r"/>
+      <feOffset in="r" result="rs" class="ebR"/>
+      <feColorMatrix in="SourceGraphic" type="matrix" values="0 0 0 0 0  0 1 0 0 0  0 0 0 0 0  0 0 0 1 0" result="g"/>
+      <feColorMatrix in="SourceGraphic" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 1 0 0  0 0 0 1 0" result="b"/>
+      <feOffset in="b" result="bs" class="ebB"/>
+      <feBlend in="rs" in2="g" mode="screen" result="rg"/>
+      <feBlend in="rg" in2="bs" mode="screen" result="rgb"/>
+      <feFlood flood-color="#fff" x="0" y="0" width="4" class="ebLt" result="lt"/>
+      <feFlood x="0" width="4" class="ebDk" result="dk"/>
+      <feMerge x="0" y="0" width="4" class="ebTile" result="tile"><feMergeNode in="lt"/><feMergeNode in="dk"/></feMerge>
+      <feTile in="tile" result="lines"/>
+      <feComposite in="rgb" in2="lines" operator="arithmetic" k1="1"/>
+    </filter>`;
+    document.body.append(crt);
+    const fit = () => {
+      const h = window.innerHeight, u = Math.min(window.innerWidth / 2000, h / 1125);
+      const every = Math.max(2, Math.round(h / B.lines.per)), dark = Math.max(1, Math.round(every * B.lines.thick));
+      const g = Math.round(255 * (1 - B.lines.dark));
+      for (const e of crt.querySelectorAll('.ebLt, .ebTile')) e.setAttribute('height', every);
+      const dk = crt.querySelector('.ebDk');
+      dk.setAttribute('y', every - dark); dk.setAttribute('height', dark); dk.setAttribute('flood-color', `rgb(${g},${g},${g})`);
+      const d = Math.max(1, Math.round(B.split * u));
+      crt.querySelector('.ebR').setAttribute('dx', -d);
+      crt.querySelector('.ebB').setAttribute('dx', d);
+    };
+    fit();
+    window.addEventListener('resize', fit);
+  }
+  host.classList.add('crt');
+}
 // the modes' windows: the mode, its header, skulls lit, what is in it, its button's id
 // (STAND-IN words, the programmer's, from docs/concept.md: the designer writes them)
 const MODES = [
@@ -176,7 +220,13 @@ export class Splash {
     // ONE button (the designer, 2026-12-03): the ship is far off, under her "only one button that says enter
     // ship". No Leave; no save slots for now (the game saves by itself in the ship); the settings get a place
     // inside the ship (for now: Esc there). The slots' and popups' code below stays, unused, for when they come back.
-    this.menu.replaceChildren(this.btn('ENTER SHIP', 'cont enter', () => this.h.onEnter(), 'btnEnter'));
+    // In the wacky yellow (the designer, 2026-12-03: "made in our ui style"): the prompts' sign - a yellow square of
+    // cut paper with E on it (E enters too, as X does), a black strip with the words - under an old screen's lines
+    // and colours apart (crtFilter), rocking a little in poses, growing in poses under the cursor (.sp-btn.eb).
+    const b = this.btn('<span class="eb-in"><i class="eb-k">E</i><span class="eb-s">ENTER SHIP</span></span>', 'eb', () => this.h.onEnter(), 'btnEnter');
+    b.setAttribute('aria-label', 'Enter ship');
+    this.menu.replaceChildren(b);
+    crtFilter(this.menu);
   }
   continue() {
     const saves = this.h.saves(), have = saves.map((s, i) => (s ? i : -1)).filter((i) => i >= 0);
