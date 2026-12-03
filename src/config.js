@@ -4,7 +4,7 @@
 export const CONFIG = {
   title: 'Roblin the Goblin', // working name, from the folder (the designer names the game)
   // the version: bumped with every build (0.0.0.N); shown on the start panel and in the pause menu
-  meta: { version: '0.0.0.34' },
+  meta: { version: '0.0.0.35' },
 
   // ---------------------------------------------------------------- the picture
   render: {
@@ -488,6 +488,24 @@ export const CONFIG = {
       glow: 1.9,
       cockpit: { at: [0, 6.3, 4.7], colour: 0xffc88a, intensity: 26, reach: 8 },
       nose: { at: [0, 8.1, 7.6], colour: 0xffb050, intensity: 14, reach: 7 },
+    },
+    // THE WRECKAGE in the foreground (the designer, 2026-12-02: "some silhouettes that are blurred in the foreground
+    // passing by, some destroyed satellites"; src/world/wreckView.js): flat dark pictures near the camera, out of
+    // focus. dark: their colour; rim, rimAt: the thin lighter edge on the sun's side and how far it is set off (a
+    // share of the picture); alpha: how solid they are. pieces: kind ('satellite' | 'panel' | 'truss' | 'chunk'),
+    // size (m), z (where along the camera's look: the camera stands at camera.pos[2], so the nearer to that the
+    // nearer and bigger), y (m above or below the camera's own height: its lane across the picture), speed (m a
+    // second, + to the right), spin (rad a second), turn (rad it starts at), from (0..1: where on its way it begins),
+    // blur (px of its 256 px picture: the nearer, the more).
+    wreck: {
+      dark: '#171a26', rim: '#8f7682', rimAt: [0.02, -0.02], alpha: 0.97,
+      pieces: [
+        { kind: 'satellite', size: 5.5, z: 100, y: -3.3, speed: 0.38, spin: 0.045, turn: 0.4, from: 0.12, blur: 5 },
+        { kind: 'panel', size: 2.6, z: 111, y: 1.55, speed: -0.3, spin: -0.1, turn: 1.0, from: 0.2, blur: 10 },
+        { kind: 'truss', size: 7, z: 88, y: 6.4, speed: 0.55, spin: 0.03, turn: -0.3, from: 0.55, blur: 3 },
+        { kind: 'chunk', size: 1.3, z: 113.5, y: -1.25, speed: 0.2, spin: 0.18, turn: 2.0, from: 0.7, blur: 13 },
+        { kind: 'chunk', size: 3, z: 78, y: -7.5, speed: -0.6, spin: -0.07, turn: 0.8, from: 0.4, blur: 2.5 },
+      ],
     },
     enter: { time: 5.2, power: 1.7, menuOut: 0.7, darkFrom: 15, darkBy: 4.5, hold: 0.6, open: 4.0, into: [0.95, 5.35, 4.3], at: [1.2, 5.15, 3.6] },
   },

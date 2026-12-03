@@ -106,7 +106,7 @@ src/
                     gait (walk / run), grid (who is near), paths (A* round obstacles)
   render/           model loader, static-matrix speed-up, many figures in one draw (crowd),
                     the PS1 shader (off), the look over the picture (looks.js: Scorched on film, darker edges with the colours apart)
-  world/            what is drawn: the splash's ship in space (splashView.js, spaceView.js), the hub's room (hubView.js; its lamps: hubLights.data.js, written by its builder; what the walkable ship adds - prompts, steam, planets, the window, the door's light: shipView.js), the map (arena.js; its rocks' and bones' shapes: props.js), Roblin (roblinView.js; playerView.js is the stand-in
+  world/            what is drawn: the splash's ship in space (splashView.js, spaceView.js, the wreckage drifting past: wreckView.js), the hub's room (hubView.js; its lamps: hubLights.data.js, written by its builder; what the walkable ship adds - prompts, steam, planets, the window, the door's light: shipView.js), the map (arena.js; its rocks' and bones' shapes: props.js), Roblin (roblinView.js; playerView.js is the stand-in
                     of blocks, used only if his model does not load), the enemies, shots and swing
                     (fightView.js)
   fx/               the gun's shot (shotFx.js: flash, bolt, trail, where it lands); the cut's crescent of wind (slashFx.js); the holes the enemies break out of (burstFx.js); the teleport's beam (teleportFx.js); particles, decals and the
@@ -246,6 +246,17 @@ prototypes/<name>/  throwaway experiments, each with a README
   commit and push.
 
 ## Decisions
+
+- 2026-12-03, V0.0.0.35 (the designer's order for the splash: "some silhouettes that are blurred in the foreground
+  passing by, some destroyed satellites"; "Yes, wreckage next"): **wreckage drifts past in the splash's foreground**
+  (`src/world/wreckView.js`, `CONFIG.splash.wreck`): five flat pictures painted in code at boot - a dead satellite,
+  a torn solar panel, a bent truss, two chunks of hull - close to the camera and blurred (the nearer the more), each
+  sliding slowly across at its own depth and height and tumbling, then coming round again. They hang where they
+  are in space: on ENTER SHIP the camera flies on past them. Every shape and number is the programmer's. A lesson:
+  a near-black silhouette cannot be seen on a near-black sky - they are a dim blue-grey with a paler rim on the
+  sun's side. Known: they move smoothly, not in poses; a browser that cannot blur a canvas drawing gets them drawn
+  small and blown up; the truss passes behind the game's name. **With this the designer's list for the splash is
+  built** (shapes, colours, textures, space, lights, travelling stars, wreckage).
 
 - 2026-12-03, V0.0.0.34 (the designer, on V0.0.0.33: "Turn off those engine fires, the ship is not traveling anywhere it
   is just floating in space, otherwise after that yea do the stars"): **no fire in the splash ship's engines** (the

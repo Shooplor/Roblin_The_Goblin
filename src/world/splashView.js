@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { buildSpace } from './spaceView.js';
+import { buildWreck } from './wreckView.js';
 
 const TAU = Math.PI * 2;
 
@@ -73,6 +74,10 @@ export function buildSplash(m, SP, renderer) {
   const flights = []; // (when each begins: its number n begins at flights[n])
   const flightAt = (t) => { while (!flights.length || flights[flights.length - 1] <= t) flights.push((flights[flights.length - 1] ?? SH.first) + SH.every[0] + (SH.every[1] - SH.every[0]) * dice(flights.length * 7.3)); let n = flights.length - 2; while (n > 0 && flights[n] > t) n--; return n; };
 
+  // the wreckage drifting past in the foreground, blurred (src/world/wreckView.js)
+  const wreck = buildWreck(SP.wreck);
+  scene.add(wreck.group);
+
   // `float` moves, `pose` is how she lies in the picture, the model hangs in it by its middle
   const float = new THREE.Group(), pose = new THREE.Group();
   float.name = 'ship';
@@ -100,6 +105,7 @@ export function buildSplash(m, SP, renderer) {
       camera.lookAt(look);
       camera.updateMatrixWorld();
       space.update(t);
+      wreck.update(t, C, camera.aspect);
       // the shooting star: flight n, u of its way; from a point high in the picture, down and across
       const n = flightAt(t), u = (t - flights[n]) / SH.time;
       if (n >= 0 && u >= 0 && u < 1) {
@@ -110,7 +116,7 @@ export function buildSplash(m, SP, renderer) {
         streak.material.color.setScalar(SH.bright * fade);
         state.shooting = n;
       } else { streak.scale.setScalar(0.0001); state.shooting = -1; }
-      state.drift = space.drift; state.e = f.e; state.left = (1 - f.e) * dist;
+      state.drift = space.drift; state.wreck = wreck.state.x; state.e = f.e; state.left = (1 - f.e) * dist;
     },
   };
 }
