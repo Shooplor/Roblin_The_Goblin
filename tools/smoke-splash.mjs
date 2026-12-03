@@ -70,6 +70,19 @@ await sleep(400);
   check((await music()).want === 'hub' && Math.abs((await music()).level - MU.far) < 1e-6 && (await G(() => window.__game.musicFar)) === 1, `the hub's music is far off: ${MU.far} of it, dulled`);
   check((await G(() => window.__game.floppy)).shows === 0, 'nothing saved yet: no floppy'); }
 await shot('splash');
+// the name over a bad line: written in, then standing, a happening now and then - and never too much
+{ const T = CONFIG.splash.title, t = () => G(() => window.__game.splash.title);
+  await G(() => window.__game && document.getElementById('startTitle')); // (it was written in as the splash came up)
+  check((await t()).writes >= 1, 'the name was written in');
+  await page.waitForFunction(() => window.__game.splash.title.phase === 'steady', null, { timeout: 8000 });
+  { const s = await t(); check(s.hid[0] === 0 && s.hid[1] === 0 && s.sig === 1 && s.static <= T.static * 1.5 && !s.band, `standing: all of it there, a faint static in it (${s.static.toFixed(2)})`); }
+  check((await page.textContent('#startTitle')).trim() === CONFIG.title.toUpperCase(), 'and it still reads ' + CONFIG.title.toUpperCase());
+  const before = await t();
+  await page.waitForFunction((n) => { const s = window.__game.splash.title; return s.glitches + s.losses > n; }, before.glitches + before.losses, { timeout: (T.every[1] + 2) * 1000 });
+  await shot('title-happening');
+  await page.waitForFunction(() => window.__game.splash.title.phase === 'steady', null, { timeout: 5000 });
+  const p0 = (await t()).poses; await sleep(1000); const p1 = (await t()).poses;
+  check(p1 - p0 >= T.fps - 3 && p1 - p0 <= T.fps + 3, `in poses: ${p1 - p0} in a second`); }
 // she floats: she is not where she was
 { const y0 = await G(() => window.__game.splashScene.getObjectByName('ship').position.y); await sleep(700); const y1 = await G(() => window.__game.splashScene.getObjectByName('ship').position.y); check(y0 !== y1, 'she floats'); }
 // the stars travel: the sky has turned on; and a shooting star comes by within its longest wait

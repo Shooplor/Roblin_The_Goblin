@@ -4,7 +4,7 @@
 export const CONFIG = {
   title: 'Roblin the Goblin', // working name, from the folder (the designer names the game)
   // the version: bumped with every build (0.0.0.N); shown on the start panel and in the pause menu
-  meta: { version: '0.0.0.35' },
+  meta: { version: '0.0.0.36' },
 
   // ---------------------------------------------------------------- the picture
   render: {
@@ -507,6 +507,15 @@ export const CONFIG = {
         { kind: 'chunk', size: 3, z: 78, y: -7.5, speed: -0.6, spin: -0.07, turn: 0.8, from: 0.4, blur: 2.5 },
       ],
     },
+    // THE NAME over a bad line (the designer, 2026-12-03: "animated like written through static and like loosing
+    // signal from time to time and with some glitches, but not too much"; src/ui/titleSignal.js). fps: its poses a
+    // second; intro: s it takes to be written in when the splash comes up; rewrite: s after the signal went; lead:
+    // how far the static runs ahead of the letters (% of the line); writing: how strong the static is while it is
+    // written; static: how strong it stays in the standing letters; every: s between two happenings [from, to];
+    // glitch: how many poses it lasts [from, to], shift: how far a band jumps (px at a 2000 px wide screen); loss:
+    // share - how many of the happenings are the signal going (the rest are glitches), poses it lasts, dim: how
+    // much of the name is left while it flickers [least, most], static: how strong the static is then.
+    title: { fps: 12, intro: 1.9, rewrite: 0.6, lead: 16, writing: 0.95, static: 0.1, every: [4, 9], glitch: { poses: [2, 4], shift: 26 }, loss: { share: 0.35, poses: [5, 9], dim: [0.25, 0.85], static: 0.7 } },
     enter: { time: 5.2, power: 1.7, menuOut: 0.7, darkFrom: 15, darkBy: 4.5, hold: 0.6, open: 4.0, into: [0.95, 5.35, 4.3], at: [1.2, 5.15, 3.6] },
   },
   // THE AUTOSAVE'S SIGN (the designer, 2026-12-03; src/ui/floppy.js): a 3D floppy disc in the lower right corner,

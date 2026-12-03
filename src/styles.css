@@ -374,3 +374,15 @@ body.noUi .hub { visibility: hidden; }
 /* the autosave's floppy disc, lower right (src/ui/floppy.js) */
 .floppy { --u: min(calc(100vw / 2000), calc(100vh / 1125)); position: absolute; right: calc(36 * var(--u)); bottom: calc(36 * var(--u)); width: calc(170 * var(--u)); height: calc(170 * var(--u)); z-index: 12; pointer-events: none; }
 body.noUi .floppy { display: none; }
+
+/* the splash's name over a bad line (the designer, 2026-12-03; src/ui/titleSignal.js sets the variables, a pose at a time):
+   --sig how much of it is there, --jx its jump sideways; per line: --hid / --hidS how much of the letters / the static
+   is not written yet (from the right), --static how strong the static in the letters is, --gon / --g0 / --g1 / --gx the band that jumps */
+.splash2 .sp-title { opacity: var(--sig, 1); transform: translateX(calc(-50% + var(--jx, 0) * var(--u))); }
+.sp-title-big, .sp-title-sub { position: relative; }
+.sp-title .tx { display: block; font-weight: inherit; clip-path: inset(-30% var(--hid, 0%) -30% -5%); }
+.sp-title .st, .sp-title .gl { position: absolute; inset: 0; display: block; font-style: normal; pointer-events: none; }
+.sp-title .st::before, .sp-title .gl::before { content: attr(data-text); display: block; }
+.sp-title .st { opacity: var(--static, 0.1); clip-path: inset(-30% var(--hidS, 0%) -30% -5%); text-shadow: none; }
+.sp-title .st::before { color: transparent; -webkit-text-fill-color: transparent; background-image: var(--noise); background-size: calc(190 * var(--u)); background-position: var(--nx, 0) var(--ny, 0); image-rendering: pixelated; -webkit-background-clip: text; background-clip: text; }
+.sp-title .gl { opacity: var(--gon, 0); clip-path: inset(var(--g0, 0%) -10% var(--g1, 100%) -10%); transform: translateX(calc(var(--gx, 0) * var(--u))); text-shadow: calc(5 * var(--u)) 0 0 rgba(255, 60, 60, 0.85), calc(-5 * var(--u)) 0 0 rgba(60, 215, 255, 0.85); }

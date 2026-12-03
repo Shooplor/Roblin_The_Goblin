@@ -16,6 +16,7 @@
 // Left in Gaia's Stand, being that game's own: the title's lettering and its glitch, the factions'
 // screen, the modes' paintings and the 3D padlock's show when Endless opens, the worn look of the boxes.
 import { CONFIG } from '../config.js';
+import { TitleSignal, line } from './titleSignal.js';
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
@@ -112,7 +113,10 @@ export class Splash {
     this.title.id = 'startTitle';
     // two lines (the designer, 2026-12-03): the first word huge, the rest smaller under it
     const [big, ...rest] = CONFIG.title.toUpperCase().split(' ');
-    this.title.append(el('span', 'sp-title-big', big), ' ', el('span', 'sp-title-sub', rest.join(' ')));
+    // (and it comes in over a bad line - written through static, a glitch now and then: src/ui/titleSignal.js)
+    const lines = [line('sp-title-big', big), line('sp-title-sub', rest.join(' '))];
+    this.title.append(lines[0], ' ', lines[1]);
+    this.signal = new TitleSignal(this.title, lines, CONFIG.splash.title, () => !this.root.hidden && !this.title.hidden && this.what === 'menu' && this.main.style.opacity !== '0');
     this.menu = el('div', 'sp-menu');
     this.foot = el('p', 'sp-foot');
     this.foot.id = 'startVersion';
@@ -164,7 +168,7 @@ export class Splash {
     this.title.hidden = what === 'mode'; // (the windows take its place)
     this.quitNote.hidden = what !== 'quit';
     this.menu.hidden = what !== 'menu';
-    if (what === 'menu') this.fillMenu();
+    if (what === 'menu') { this.fillMenu(); this.signal?.write(); } // (the name is written in again each time the splash comes up)
     if (what === 'slots') this.fillSlots(kind);
     if (what === 'mode') this.fillMode();
   }

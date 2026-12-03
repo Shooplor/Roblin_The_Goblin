@@ -800,7 +800,7 @@ if (DEBUG) {
     get ship() { return { ...ship, near: nearSpot, pad: byPad, hot: hotPlanet, y: hubY, holding: playerView.holding?.() ?? null, view: shipView?.state ?? null }; },
     get screenFx() { return screenFx.state; },
     // the splash: is the ship in space what is drawn, where the camera is on its way in, how black the picture is; the autosave's floppy
-    get splash() { return { on: spaceOn, shown, entering: entering && { ...entering }, dark: Number(enterDark.style.opacity || 0), menu: Number(splash.main.style.opacity || 1), view: splashView && { ...splashView.state, dist: splashView.dist } }; },
+    get splash() { return { on: spaceOn, shown, entering: entering && { ...entering }, dark: Number(enterDark.style.opacity || 0), menu: Number(splash.main.style.opacity || 1), title: { ...splash.signal.state }, view: splashView && { ...splashView.state, dist: splashView.dist } }; },
     get floppy() { return floppy.state; }, get musicFar() { return sfx.musicFarK ?? 0; },
     get splashScene() { return splashView?.scene; }, get splashCamera() { return splashView?.camera; },
     get intro() { return intro ? { ...intro } : null; }, get beam() { return { t: beamT, ...teleportFx.state, scale: playerView.group.scale.toArray() }; },
@@ -830,6 +830,7 @@ if (DEBUG) {
       hold(on) { hold.enemies = on; },
       camHold(on) { hold.camera = on; }, // (the camera stays where view() put it)
       giveXp(n) { giveXp(n); }, // (XP for the slot's profile now)
+      titleWrite() { splash.signal.write(); }, // (the splash's name is written in again, now)
       look(n) { looks.setLook(n); }, // (the look over the picture: 0 on, -1 nothing at all - to compare)
       // the weather: a storm begins now (true) or dies down now (false); stormHold: the weather's clock stands
       storm(on) { callStorm(storm, on); },

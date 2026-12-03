@@ -247,6 +247,19 @@ prototypes/<name>/  throwaway experiments, each with a README
 
 ## Decisions
 
+- 2026-12-03, V0.0.0.36 (the designer: "On the splash screen Roblin the goblin header text should be animated like
+  written through static and like loosing signal from time to time and with some glitches, but not too much"):
+  **the splash's name comes in over a bad line** (`src/ui/titleSignal.js`, `CONFIG.splash.title`; drawn by `.sp-title`
+  in `src/styles.css` from CSS variables set a pose at a time, 12 a second). It is **written in** from left to
+  right, ROBLIN then THE GOBLIN, in 1.9 s, its letters full of static that settles (each time the splash comes
+  up); then it stands with a faint static alive in it; every 4-9 s something happens - two times in three **a
+  glitch** (a band of a line jumps sideways for 2-4 poses, red and blue apart), one in three **the signal goes**
+  (it dims and flickers under static for 5-9 poses, is gone, and is written in again in 0.6 s). Each line is
+  letters + a static layer + a band (`line()` there); the name still reads as plain text. Every number is the
+  programmer's. `node tools/render-splash-gif.mjs <n> <name> <s> <fps> --title` films it in real time. Known:
+  it goes by the wall clock, not the game's; under a glitch the letters stay where they are and the band is a
+  second copy over them.
+
 - 2026-12-03, V0.0.0.35 (the designer's order for the splash: "some silhouettes that are blurred in the foreground
   passing by, some destroyed satellites"; "Yes, wreckage next"): **wreckage drifts past in the splash's foreground**
   (`src/world/wreckView.js`, `CONFIG.splash.wreck`): five flat pictures painted in code at boot - a dead satellite,
