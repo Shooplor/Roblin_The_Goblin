@@ -259,7 +259,7 @@ prototypes/<name>/  throwaway experiments, each with a README
   and the strip by themselves, in poses (about 12 a second); **under the cursor** it grows to 1.16 in three poses and
   gets a white edge (as an upgrade's card), the square rocks twice as fast; pressed it gives. **E enters too** (as
   X does: `padPlay` in `src/input/input.js`), since the sign shows it. Every number is the programmer's; that E is on
-  it and works is the programmer's. GIF 296, picture 297 (`tests/screens/enter-button/`). Known: a controller still
+  it and works is the programmer's. GIF 333, picture 334 (`tests/screens/enter-button/`). Known: a controller still
   sees E (X enters); the split is the same everywhere on it, not the look's growing-to-the-edges one; Safari's SVG
   filters on HTML are not checked.
 
