@@ -248,6 +248,19 @@ prototypes/<name>/  throwaway experiments, each with a README
 
 ## Decisions
 
+- 2026-12-03, in the game since V0.0.0.44 (built by the UI session, approved by the designer piece by piece on
+  pictures 284-288 of `tests/screens/plate/` - that session's numbers, not this list's; "that arrow is not needed we
+  can just do it with regular grow of the cards"): **THE HUB'S PLATE AND THE UPGRADES' BOX ARE IN THE WACKY YELLOW**
+  (`src/ui/hub.js`, `src/styles.css`). The plate: the level on a yellow square over the name's black strip, the XP a
+  black strip filling with yellow, the skill points' number on a yellow square that rocks while there is one to
+  spend. **A skill point is a goblin's head** - a yellow silhouette with long ears and slanted eyes (`--gob` in
+  `src/styles.css`), on the plate and as an upgrade's price. **The upgrades' box**, 40% smaller: a crooked black
+  sheet on a yellow one, cards of cut paper (yellow owned, white to buy, grey not yet); the one under the cursor
+  grows, lifts and gets a white edge, the others dim (no arrow); **a red Q closes it, and the Q key** (added to the
+  'back' action in `src/input/input.js`: Q also closes the ship's settings box). Known: the cards' names are only
+  on the strip under the box (too small on a card); the cards' pictures are still empty striped frames; a
+  controller still cannot buy upgrades.
+
 - 2026-12-03, V0.0.0.45 (the designer, on V0.0.0.43: "The gems are not visible since their colors is too the same as with
   the environment of the planet. Can you make the gems to be green for example? and their bellies to glow green
   too?"): **THE GEMS AND THE GNAWERS' BELLIES ARE GREEN** (picture 286). The gems' strip of light
