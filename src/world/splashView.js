@@ -97,7 +97,7 @@ export function buildSplash(m, SP, renderer) {
     setSize(w, h) { camera.aspect = w / h; camera.updateProjectionMatrix(); },
     // t: seconds (her slow float, the stars' twinkle); f: flyAt(...) of src/game/enter.js - where the camera is;
     // fps: stop-motion - she, the sky, the wreckage and the shooting star are posed so many times a second and
-    // held between (0: smoothly). The camera's flight is never held.
+    // held between (0: smoothly). The camera's flight is held by src/main.js (f comes posed), not here.
     update(t, f, fps = 0) {
       if (fps) t = Math.floor(t * fps + 1e-4) / fps;
       float.position.y = F.rise * Math.sin((t / F.riseEvery) * TAU);

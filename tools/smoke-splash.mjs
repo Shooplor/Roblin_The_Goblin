@@ -120,6 +120,11 @@ await sleep(Z.menuOut * 1000 + 250);
   check((await state()) === 'ready' && s.entering && s.view.e > 0 && s.view.e < 0.5, `the camera is on its way (${(s.view.e * 100).toFixed(0)} % after ${(Z.menuOut + 0.25).toFixed(1)} s)`);
   check(s.menu === 0 && s.dark === 0, 'the name and the button are gone, the picture is light');
   check((await G(() => window.__game.sounds)).slice(n0).includes('travel'), 'the flight is heard'); }
+// (the flight is in stop-motion: the camera stands, then jumps - about 12 poses a second, not every frame)
+{ const seen = [], t0 = Date.now();
+  while (Date.now() - t0 < 500) { seen.push((await sp()).view.e); await sleep(10); }
+  const poses = new Set(seen).size;
+  check(poses >= 4 && poses <= 8 && poses < seen.length * 0.6, `the camera flies in poses: ${poses} in 0.5 s (${seen.length} looks)`); }
 await shot('fly-early');
 // half way and near: nearer each time, the music with it
 let lastE = 0, lastLevel = MU.far;

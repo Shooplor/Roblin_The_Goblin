@@ -248,6 +248,14 @@ prototypes/<name>/  throwaway experiments, each with a README
 
 ## Decisions
 
+- 2026-12-03, V0.0.0.52 (the designer: "The zoom in of the camera going towards the ship is not with stop motion it is
+  too smooth. Talking about after clicking the enter ship button"): **THE FLY-IN'S CAMERA IS IN STOP-MOTION** - where
+  it is and where it looks are held, 12 poses a second (`updateEnter` in `src/main.js`; T makes it smooth again), on
+  the splash's own clock so it steps in the same frames as the ship, the sky and the wreckage. The black at the
+  window and the music coming nearer stay smooth. This is the one camera held (V0.0.0.42 below left every camera
+  smooth). GIF 339 (`tests/screens/flyin2/`). Known: the battle's camera, the ship's zoom to the window and the
+  light-travel's shake are still smooth.
+
 - 2026-12-03, V0.0.0.51 (the designer, on the hub's plate: "the other things ... like to interact with settings or with
   upgrades, they are below the shaders ... So I need you to do the same for this one. But the animation, the wacky
   animation part should be very, very subtle"; on pictures 292-297 of `tests/screens/plateworld/`: "the 0 field is cut

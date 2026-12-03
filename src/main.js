@@ -424,6 +424,17 @@ function updateEnter(dt) {
   if (entering) {
     entering.z += dt;
     f = flyAt(entering.z, SPL.enter, splashView.dist);
+    // the camera's flight in poses (the designer, 2026-12-03: "The zoom in of the camera going towards the ship is
+    // not with stop motion it is too smooth"): where it is and where it looks are held, 12 a second (T: smooth); the
+    // black and the music stay smooth. Posed on the splash's own clock, so it steps in the same frames as the ship and
+    // the sky (from the press's own clock their poses would fall between each other's)
+    if (stopNow()) {
+      const now = splashClock + (spaceOn ? dt : 0);
+      entering.at ??= now - entering.z; // (when it was pressed, on that clock: once, so a held pose stays exactly still)
+      const z = Math.max(0, held(now) - entering.at);
+      const h = flyAt(z, SPL.enter, splashView.dist);
+      f = { ...f, e: h.e, look: h.look };
+    }
     if (!entering.inside && f.inside) { entering.inside = true; enterShip(); }
     else if (!entering.inside) {
       splash.fade(f.menu);
@@ -662,7 +673,7 @@ const head = new THREE.Vector3();
 // STOP-MOTION, everywhere (the designer, 2026-12-03: "apply it everywhere where it makes sense"): what moves by
 // itself is posed P.view.stop.fps times a second and held between - one switch for all of it (T). held(t): a
 // clock stepped to those poses. NOT held: where he and the enemies stand, and every camera (a held place under a
-// smooth camera stutters).
+// smooth camera stutters) - except the splash's fly-in to the ship, held since V0.0.0.52 (the designer: "too smooth").
 const stopNow = () => playerView?.stopMotion?.() ?? true;
 const held = (t) => (stopNow() ? Math.floor(t * P.view.stop.fps + 1e-4) / P.view.stop.fps : t);
 // The ARRIVAL: the picture comes back on over the planet, the green beam strikes where he will stand and brings
