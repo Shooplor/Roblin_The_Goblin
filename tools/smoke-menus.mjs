@@ -55,35 +55,26 @@ const key = (code) => page.keyboard.press(code.replace('Key', '').toLowerCase())
 
 // ---- the splash
 await sleep(400);
-check(await page.isVisible('#btnSurvive') && !(await page.isVisible('#btnContinue')), 'nothing saved: Survive, no Continue');
+check(await page.isVisible('#btnEnter') && (await page.locator('#start .sp-menu button').count()) === 1, 'the splash: ENTER SHIP, and no other button');
 check((await page.textContent('#startTitle')).trim() === CONFIG.title.toUpperCase(), 'the name stands over the menu');
 check((await page.textContent('#startVersion')).includes(CONFIG.meta.version), 'the version under it');
 await shot('splash');
-{ const n = (await sounds()).length; await page.hover('#btnSurvive'); await sleep(80); check(await heard('hover', n), 'a button ticks under the cursor'); }
-// the settings from the splash, and back
-await page.click('#btnSplashSettings'); await sleep(150);
-check(await page.isVisible('#settingsPanel') && !(await page.isVisible('#start')), 'Settings: its box, the menu away');
+{ const n = (await sounds()).length; await page.hover('#btnEnter'); await sleep(80); check(await heard('hover', n), 'the button ticks under the cursor'); }
+
+// ---- ENTER SHIP: the one save begun, the hub (the fly-in itself: tools/smoke-splash.mjs)
+await page.click('#btnEnter'); await sleep(400);
+check((await state()) === 'hub' && await G(() => window.__game.hubOn), 'ENTER SHIP: the hub');
+check((await G(() => window.__game.slot)) === CONFIG.splash.save, 'in the one save');
+// the settings have their place in the ship now: Esc there
+await page.keyboard.press('Escape'); await sleep(200);
+await page.click('#btnSettings'); await sleep(150);
+check(await page.isVisible('#settingsPanel'), 'Esc in the ship, Settings: its box');
 await page.locator('#setSfx').fill('0.35'); await sleep(80);
 check((await page.textContent('#outSfx')) === '35%', 'a slider shows its value');
 await shot('settings');
 await page.click('#btnSettingsBack'); await sleep(150);
-check(await page.isVisible('#btnSurvive') && !(await page.isVisible('#pause')), 'Back: the menu again');
-// Leave asks first; Esc is the safe answer
-await page.click('#btnExit'); await sleep(400);
-check(await page.isVisible('#popSafe') && await page.isVisible('#popBad'), 'Leave: a popup asks');
-await shot('leave-popup');
-await page.keyboard.press('Escape'); await sleep(400);
-check(!(await page.isVisible('#popSafe')) && (await state()) === 'ready', 'Esc: the popup away, still on the splash');
-check(await page.evaluate(() => !document.getElementById('view').style.filter && !document.getElementById('start').style.filter), 'and what was behind it is sharp again');
-
-// ---- a new game in a slot: the hub
-await page.click('#btnSurvive'); await sleep(150);
-check((await page.locator('#start .card').count()) === CONFIG.splash.slots, `the slots: ${CONFIG.splash.slots} cards`);
-await page.hover('#start .card[data-slot="0"]'); await sleep(80);
-check((await page.textContent('#start .card[data-slot="0"]')).includes('START HERE'), 'an empty slot under the cursor: START HERE');
-await shot('slots-new');
-await page.click('#start .card[data-slot="0"]'); await sleep(300);
-check((await state()) === 'hub' && await G(() => window.__game.hubOn), 'a slot picked: the hub');
+await page.keyboard.press('Escape'); await sleep(200);
+check((await state()) === 'hub', 'Back and Esc: the ship again');
 check(await G(() => window.__game.slidPicture), 'the picture slid aside for the column');
 { const p = await G(() => window.__game.profile); check(p.level === 1 && p.points === 0 && p.skills.length === 0, 'a fresh profile: level 1, nothing bought'); }
 { const pos = await G(() => { const g = window.__game, p = g.player; return g.pointOnPage(p.x, 1, p.z); }), side = await page.locator('.hub-side').boundingBox();
@@ -138,7 +129,7 @@ check((await state()) === 'paused' && await page.isVisible('#pauseMain'), 'Esc: 
 await shot('paused');
 await page.click('#btnSettings'); await sleep(100);
 check(await page.isVisible('#settingsPanel') && !(await page.isVisible('#pauseMain')), 'its Settings');
-check((await page.textContent('#outSfx')) === '35%', 'what was set on the splash is still set');
+check((await page.textContent('#outSfx')) === '35%', 'what was set in the ship is still set');
 await shot('paused-settings');
 await page.click('#btnSettingsBack'); await sleep(100);
 check(await page.isVisible('#pauseMain'), 'Back: the pause menu');
@@ -149,48 +140,21 @@ await page.click('#btnAbandonRun'); await sleep(300);
 check((await state()) === 'hub' && await G(() => window.__game.hubOn), 'a second click: the hub');
 check(((await G(() => window.__game.profile)).thumb || '').startsWith('data:image/jpeg'), 'the slot got a picture of the run');
 await quitToSplash(page);
-check((await state()) === 'ready' && await page.isVisible('#btnContinue') && await page.isVisible('#btnNew'), 'Esc and Quit to menu: the splash, now with Continue');
-await shot('splash-continue');
+check((await state()) === 'ready' && await page.isVisible('#btnEnter'), 'Esc and Quit to menu: the splash');
+await shot('splash-again');
 
 // ---- kept over a reload
 await page.reload();
 await page.waitForFunction(() => window.__game?.ready, null, { timeout: 60000 });
 await sleep(300);
-check(await page.isVisible('#btnContinue'), 'after a reload: Continue is there');
-await page.click('#btnContinue'); await sleep(300);
-{ const p = await G(() => window.__game.profile); check((await state()) === 'hub' && p.level === 2 && p.skills.includes('gun1'), 'one save: straight to its hub, its level and upgrade kept'); }
+await page.click('#btnEnter'); await sleep(300);
+{ const p = await G(() => window.__game.profile); check((await state()) === 'hub' && p.level === 2 && p.skills.includes('gun1'), 'after a reload ENTER SHIP opens the save: its level and upgrade kept'); }
 check((await page.textContent('#outSfx')) === '35%', 'the settings kept too');
 await quitToSplash(page);
 
-// ---- a second slot, then the choice of two; overwrite and delete
-await page.click('#btnNew'); await sleep(150);
-check(await page.locator('#start .card.full').count() === 1, 'New survival: the taken slot shows what is in it');
-check(await page.locator('#start .card.full').evaluate((e) => e.style.getPropertyValue('--thumb').startsWith('url(data:')), 'with its picture');
-await shot('slots-taken');
-await page.click('#start .card[data-slot="0"]'); await sleep(400);
-check(await page.isVisible('#popBad') && (await page.textContent('.sp-pop')).includes('OVERWRITE'), 'a taken slot: overwrite?');
-await shot('overwrite-popup');
-await page.click('#popSafe'); await sleep(400);
-check((await state()) === 'ready' && (await page.locator('#start .card.full').count()) === 1, 'Back: nothing lost');
-await page.click('#start .card[data-slot="1"]'); await sleep(300);
-check((await state()) === 'hub' && (await G(() => window.__game.slot)) === 1 && (await G(() => window.__game.profile)).level === 1, 'the second slot: its own fresh profile');
-await quitToSplash(page);
-await page.click('#btnContinue'); await sleep(200);
-check(await page.locator('#start .card.full').count() === 2 && await page.locator('#start .card .tag').count() === 1, 'Continue with two saves: pick one, the newest marked');
-await shot('slots-continue');
-await page.click('#start .card[data-slot="0"]', { button: 'right' }); await sleep(150);
-check(await page.isVisible('#slotDelete'), 'a right click on a save: Delete slot');
-await shot('slot-menu');
-await page.click('#slotDelete'); await sleep(400);
-check((await page.textContent('.sp-pop')).includes('DELETE SLOT 1'), 'it asks');
-await shot('delete-popup');
-{ const n = (await sounds()).length; await page.click('#popBad'); await sleep(300);
-  check(await page.locator('#start .card.full').count() === 1 && await heard('slotDelete', n), 'Delete: the slot is empty'); }
-await page.click('#slotBack'); await sleep(150);
-
 // ---- the screen transition, as the designer sees it
 await G(() => { window.__wipe = true; });
-await page.click('#btnContinue'); await sleep(300);
+await page.click('#btnEnter'); await sleep(300);
 await G(() => window.__game.debug.battle()); await sleep(300);
 await page.keyboard.press('Escape'); await sleep(200);
 await page.click('#btnAbandonRun'); await sleep(100); await page.click('#btnAbandonRun'); await sleep(450);
@@ -206,7 +170,7 @@ await shot('after-wipe');
 // Quit to menu from the pause
 await page.keyboard.press('Escape'); await sleep(200);
 await page.click('#btnQuit'); await sleep(300);
-check((await state()) === 'ready' && await page.isVisible('#btnContinue'), 'Quit to menu: the splash');
+check((await state()) === 'ready' && await page.isVisible('#btnEnter'), 'Quit to menu: the splash');
 
 check((await G(() => window.__game.programs)) === programs, `no shader made by the menus (a hitch): ${programs} -> ${await G(() => window.__game.programs)}`);
 

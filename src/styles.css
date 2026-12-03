@@ -365,3 +365,12 @@ body.noUi .hub { visibility: hidden; }
 .pkey.no, .pgo.no { animation: pkeyNo 0.2s steps(4); }
 @keyframes pkeyHit { 0% { transform: translateY(calc(4 * var(--u))) scale(0.92); filter: brightness(1.6); } 100% { transform: none; } }
 @keyframes pkeyNo { 0%, 100% { transform: none; } 25% { transform: translateX(calc(-6 * var(--u))); } 75% { transform: translateX(calc(6 * var(--u))); } }
+
+/* the splash since V0.0.0.32: the ship far off under the name, ONE button under her (the designer, 2026-12-03) */
+.splash2 .sp-menu { top: calc(838 * var(--u)); }
+.sp-btn.enter { letter-spacing: 0.22em; }
+/* the black of the fly-in: over the picture and every menu, under the loading cover's place in time (it is long gone) */
+#enterDark { position: absolute; inset: 0; z-index: 40; background: #000; opacity: 0; pointer-events: none; }
+/* the autosave's floppy disc, lower right (src/ui/floppy.js) */
+.floppy { --u: min(calc(100vw / 2000), calc(100vh / 1125)); position: absolute; right: calc(36 * var(--u)); bottom: calc(36 * var(--u)); width: calc(170 * var(--u)); height: calc(170 * var(--u)); z-index: 12; pointer-events: none; }
+body.noUi .floppy { display: none; }

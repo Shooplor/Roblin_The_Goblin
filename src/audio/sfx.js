@@ -32,7 +32,10 @@ export class Sfx {
     // (the music on its own way out, past the sounds' volume: the settings set each)
     this.musicBus = this.ctx.createGain();
     this.musicBus.gain.value = this.musicVolume ?? 1;
-    this.musicBus.connect(guard);
+    // (far off, a sound is duller as well as quieter: the music goes out through this - musicFar)
+    this.musicTone = this.ctx.createBiquadFilter(); this.musicTone.type = 'lowpass'; this.musicTone.Q.value = 0.5;
+    this.musicTone.frequency.value = this.toneOf(this.musicFarK ?? 0);
+    this.musicBus.connect(this.musicTone); this.musicTone.connect(guard);
     const len = this.ctx.sampleRate;
     this.noiseBuf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
     const d = this.noiseBuf.getChannelData(0);
@@ -41,6 +44,15 @@ export class Sfx {
     if (this.musicWant) this.music(this.musicWant, this.musicLevel);
   }
 
+  // How far off the music is: 0 here (all of it) .. 1 as far as the splash is from the ship (only what is under
+  // CONFIG.audio.music.muffle Hz comes through). How LOUD it is, is music()'s level.
+  musicFar(k) {
+    k = Math.max(0, Math.min(1, k));
+    if (k === this.musicFarK) return;
+    this.musicFarK = k;
+    if (this.musicTone) this.musicTone.frequency.setTargetAtTime(this.toneOf(k), this.ctx.currentTime, 0.08);
+  }
+  toneOf(k) { const top = 20000; return top * (CONFIG.audio.music.muffle / top) ** k; }
   setVolume(v) { this.volume = v; if (this.master) this.master.gain.value = v; }
   setMusicVolume(v) { this.musicVolume = v; if (this.musicBus) this.musicBus.gain.value = v; }
 

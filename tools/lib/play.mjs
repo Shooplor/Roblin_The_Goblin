@@ -1,11 +1,10 @@
-// The quick way into a battle for the browser tests that are not about the ship: the splash -> a save slot ->
-// the ship -> a battle at once (the tests' hook). The way the designer goes - the chair, the planet, the door,
+// The quick way into a battle for the browser tests that are not about the ship: the splash's ENTER SHIP (the
+// tests go in at once: the fly-in is played for real in tools/smoke-splash.mjs) -> the ship -> a battle at once (the tests' hook). The way the designer goes - the chair, the planet, the door,
 // the arrival - is played for real in tools/smoke-ship.mjs.
-// (A fresh browser: no saves; one with saves: the newest is continued.)
+// (The one save is opened, or begun.)
 export async function startGame(page, mode = 'story') {
   const sleep = (ms) => page.waitForTimeout(ms);
-  if (await page.isVisible('#btnSurvive')) { await page.click('#btnSurvive'); await sleep(100); await page.click('#start .card[data-slot="0"]'); }
-  else { await page.click('#btnContinue'); await sleep(100); if (await page.isVisible('#start .card.full')) await page.click('#start .card.full'); }
+  await page.click('#btnEnter');
   await page.waitForFunction(() => window.__game.state === 'hub', null, { timeout: 5000 });
   await sleep(100);
   await page.evaluate((m) => window.__game.debug.battle(m), mode);

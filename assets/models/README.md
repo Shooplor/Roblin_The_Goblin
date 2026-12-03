@@ -56,9 +56,24 @@ about 14.5 m wide and 11.7 m deep; 90,924 triangles. Nothing moves: no joints of
   `tests/screens/hub/model/`; its pictures: `NUM=156 SHOTS=10_whole,11_cameras,12_left_back,13_right_front node
   tools/render-study.mjs hub 1 --gif`.
 
+## The ship from outside: `ship.glb` (`tools/build-ship.mjs --game`; in the game since V0.0.0.32)
+
+Seen on the splash only (`src/world/splashView.js`): far off in space, then the camera flies in through her
+cockpit window. 101,662 triangles, 4.1 MB; her pictures beside her (`ship_texture.png` the painted pictures,
+`ship_cloth.png`, `ship_metal.png`, `ship_metal_rough.png` the repeating weave and grain - the hub's way). Built
+standing on the ground: x to her left, y up, her nose to +z; her middle is about (0, 4.6, -1). The study's flags:
+`--ramp-down`, `--legs-down` (in the game the ramp is closed and the legs folded: she floats).
+- **Parts by name:** hull, plates, ribs, window_frame, window (real see-through glass), cockpit (the room behind
+  the pane: the chair, the board, the screens - what the fly-in ends in), nose, roof, pipes, pod, cargo, rags,
+  engine_l, engine_r, door, ramp, leg_fl, leg_fr, leg_bl, leg_br.
+- **Materials by name:** matte, metal, plain, decal, glass. No clips: she floats by code.
+- The fly-in's end is given in HER OWN model's measures (`CONFIG.splash.enter.into / at`): **change the cockpit,
+  check them** (straight on, the camera ends inside the pilot's headrest).
+
 ## Made in code, not in a file (V0.0.0.30)
 
 Small things the walkable ship needed, built at boot (no `.glb`, no builder to run):
+- **the autosave's floppy disc** (V0.0.0.32) - `disc` in `src/ui/floppy.js` (`CONFIG.floppy`), on a small canvas of its own;
 - **the coffee cup** in Roblin's left hand in his ship - `buildCup` in `src/world/roblinView.js` (`CONFIG.hub.cup`);
   the pistol's meshes (`roblin_gun`, `roblin_gungrip`, `roblin_guncell`) are hidden while he holds it, and his left
   arm is bent to it in code (`shoulder_l`, `elbow_l`, `grip_l` - **renaming these breaks it**);

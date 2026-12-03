@@ -57,8 +57,7 @@ const loud = async (ms = 1500) => { let m = 0; for (let t = 0; t < ms; t += 100)
 
 await sleep(300);
 check((await music()).want === 'hub' && (await music()).now == null, 'the splash: the hub track is wanted, and waits for the first click');
-await page.click('#btnSurvive'); await sleep(150);
-await page.click('#start .card[data-slot="0"]'); await sleep(300);
+await page.click('#btnEnter'); await sleep(400);
 check((await state()) === 'hub' && (await music()).want === 'hub', 'the hub: the same track');
 await page.waitForFunction((n) => window.__game.music.loaded.length === n, Object.keys(M.tracks).length, { timeout: 30000 });
 check(true, 'both tracks unpacked: ' + (await music()).loaded.join(', '));

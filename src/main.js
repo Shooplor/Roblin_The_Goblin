@@ -22,6 +22,7 @@ import { createCamera, cameraPose, screenAxes, followCamera, frameMap, kickCamer
 import { createPlayer, movePlayer, pushPlayer, keepInArena, onFloor, yawAlong, yawTo } from './game/player.js';
 import { createCombat, stepCombat } from './game/combat.js';
 import { createEnemies, stepEnemies } from './game/enemies.js';
+import { flyAt } from './game/enter.js';
 import { createShip, shipDo, stepShip, spotOpen, spotNear, lidsAt, keepOffWalls, shipHeight } from './game/ship.js';
 import { createRng } from './core/rng.js';
 import { createGround, keepOff } from './game/ground.js';
@@ -39,6 +40,8 @@ import { buildPlayer } from './world/playerView.js';
 import { buildRoblin } from './world/roblinView.js';
 import { buildHub } from './world/hubView.js';
 import { buildShip } from './world/shipView.js';
+import { buildSplash } from './world/splashView.js';
+import { Floppy } from './ui/floppy.js';
 import { grainTexture } from './world/props.js';
 import { buildBurstFx } from './fx/burstFx.js';
 import { buildTeleportFx } from './fx/teleportFx.js';
@@ -54,7 +57,7 @@ installPs1(); // patch mesh shaders for the PS1 filter (off: CONFIG.render.ps1),
 installStaticMatrices(); // objects that don't move aren't recomputed every frame
 
 const DEBUG = location.hash === '#' + CONFIG.debug.allowHash;
-const R = CONFIG.render, CAM = CONFIG.camera, H = CONFIG.hub, P = CONFIG.player, A = CONFIG.arena, W = CONFIG.weapon, M = CONFIG.melee, N = CONFIG.enemies, S = CONFIG.storm, TP = CONFIG.teleport;
+const R = CONFIG.render, CAM = CONFIG.camera, H = CONFIG.hub, P = CONFIG.player, A = CONFIG.arena, W = CONFIG.weapon, M = CONFIG.melee, N = CONFIG.enemies, S = CONFIG.storm, TP = CONFIG.teleport, SPL = CONFIG.splash, MUS = CONFIG.audio.music;
 
 // the game's own mouse cursor, everywhere on the page: an arrow, and a hand over what can be worked
 const CURSOR = pixelCursors(CONFIG.cursor);
@@ -151,6 +154,11 @@ const aim = { by: null, yaw: null };
 let shotFx = null; // (the gun's shot as drawn: src/fx/shotFx.js)
 let slashFx = null, slashT = -1; // (the cut's crescent of wind: src/fx/slashFx.js; slashT: s since the last swing began)
 let arena = null, playerView = null, fight = null, stormView = null; // built in boot()
+// THE SPLASH'S PICTURE (the designer, 2026-12-03): the ship far off in space, a scene of its own (src/world/
+// splashView.js; null if her model did not load - then the map is the splash's picture and ENTER SHIP goes in at
+// once). splashClock: its seconds (her float). entering: ENTER SHIP was pressed - { z: s since, inside: the ship's
+// inside has been put up under the black }; null: not, or all over (src/game/enter.js)
+let splashView = null, splashClock = 0, entering = null;
 let hubView = null; // (the hub's room, a scene of its own: src/world/hubView.js; null if its model did not load - then the map is the hub's picture)
 // ROBLIN'S SHIP, walked through (the designer, 2026-12-03; the rules: src/game/ship.js): what the room is doing,
 // its clock, the spot he is near, whether a controller is in his hands (the prompts show its square), the planet
@@ -208,7 +216,8 @@ const readSlot = (i) => readProfile(store.get(SLOT + i));
 // upgrades bought make of the gun and the machete in it
 let slot = null, profile = null, runMode = 'story', Wrun = W, Mrun = M;
 let gainFrom = null; // (XP gained: the hub shows it rising from here)
-function writeProfile() { if (slot == null || !profile) return; profile.at = Date.now(); store.set(SLOT + slot, JSON.stringify(profile)); }
+// (the game saves by itself; in the ship its sign shows: the floppy disc turning in the corner)
+function writeProfile(sign = true) { if (slot == null || !profile) return; profile.at = Date.now(); store.set(SLOT + slot, JSON.stringify(profile)); if (sign && flow.state === 'hub') floppy.show(); }
 // (Endless: open once this slot's Story is won; the key is the TEMPORARY testing switch, for all)
 const endlessOpen = () => !!profile?.storyWon || store.get(UNLOCK) === '1';
 // a picture of the game now for the slot's card: the middle of the view, the card's shape
@@ -249,6 +258,7 @@ function leaveRun() { if (!profile) return; profile.thumb = thumbNow() || profil
 
 const splash = new Splash({
   saves: () => SLOTS.map(readSlot),
+  onEnter: () => enterPressed(),
   onClick: click, onHover: () => sfx.play('hover'), onDeny: () => sfx.play('deny'),
   // a new game in slot i (an old one in it was asked about first): a fresh profile, then the hub
   onNew: (i) => { slot = i; profile = newProfile(); writeProfile(); goHub(); },
@@ -330,7 +340,7 @@ function startRun(mode, arrive = false) {
   Wrun = { ...W, damage: W.damage * (1 + (mods.gun || 0)) };
   Mrun = { ...M, damage: M.damage * (1 + (mods.melee || 0)) };
   newRun();
-  if (profile) { profile.games++; writeProfile(); }
+  if (profile) { profile.games++; writeProfile(false); } // (he is leaving the ship: no floppy over the planet)
   hub.hide();
   intro = arrive ? { t: 0, struck: false } : null;
   if (arrive) playerView?.beam?.(0, 0, 1, GREEN); // (not there yet: the beam brings him)
@@ -338,11 +348,37 @@ function startRun(mode, arrive = false) {
 }
 // (a controller cannot work the menus yet: X on the splash goes straight into the ship - the newest slot's, or a
 // new one in the first slot. In the ship it can do everything but choose the mode: its travel is the Story's)
-function padStart() {
-  click();
-  const saves = SLOTS.map(readSlot), i = saves.reduce((b, s, k) => (s && (b < 0 || s.at > saves[b].at) ? k : b), -1);
-  slot = i < 0 ? 0 : i; profile = saves[slot] || newProfile(); writeProfile();
-  goHub();
+function padStart() { click(); enterPressed(); }
+// ENTER SHIP (the designer, 2026-12-03): the camera flies to the ship and in through her cockpit window while the
+// music comes nearer, the picture goes black at the window, the ship's inside is put up under the black, and the
+// black lifts slowly (src/game/enter.js). The one save is opened - or begun - as he comes in, and saved there.
+// (The tests go in at once, their waits are timed to it, unless window.__fly; so does a game without her model.)
+const enterDark = document.createElement('div');
+enterDark.id = 'enterDark';
+$('game').append(enterDark);
+const floppy = new Floppy($('game'), CONFIG.floppy);
+function enterShip() { slot = SPL.save; profile = readSlot(slot) || newProfile(); goHub(); writeProfile(); }
+function enterPressed() {
+  if (entering || flow.state !== 'ready') return;
+  if (!splashView || (DEBUG && !window.__fly)) { enterShip(); return; }
+  entering = { z: 0, inside: false };
+  sfx.play('travel');
+}
+const NOT_FLYING = flyAt(null, SPL.enter, 1);
+function updateEnter(dt) {
+  let f = NOT_FLYING;
+  if (entering) {
+    entering.z += dt;
+    f = flyAt(entering.z, SPL.enter, splashView.dist);
+    if (!entering.inside && f.inside) { entering.inside = true; enterShip(); }
+    else if (!entering.inside) {
+      splash.fade(f.menu);
+      sfx.music(MUS.where.ready, MUS.far + (1 - MUS.far) * f.music); sfx.musicFar(1 - f.music); // (the music comes nearer)
+    }
+    enterDark.style.opacity = String(f.dark);
+    if (f.over) { entering = null; enterDark.style.opacity = '0'; }
+  }
+  if (spaceOn) { splashClock += dt; splashView.update(splashClock, f); }
 }
 
 // The whole screen from the first click (the designer, 2026-12-02; src/ui/fullscreen.js) - if the settings'
@@ -369,17 +405,23 @@ menus.fullscreenState(isFull());
 // What is drawn: the hub's room while the hub's screen is up (its own scene, camera, brightness and glow, and no
 // sun's shimmer over it), the map otherwise. Roblin's figure goes with it - he stands in the room. Nothing is
 // made here: both were drawn once behind the loading cover.
-let roomOn = false;
+// (what: 'space' - the splash's ship in space; 'room' - the ship's inside; 'map' - the planet)
+let roomOn = false, spaceOn = false, shown = 'map';
 const inShip = () => flow.state === 'hub' || (flow.state === 'paused' && pausedFrom === 'hub');
-function showNow(room = !!hubView && inShip()) {
-  if (room === roomOn) return;
-  roomOn = room;
-  playerView.holding?.(room ? 'cup' : 'gun'); // (a cup of coffee in his ship, the pistol on the planet)
-  worldPass.scene = room ? hubView.scene : scene; worldPass.camera = room ? hubView.camera : camera;
-  (room ? hubView.scene : scene).add(playerView.group);
-  renderer.toneMappingExposure = room ? H.exposure : R.exposure;
-  if (bloom) Object.assign(bloom, room ? H.bloom : { strength: R.bloom.strength, radius: R.bloom.radius, threshold: R.bloom.threshold });
-  looks.setOutdoors(room ? 0 : 1);
+function showNow(what = splashView && flow.state === 'ready' ? 'space' : hubView && inShip() ? 'room' : 'map') {
+  if (what === shown) return;
+  shown = what;
+  const room = what === 'room', V = what === 'space' ? splashView : room ? hubView : null;
+  spaceOn = what === 'space';
+  if (room !== roomOn) {
+    roomOn = room;
+    playerView.holding?.(room ? 'cup' : 'gun'); // (a cup of coffee in his ship, the pistol on the planet)
+    (room ? hubView.scene : scene).add(playerView.group);
+  }
+  worldPass.scene = V ? V.scene : scene; worldPass.camera = V ? V.camera : camera;
+  renderer.toneMappingExposure = spaceOn ? SPL.exposure : room ? H.exposure : R.exposure;
+  if (bloom) Object.assign(bloom, spaceOn ? SPL.bloom : room ? H.bloom : { strength: R.bloom.strength, radius: R.bloom.radius, threshold: R.bloom.threshold });
+  looks.setOutdoors(what === 'map' ? 1 : 0);
 }
 const viewCamera = () => (roomOn ? hubView.camera : camera);
 // in the hub the picture is slid to the right, so Roblin stands clear of the column on the left (without the
@@ -395,9 +437,11 @@ function slidePicture() {
 flow.onChange((to) => {
   const overShip = to === 'paused' && pausedFrom === 'hub'; // (the pause menu over the ship)
   // (the music of where he is now: the hub's, the battle's - quieter under the pause menu - or none)
-  sfx.music(overShip ? CONFIG.audio.music.where.hub : CONFIG.audio.music.where[to] || null, to === 'paused' ? CONFIG.audio.music.paused : 1);
+  // (on the splash the hub's track is far off: quiet and dull - it comes nearer with the fly-in)
+  sfx.music(overShip ? MUS.where.hub : MUS.where[to] || null, to === 'paused' ? MUS.paused : to === 'ready' ? MUS.far : 1);
+  sfx.musicFar(to === 'ready' ? 1 : 0);
   $('start').hidden = to !== 'ready';
-  if (to === 'ready') { splash.show('menu'); screenFx.tv(0); screenFx.lids(0); canvas.style.cursor = ''; }
+  if (to === 'ready') { splash.show('menu'); splash.fade(1); entering = null; enterDark.style.opacity = '0'; screenFx.tv(0); screenFx.lids(0); canvas.style.cursor = ''; }
   if (to !== 'hub' && !overShip) { hub.hide(); planetCard.hide(); }
   menus.showPause(to === 'paused', overShip);
   $('hud').hidden = !(to === 'playing' || (to === 'paused' && !overShip));
@@ -578,10 +622,12 @@ function update(dt) {
     if (!CAM.still && !hold.camera) followCamera(cam, [player.x, player.z], CAM, dt);
     settleCamera(cam, CAM, dt);
   } else if (flow.state === 'paused' && input.was('pause')) flow.go(pausedFrom);
-  else if (flow.state === 'ready' && !wipe.on && input.was('padPlay')) padStart();
+  else if (flow.state === 'ready' && !wipe.on && !entering && input.was('padPlay')) padStart();
   screenFx.update(dt);
   slidePicture();
   showNow();
+  updateEnter(dt);
+  floppy.update(dt);
   const vdt = flow.state === 'playing' || flow.state === 'hub' ? dt : 0;
   drawArrival(vdt);
   playerView?.update(player, roomOn ? null : combat, vdt, roomOn ? hubY : ground.heightAt(player.x, player.z));
@@ -613,6 +659,7 @@ function resize() {
   camera.updateProjectionMatrix();
   stormView?.setSize(w, h);
   hubView?.setSize(w, h);
+  splashView?.setSize(w, h);
   if (CAM.still) cam = newCamera(); // (the whole map in the picture, for this window's shape)
   if (slid) { slid = false; camera.clearViewOffset(); slidePicture(); } // (the hub's slid picture, for the new size)
   placeCamera();
@@ -689,15 +736,26 @@ async function boot() {
   // the hub's room the same way, with Roblin standing in it: its lamps make shaders of their own for it and for him
   if (hubView) {
     castShadows(hubView.scene);
-    showNow(true); // (with the cup in his hand, its steam, the door's light: all as they will be)
+    showNow('room'); // (with the cup in his hand, its steam, the door's light: all as they will be)
     playerView.update({ ...player, x: H.stand[0], z: H.stand[1] }, null, 0, hubView.floorY);
     drawShip(0);
     castShadows(hubView.scene);
     renderer.setRenderTarget(composer.readBuffer);
     try { await (renderer.compileAsync ? renderer.compileAsync(hubView.scene, hubView.camera) : renderer.compile(hubView.scene, hubView.camera)); } catch { /* on first draw instead */ }
     composer.render();
-    showNow(false);
+    showNow('map');
     playerView.update(player, combat, 0, ground.heightAt(player.x, player.z));
+  }
+  // and the splash's ship in space, the same way: her own lights make her own shaders
+  if (model('ship')) {
+    splashView = buildSplash(model('ship'), SPL, renderer);
+    splashView.setSize(window.innerWidth, window.innerHeight);
+    showNow('space');
+    splashView.update(0, NOT_FLYING);
+    renderer.setRenderTarget(composer.readBuffer);
+    try { await (renderer.compileAsync ? renderer.compileAsync(splashView.scene, splashView.camera) : renderer.compile(splashView.scene, splashView.camera)); } catch { /* on first draw instead */ }
+    composer.render();
+    showNow('map');
   }
   renderer.setRenderTarget(null);
   await step(0.9);
@@ -741,6 +799,10 @@ if (DEBUG) {
     // the arrival, the holes
     get ship() { return { ...ship, near: nearSpot, pad: byPad, hot: hotPlanet, y: hubY, holding: playerView.holding?.() ?? null, view: shipView?.state ?? null }; },
     get screenFx() { return screenFx.state; },
+    // the splash: is the ship in space what is drawn, where the camera is on its way in, how black the picture is; the autosave's floppy
+    get splash() { return { on: spaceOn, shown, entering: entering && { ...entering }, dark: Number(enterDark.style.opacity || 0), menu: Number(splash.main.style.opacity || 1), view: splashView && { ...splashView.state, dist: splashView.dist } }; },
+    get floppy() { return floppy.state; }, get musicFar() { return sfx.musicFarK ?? 0; },
+    get splashScene() { return splashView?.scene; }, get splashCamera() { return splashView?.camera; },
     get intro() { return intro ? { ...intro } : null; }, get beam() { return { t: beamT, ...teleportFx.state, scale: playerView.group.scale.toArray() }; },
     get holes() { return enemies.holes.map((h) => ({ ...h })); }, get bursts() { return burstFx.state; },
     planetOnPage(i) { return shipView.planetOnPage(i, window.innerWidth, window.innerHeight); }, get slidPicture() { return slid || (roomOn && hubView.slid); },

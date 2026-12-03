@@ -106,13 +106,13 @@ src/
                     gait (walk / run), grid (who is near), paths (A* round obstacles)
   render/           model loader, static-matrix speed-up, many figures in one draw (crowd),
                     the PS1 shader (off), the look over the picture (looks.js: Scorched on film, darker edges with the colours apart)
-  world/            what is drawn: the hub's room (hubView.js; its lamps: hubLights.data.js, written by its builder; what the walkable ship adds - prompts, steam, planets, the window, the door's light: shipView.js), the map (arena.js; its rocks' and bones' shapes: props.js), Roblin (roblinView.js; playerView.js is the stand-in
+  world/            what is drawn: the splash's ship in space (splashView.js, spaceView.js), the hub's room (hubView.js; its lamps: hubLights.data.js, written by its builder; what the walkable ship adds - prompts, steam, planets, the window, the door's light: shipView.js), the map (arena.js; its rocks' and bones' shapes: props.js), Roblin (roblinView.js; playerView.js is the stand-in
                     of blocks, used only if his model does not load), the enemies, shots and swing
                     (fightView.js)
   fx/               the gun's shot (shotFx.js: flash, bolt, trail, where it lands); the cut's crescent of wind (slashFx.js); the holes the enemies break out of (burstFx.js); the teleport's beam (teleportFx.js); particles, decals and the
                     earlier games' combat effects (not wired)
   input/            keyboard, mouse, controller -> abstract actions
-  ui/               the pixel cursor; the splash and its save slots, the hub, the settings and pause menu, the
+  ui/               the pixel cursor; the splash (one button: ENTER SHIP; its save slots are unreached for now), the autosave's floppy disc (floppy.js), the hub, the settings and pause menu, the
                     screen transition, the whole picture's effects (screenFx.js: the old TV off and on, the eyelids, WAVE 1), the mouse's back button (the make of Gaia's Stand's: the base to restyle)
   audio/            sound (Web Audio API): the synthesised sounds, the wind, the music and which track plays where
 assets/             models, images, sounds, music (assets/music/*.ogg) - lowercase_with_underscores names
@@ -246,6 +246,41 @@ prototypes/<name>/  throwaway experiments, each with a README
   commit and push.
 
 ## Decisions
+
+- 2026-12-03, V0.0.0.32 (the designer, with the ship's concept `output/environment-concepts/roblin-ship-exterior-v1.png`
+  and step by step on its studies: "this ship will be viewed only on the splash screen, and there will be a button
+  like enter ship, and then the camera will rapidly zoom in ... through the cockpit"; "The space in the background
+  should be a bit darker. The music can barely be heard because it is coming at a distance ... the ship at a
+  distance ... only one button that says enter ship ... as the zoom in happens music volume increases ... when we are
+  at the window a fade to black and then from that black we fade into the interior"; "the Leave we do not need and
+  for now we do not even need the save slots, just some autosave 3D floppy disc turning in the lower right part of
+  the screen every time the game autosaves and that is when we're in the hub"; on GIF 238: "The slower speed one is
+  better, put that into the game"): **THE SPLASH IS THE SHIP IN SPACE, and the way in is a flight through her
+  cockpit window.**
+  (1) **The picture** is a scene of its own (`src/world/splashView.js`, made at boot and drawn once behind the
+  loading cover): a dark sky painted on the graphics card (`src/world/spaceView.js`: nebula, three sizes of stars),
+  **Roblin's ship** (`tools/build-ship.mjs --game` -> `assets/models/ship.glb`, 101,662 triangles; her parts:
+  `assets/models/README.md`) far off (about 115 m) under the game's name, floating by slow sines. `showNow()` in
+  `src/main.js` now draws one of three: 'space', 'room', 'map'.
+  (2) **ONE button: ENTER SHIP** (`src/ui/splash.js`). No Leave; **no save slots for now** - there is ONE save
+  (`CONFIG.splash.save`: the old first slot), opened or begun as he comes in; the slots' and popups' code stays in
+  `splash.js`, unreached. **The settings get a place in the ship** (the designer: "We will find a space for them
+  in the ship") - until then: Esc in the ship.
+  (3) **The fly-in** (`src/game/enter.js`, pure, `tests/enter.test.js`; `CONFIG.splash.enter`): 5.2 s to the
+  cockpit (the study's four-times-slower one), the name and button gone in 0.7 s, **black between 15 and 4.5 m
+  before the end** (the window fills the picture, then the pane), the ship's inside put up under the black
+  (`enterShip`), 0.6 s of black, then **the black lifts over 4 s**. The camera ends beside the pilot's chair.
+  (4) **The music** (`CONFIG.audio.music.far / muffle`, `Sfx.musicFar`): on the splash the hub's track is far off -
+  0.16 of it and dulled (only what is under 650 Hz) - it comes nearer with the camera and is full and clear in the
+  ship. (It still begins with the first click, as a browser allows: if that click is ENTER SHIP, it begins there.)
+  (5) **The autosave's sign** (`src/ui/floppy.js`, `CONFIG.floppy`): a 3D floppy disc made in code, on a small
+  canvas of its own in the lower right corner, turning for 2.6 s whenever the game saves **in the ship** (coming
+  in, XP gained, an upgrade bought); never over the planet.
+  Every number is the programmer's. Test: `tools/smoke-splash.mjs` (the other tests go in at once: `window.__fly`
+  asks for the real flight). Known / not built: no lights on the ship yet (her lamps, engines and cockpit do not
+  glow), no travelling stars, no wreckage passing in the foreground (the designer's next steps); no red planet in
+  the picture (it does not fit this far view; undecided); the look's film and scanlines lie over the splash; the
+  ship is not in the flicker test; a controller's X also enters; he can already be walked under the lifting black.
 
 - 2026-12-03, V0.0.0.31 (the designer, on the four planets in a row: "This screen can be further zoomed in and we can
   see one planet at a time and the screen should show A and D prompts to select other planets. This would allow us

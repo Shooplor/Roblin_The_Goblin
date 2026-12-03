@@ -4,7 +4,7 @@
 export const CONFIG = {
   title: 'Roblin the Goblin', // working name, from the folder (the designer names the game)
   // the version: bumped with every build (0.0.0.N); shown on the start panel and in the pause menu
-  meta: { version: '0.0.0.31' },
+  meta: { version: '0.0.0.32' },
 
   // ---------------------------------------------------------------- the picture
   render: {
@@ -258,6 +258,8 @@ export const CONFIG = {
     roblin: { glb: 'assets/models/roblin.glb', texture: 'assets/models/roblin_cloth.png' },
     // the hub's room (tools/build-hub.mjs --game): its sheet of colours and painted pictures, and beside it the cloth's
     // weave, the metal's grain, how rough the metal is, and what glows
+    // Roblin's ship from outside, seen on the splash only (tools/build-ship.mjs --game)
+    ship: { glb: 'assets/models/ship.glb', texture: 'assets/models/ship_texture.png', textures: { cloth: 'assets/models/ship_cloth.png', metal: 'assets/models/ship_metal.png', rough: 'assets/models/ship_metal_rough.png' } },
     hub: { glb: 'assets/models/hub.glb', texture: 'assets/models/hub_texture.png', textures: { cloth: 'assets/models/hub_cloth.png', metal: 'assets/models/hub_metal.png', rough: 'assets/models/hub_metal_rough.png', glow: 'assets/models/hub_glow.png' } },
   },
 
@@ -422,6 +424,10 @@ export const CONFIG = {
           ],
         },
       },
+      // far: how much of the hub's track is heard on the splash (the designer, 2026-12-03: "the music can barely be
+      // heard because it is coming at a distance"; it rises with the fly-in and is full in the ship); muffle: the
+      // highest pitch (Hz) that still comes through out there (distance dulls a sound as well as quietening it)
+      far: 0.16, muffle: 650,
       where: { ready: 'hub', hub: 'hub', playing: 'battle', paused: 'battle' }, // (paused in the ship: the hub's still - src/main.js)
       fade: 1.2, paused: 0.4, duck: 0.3, stageFade: 3, standIn: 30,
     },
@@ -438,7 +444,41 @@ export const CONFIG = {
   // slots: how many save slots; unlockKey: (TEMPORARY, for testing) on the modes' screen it locks or
   // unlocks Endless at once; xpKey / xpGift: (TEMPORARY, for testing) in the hub this key gives so much XP -
   // nothing in the game gives XP yet (there is no death and no wave)
-  splash: { slots: 3, unlockKey: 'KeyL', xpKey: 'KeyX', xpGift: 120 },
+  //
+  // THE SPLASH'S PICTURE (the designer, 2026-12-03; src/world/splashView.js, spaceView.js, src/game/enter.js):
+  // Roblin's ship far off in dark space under the game's name, one button under her - ENTER SHIP - and the flight
+  // in through her cockpit window. Every number is the programmer's.
+  // save: the one save's slot (no save slots for now: the game saves by itself in the ship - the floppy below).
+  // space: the sky's two colours, the nebula's colours, the direction its band lies across, how strong it and the
+  // stars are, how much they twinkle. sun: where the light comes from. light: the sun [colour, strength], the sky
+  // [above, below, strength], the rim from behind [colour, strength, from], env: how much the metal mirrors.
+  // exposure, bloom: the picture's brightness and glow while the splash shows.
+  // ship: how she lies (yaw: her nose turned to the viewer's left; pitch), mid: her middle in her own model (she
+  // was built standing on the ground). camera: where it stands and looks (the ship is at 0, 0, 0), its lens.
+  // float: she rises and sinks (m, every s), rolls, nods and turns a little (rad, every s), each on its own clock.
+  // enter: the fly-in. time: s from the press to inside the cockpit; power: how late it rushes (1 at once, 2 slow
+  // at first; it always slows as it comes in); menuOut: s the name and the button take to go; darkFrom / darkBy:
+  // metres still to fly at which the picture begins to go black and is black (the window fills the picture at
+  // about 14 m; the pane is 3 m from the end); hold: s it stays black; open: s the ship's inside takes to come out
+  // of the black ("gradual": the designer); into / at: where in the SHIP'S OWN model the camera ends and looks
+  // (beside the pilot's chair: straight on it ends inside the headrest).
+  // (The designer, 2026-12-03, on GIF 238 - the study's flight four times slower: "The slower speed one is better".)
+  splash: {
+    slots: 3, unlockKey: 'KeyL', xpKey: 'KeyX', xpGift: 120, save: 0,
+    space: { deep: 0x020308, high: 0x05050e, nebulaA: 0x4a2260, nebulaB: 0x1a4470, dust: 0x7a3420, band: [0.35, 0.9, -0.25], nebula: 0.45, stars: 1.15, twinkle: 0.35 },
+    sun: [0.55, 0.5, 0.67],
+    light: { sun: [0xfff0dc, 2.8], sky: [0x5a5ab0, 0x2a1414, 0.55], rim: [0x7868d8, 1.1, [-0.7, 0.25, -0.65]], env: 0.3 },
+    exposure: 1.05, bloom: { strength: 0.4, radius: 0.6, threshold: 0.8 },
+    ship: { yaw: -0.5, pitch: 0.03, mid: [0, 4.6, -1] },
+    camera: { pos: [0, 5, 120], look: [0, 4.2, 0], fov: 30, near: 0.1, far: 2000 },
+    float: { rise: 0.3, riseEvery: 9, roll: 0.022, rollEvery: 13, nod: 0.014, nodEvery: 11, turn: 0.02, turnEvery: 17 },
+    enter: { time: 5.2, power: 1.7, menuOut: 0.7, darkFrom: 15, darkBy: 4.5, hold: 0.6, open: 4.0, into: [0.95, 5.35, 4.3], at: [1.2, 5.15, 3.6] },
+  },
+  // THE AUTOSAVE'S SIGN (the designer, 2026-12-03; src/ui/floppy.js): a 3D floppy disc in the lower right corner,
+  // turning, whenever the game saves in the ship. time: s it shows; turns: how often it goes round in that;
+  // from, tilt: how it is turned as it comes (rad); pop: the share of its time it takes to come and to go; fps:
+  // its poses a second (Roblin's); pixels: its picture's size; colours. Its place and size: .floppy in styles.css.
+  floppy: { time: 2.6, turns: 1.5, from: -0.5, tilt: 0.22, pop: 0.16, fps: 12, pixels: 256, colours: { body: 0x3a5aa8, steel: 0xc4c8d0, dark: 0x14161c, label: 0xe8e2d0, ink: 0x6a6258, stripe: 0xe0a22c, rim: 0x7868d8 } },
   // the progress (src/game/progress.js). xp: `level` XP for the first level, `step` more for each after
   // it, `points` skill points a level. skills: the hub's upgrades - STAND-INS, the programmer's, so that
   // the hub has something to buy (the designer's own example, "+3% damage"): cost in skill points, needs

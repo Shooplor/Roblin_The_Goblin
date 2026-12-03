@@ -44,10 +44,9 @@ const scr = () => G(() => window.__game.screen);
 await page.goto(`http://localhost:${server.address().port}/${process.env.PAGE || ''}?fullscreen#debug`);
 await page.waitForFunction(() => window.__game?.ready, null, { timeout: 60000 });
 check(!(await full()) && !(await scr()).asked, 'before any click: in its window, nothing asked');
-await page.click('#btnSurvive'); await sleep(600);
+await page.click('#btnEnter'); await sleep(600);
 check(await full(), 'the first click (a button of the splash) takes the game to the whole screen');
-check(await page.isVisible('#start .card[data-slot="0"]'), 'and the same click does its own work: the save slots are up');
-await page.click('#start .card[data-slot="0"]'); await sleep(300);
+check((await state()) === 'hub', 'and the same click does its own work: he is in the ship');
 await G(() => window.__game.debug.battle()); await sleep(400); // (the ship's own way down: tools/smoke-ship.mjs)
 check((await state()) === 'playing' && (await full()), 'through the hub into the battle, still on the whole screen');
 const s = await scr();

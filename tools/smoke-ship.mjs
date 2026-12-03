@@ -81,10 +81,9 @@ async function walkTo(x, z, near = 0.18, ms = 9000) {
 
 // ---- into the ship
 await sleep(300);
-await page.click('#btnSurvive'); await sleep(150);
-await page.click('#start .card[data-slot="0"]'); await sleep(700);
+await page.click('#btnEnter'); await sleep(800);
 { const s = await ship();
-  check((await state()) === 'hub' && s.state === 'walk', 'a slot picked: the ship, and he can walk');
+  check((await state()) === 'hub' && s.state === 'walk', 'ENTER SHIP: the ship, and he can walk');
   check(s.holding === 'cup' && s.view.steam, 'a cup of coffee in his hand, steam over it');
   check(!(await page.$('#hubNewBattle')) && !(await page.$('#hubBack')), 'no NEW BATTLE and no BACK button any more');
   check((await page.isVisible('.hub-plate')) && !(await G(() => window.__game.upgradesOn)), 'his plate is up, the upgrades are not');
@@ -290,7 +289,7 @@ await page.keyboard.press('Escape'); await sleep(200);
 await page.click('#btnAbandonRun'); await sleep(100); await page.click('#btnAbandonRun'); await sleep(700);
 await page.keyboard.press('Escape'); await sleep(250);
 await page.click('#btnQuit'); await sleep(300);
-check((await state()) === 'ready' && (await page.isVisible('#btnContinue')), 'Esc and Quit to menu in the ship: the splash');
+check((await state()) === 'ready' && (await page.isVisible('#btnEnter')), 'Esc and Quit to menu in the ship: the splash');
 
 await browser.close();
 server.close();

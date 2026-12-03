@@ -61,9 +61,8 @@ const PARTS = ['base', 'floor', 'marks', 'hull', 'cables', 'cockpit', 'chair', '
 
 // ---- into the hub: the room, Roblin in it
 await sleep(300);
-await page.click('#btnSurvive'); await sleep(150);
-await page.click('#start .card[data-slot="0"]'); await sleep(600);
-check((await state()) === 'hub' && (await room()).on && (await room()).roblinIn, 'a slot picked: the hub, the room drawn, Roblin in it');
+await page.click('#btnEnter'); await sleep(700);
+check((await state()) === 'hub' && (await room()).on && (await room()).roblinIn, 'ENTER SHIP: the hub, the room drawn, Roblin in it');
 { const p = await G(() => window.__game.player), r = await room();
   check(Math.abs(p.x - H.stand[0]) < 1e-6 && Math.abs(p.z - H.stand[1]) < 1e-6, `he stands at his place (${p.x}, ${p.z})`);
   check(r.floorY > -0.2 && r.floorY < 0.4, `on the room's floor (${r.floorY.toFixed(3)} m)`);

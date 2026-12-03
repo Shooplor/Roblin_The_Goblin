@@ -3,7 +3,7 @@
 // States and allowed transitions (the hub and its ways in and out as in Gaia's Stand; still to add:
 // a death, a run's end):
 //   loading -> ready                 (models and shaders are prepared; the splash)
-//   ready   -> hub                   (a save slot opened or begun: Roblin's hub)
+//   ready   -> hub                   (ENTER SHIP on the splash: the one save opened or begun; the fly-in before it: src/game/enter.js)
 //   hub     -> playing               (the teleport at the ship's door, once she has travelled)
 //   hub     -> paused -> hub         (Esc in the ship: Settings, Quit to menu)
 //   playing -> paused

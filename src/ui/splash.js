@@ -3,7 +3,8 @@
 // gives it the saved games and does what is picked. All sizes at a 2000 x 1125 screen, scaled with the
 // screen (--u).
 //
-//   the main menu: Survive, Settings, Leave (nothing saved) - Continue, New survival, Settings, Leave
+//   the main menu: ENTER SHIP, alone (the designer, 2026-12-03; before: Survive / Continue, New survival, Settings, Leave)
+//   (NOT REACHED now - no save slots for the time being, the game saves by itself:)
 //   the slot panel: "CHOOSE MEMORY SLOT" (a new one: an empty slot reads START HERE under the cursor, a
 //     taken one asks to be overwritten) or "CHOOSE SURVIVAL" (continue: the newest LAST PLAYED, the empty
 //     ones dimmed); its cards: a picture, SLOT N, the skulls, the level, the date; a right click on a
@@ -142,6 +143,8 @@ export class Splash {
     R.addEventListener('pointerover', (e) => { const b = e.target.closest?.('button'); if (b && b !== this.over && !b.disabled) this.h.onHover?.(); this.over = b; });
     this.show('menu');
   }
+  // k: how much of the name and the button is left (1 all .. 0 gone: ENTER SHIP was pressed and the camera flies)
+  fade(k) { this.main.style.opacity = k >= 1 ? '' : String(k); this.main.style.pointerEvents = k >= 1 ? '' : 'none'; }
   version(v) { this.foot.textContent = `PrintN'Play Games, 2026 V. ${v}`; }
   btn(label, cls, fn, id) {
     const b = el('button', 'sp-btn ' + (cls || ''), label);
@@ -166,12 +169,10 @@ export class Splash {
     if (what === 'mode') this.fillMode();
   }
   fillMenu() {
-    const saves = this.h.saves(), any = saves.some(Boolean);
-    this.menu.replaceChildren(...(any
-      ? [this.btn('CONTINUE', 'cont', () => this.continue(), 'btnContinue'), this.btn('NEW SURVIVAL', '', () => this.show('slots', 'new'), 'btnNew')]
-      : [this.btn('SURVIVE', '', () => this.show('slots', 'new'), 'btnSurvive')]),
-    this.btn('SETTINGS', '', () => this.h.onSettings(), 'btnSplashSettings'),
-    this.btn('LEAVE', '', () => this.quit(), 'btnExit'));
+    // ONE button (the designer, 2026-12-03): the ship is far off, under her "only one button that says enter
+    // ship". No Leave; no save slots for now (the game saves by itself in the ship); the settings get a place
+    // inside the ship (for now: Esc there). The slots' and popups' code below stays, unused, for when they come back.
+    this.menu.replaceChildren(this.btn('ENTER SHIP', 'cont enter', () => this.h.onEnter(), 'btnEnter'));
   }
   continue() {
     const saves = this.h.saves(), have = saves.map((s, i) => (s ? i : -1)).filter((i) => i >= 0);
