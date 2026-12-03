@@ -83,11 +83,11 @@ await G(([x, z]) => window.__game.debug.view(x, z, 24), [first.h.x, first.h.z]);
 await G(([x, z]) => window.__game.debug.view(x, z), [first.h.x, first.h.z]); await tick(0); await shot('hole-game-distance');
 
 // ---- many: every hole clear of the rocks and of each other, all of them stay, the fight draws them all
-await G(() => { window.__game.debug.camHold(false); window.__game.debug.view(0, 0); });
-await run(12, 1 / 20);
+await G(() => { window.__game.debug.camHold(false); window.__game.debug.view(0, 0); window.__game.debug.wave(5); }); // (a later wave: enough of them at once)
+await run(12, 1 / 20); await G(() => window.__game.debug.hold(true)); await tick(0.1); // (a pose's time with nothing new: the last hole is drawn)
 { const s = await G(() => ({ holes: window.__game.holes, land: window.__game.land.solids, bursts: window.__game.bursts, n: window.__game.enemies.length }));
   check(s.holes.length >= 10 && s.holes.every((h) => h.out < 0), `their holes stay (${s.holes.length} holes, ${s.n} enemies)`);
-  check(s.bursts.holes === s.holes.length, 'every hole is drawn');
+  check(s.bursts.holes === s.holes.length, `every hole is drawn (${s.bursts.holes} of ${s.holes.length})`);
   check(s.holes.every((h) => s.land.every((r) => Math.hypot(h.x - r.x, h.z - r.z) >= r.r + N.radius)), 'none under a rock or a rib cage');
   let near = Infinity; for (let i = 0; i < s.holes.length; i++) for (let j = i + 1; j < s.holes.length; j++) near = Math.min(near, Math.hypot(s.holes[i].x - s.holes[j].x, s.holes[i].z - s.holes[j].z));
   check(near >= B.apart - 1e-6, `and apart from each other (the nearest two ${near.toFixed(2)} m)`); }

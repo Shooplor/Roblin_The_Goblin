@@ -12,13 +12,36 @@
 //   p: { x, z, yaw, legYaw, back, moving, speed, phase, dir }  (yaws in radians; 0 = facing +z;
 //   speed, phase: its gait, ./gait.js; dir: [x, z] the way it last went, kept while it slows to a stop)
 //   P: CONFIG.player, A: CONFIG.arena, axes: screenAxes() from ./camera.js
+//
+// HIS HEALTH (the designer, 2026-12-03: "Enemies should damage us with their attacks"): p.hp, of P.hp. A blow
+// takes some (hurtPlayer); for P.safe s after one nothing can hurt him (a crowd round him does not take it all in
+// one frame). At 0 he is dead: p.dead counts the seconds since. p.hurt: s since the last blow (-1: none yet) - his
+// flinch is played by it.
 import { damp, angleDelta, clamp, DEG } from '../core/math.js';
 import { wantedSpeed, stepGait } from './gait.js';
 
 // start: [x, z] on the floor
 export function createPlayer(P, start = P.start) {
-  return { x: start[0], z: start[1], yaw: 0, legYaw: 0, back: false, moving: false, speed: 0, phase: 0, dir: [0, 1], push: [0, 0] };
+  return { x: start[0], z: start[1], yaw: 0, legYaw: 0, back: false, moving: false, speed: 0, phase: 0, dir: [0, 1], push: [0, 0], hp: P.hp ?? 1, safe: 0, hurt: -1, dead: -1 };
 }
+
+// A blow of dmg. Returns 'hurt', 'dead' (that one killed him) or null (he is dead already, or still safe from the last).
+export function hurtPlayer(p, dmg, P) {
+  if (p.dead >= 0 || p.safe > 0) return null;
+  p.hp = Math.max(0, p.hp - dmg);
+  p.safe = P.safe; p.hurt = 0;
+  if (p.hp > 0) return 'hurt';
+  p.dead = 0;
+  return 'dead';
+}
+// his health's clocks, dt seconds on
+export function stepHealth(p, dt) {
+  p.safe = Math.max(0, p.safe - dt);
+  if (p.hurt >= 0) p.hurt += dt;
+  if (p.dead >= 0) p.dead += dt;
+}
+// how hurt he is: 0 (whole) .. 1 (dead)
+export const harmOf = (p, P) => 1 - p.hp / (P.hp ?? 1);
 
 // A shove along the floor direction [dx, dz] (a unit vector), v m/s: his gun's kick (the designer,
 // V0.0.0.6: a shot pushes him back on the floor). It dies away in movePlayer (P.pushStop); shoves add up.

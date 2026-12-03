@@ -92,3 +92,71 @@ export function followCamera(cam, at, C, dt) {
   cam.x += (at[0] - cam.x) * k; cam.z += (at[1] - cam.z) * k; cam.d += (C.distance - cam.d) * k;
   return cam;
 }
+
+// ---------------------------------------------------------------- the camera STOPS at the edge rocks
+// (the designer, 2026-12-03: "Camera should stop following the player after he goes closer to the edges because I
+// do not want to show that there is more after the rocks so move the camera until the edge rocks are shown and
+// then dont move it more than that even if the player is moving in that direction.")
+
+// The picture's four corners on the floor (y = 0), each [x, z] FROM the point the camera looks at: bottom left,
+// bottom right, top right, top left. d: the camera's distance; fov: the lens, degrees top to bottom.
+export function pictureOnFloor(C, d, fov, aspect) {
+  const yaw = C.yaw * DEG, pitch = C.pitch * DEG, t = Math.tan((fov * DEG) / 2);
+  const fx = -Math.sin(yaw), fz = -Math.cos(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
+  const eye = [-fx * cp * d, sp * d, -fz * cp * d], out = [];
+  for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+    // (the ray through that corner: ahead + right * sx + up * sy)
+    const rx = fx * cp + Math.cos(yaw) * sx * t * aspect + fx * sp * sy * t, ry = -sp + cp * sy * t, rz = fz * cp - Math.sin(yaw) * sx * t * aspect + fz * sp * sy * t;
+    const k = ry < -1e-6 ? -eye[1] / ry : 1e4; // (a corner looking over the horizon: very far)
+    out.push([eye[0] + rx * k, eye[2] + rz * k]);
+  }
+  return out;
+}
+
+// Where the camera looks when the player stands at `at` [x, z]: at him - until the picture would show the ground
+// past the belt of rocks. Two rules, the second wins:
+//   1. no corner of the picture goes further than E.show metres past the map's edge (size: [x, z] of the map);
+//   2. he stays in the picture: E.keep [side, top, bottom] metres of floor between him and its edges (in the map's
+//      corners rule 1 alone would leave him out of it: there the picture goes on, and src/world/arena.js stands
+//      more rocks where it then looks - seenPast below).
+// C.edge: { show, keep }; d: the camera's distance now (closer = a smaller picture = it may go further).
+export function heldAt(at, C, fov, aspect, size, d = C.distance) {
+  const E = C.edge;
+  if (!E) return [at[0], at[1]];
+  const q = pictureOnFloor(C, d, fov, aspect), { up, right } = screenAxes(C);
+  const fit = (v, i, half) => {
+    const lo = -half - Math.min(...q.map((p) => p[i])), hi = half - Math.max(...q.map((p) => p[i]));
+    return lo > hi ? (lo + hi) / 2 : Math.min(hi, Math.max(lo, v)); // (a picture wider than all of it: the middle)
+  };
+  let x = fit(at[0], 0, size[0] / 2 + E.show), z = fit(at[1], 1, size[1] / 2 + E.show);
+  // (rule 2, along the picture's own directions: its narrowest width - the bottom - and its top and bottom)
+  const us = q.map((p) => p[0] * right[0] + p[1] * right[1]), vs = q.map((p) => p[0] * up[0] + p[1] * up[1]);
+  const half = Math.max(0, Math.min(...us.map(Math.abs)) - E.keep[0]), top = Math.max(...vs) - E.keep[1], bottom = Math.min(...vs) + E.keep[2];
+  const pu = (at[0] - x) * right[0] + (at[1] - z) * right[1], pv = (at[0] - x) * up[0] + (at[1] - z) * up[1];
+  const du = pu - Math.min(half, Math.max(-half, pu)), dv = pv - Math.min(Math.max(top, bottom), Math.max(Math.min(top, bottom), pv));
+  x += right[0] * du + up[0] * dv; z += right[1] * du + up[1] * dv;
+  return [x, z];
+}
+
+// Everything the picture can ever show, wherever on the map he stands: the picture's outline on the floor
+// ([[x, z] x 4], in the world) for him at every `step` metres of the map. (For the widest window to be filled:
+// a narrower one sees less.)
+export function seenPast(C, fov, aspect, size, step = 1) {
+  const q = pictureOnFloor(C, C.distance, fov, aspect), out = [];
+  for (let x = -size[0] / 2; x <= size[0] / 2 + 1e-6; x += step) for (let z = -size[1] / 2; z <= size[1] / 2 + 1e-6; z += step) {
+    const [cx, cz] = heldAt([x, z], C, fov, aspect, size);
+    out.push(q.map((p) => [p[0] + cx, p[1] + cz]));
+  }
+  return out;
+}
+// is [x, z] inside the outline q (four corners in order round it), or within `room` metres of it
+export function inOutline(x, z, q, room = 0) {
+  let sign = 0;
+  for (let i = 0; i < 4; i++) {
+    const a = q[i], b = q[(i + 1) % 4], ex = b[0] - a[0], ez = b[1] - a[1], len = Math.hypot(ex, ez) || 1;
+    const side = (ex * (z - a[1]) - ez * (x - a[0])) / len;
+    if (!sign) sign = Math.sign(q.reduce((s, p, j) => s + (ex * (q[(j + 2) % 4][1] - a[1]) - ez * (q[(j + 2) % 4][0] - a[0])), 0)) || 1; // (which side is inside)
+    if (side * sign < -room) return false;
+  }
+  return true;
+}

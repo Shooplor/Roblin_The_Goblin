@@ -48,8 +48,9 @@ guess (`src/config.js`):
 - Move: left stick / W A S D (a light push walks, a full push runs). Aim: right stick / the mouse.
 - Gun: **R2** held / left mouse button held. Melee: **R1** / right mouse button / Space.
   Pause: Options / Esc. Start: X.
-- Stand-in enemies walk in from every side and gather round him. **They cannot hurt him**: there is no
-  health, no death, no waves, no hub yet.
+- Stand-in enemies walk in from every side and gather round him. (Then they could not hurt him. **Since
+  V0.0.0.44:** real waves, bites, no health bar but a breaking screen with blue blood on it, a death with the
+  camera going in, the run's XP given in the ship, a wave bar that empties with the kills - CLAUDE.md, Decisions.)
 
 **The weather** (the designer, 2026-12-02; in the game since V0.0.0.10): sandstorms that come in waves,
 partly hide the fight and are mostly flavour: grains of red sand, 2D wind. They change no rule.
@@ -90,11 +91,12 @@ back from a battle; which thing in the room stands for which upgrade; the bugs t
   him, shots blown off).
 - **How big the map is and how it lies in the picture** (across its corner as a diamond, or straight
   on, shaped like the screen: the bigger the map, the smaller Roblin), and whether enemies climb in over the rocks, come through gaps, or drop in.
-- **Health and dying:** how much he can take, how it is shown (no HUD is designed).
-- **The waves:** how a wave ends, what happens between waves, the enemy kinds, how many at once (it
-  sets the models' triangle budget), a boss on wave 10?
-- **Experience:** earned per kill, per wave survived, or both; kept when he dies (said: yes) - also
-  when the player quits a run?
+- **Health and dying:** shown by the screen breaking and blue blood on it, then the camera goes in and he dies
+  (the designer, 2026-12-03; built). Still open: how much he can take (10 bites now), whether health ever comes back.
+- **The waves:** built with the programmer's numbers (a wave ends when its last enemy is dead; 3.5 s between).
+  Still open: their sizes, what happens between waves, more enemy kinds, a boss on wave 10?
+- **Experience:** now both (2 a kill, 15 a wave survived: the programmer's), given as he dies or wins.
+  Still open: the numbers, and whether quitting a run gives any (now: none).
 - **The hub:** a place to walk round, or one screen with the character in it? What it shows.
 - **The upgrades:** the list, their prices, a tree or a flat list.
 - **The attacks' feel:** the gun's rate and range, whether shooting slows him, whether he can move

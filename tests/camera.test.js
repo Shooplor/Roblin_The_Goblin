@@ -105,3 +105,50 @@ test('kickCamera_manyJolts_neverPastTheMost', () => {
   for (let i = 0; i < 20; i++) kickCamera(cam, 0, 1, K.kick, K);
   assert.ok(near(Math.hypot(cam.kx, cam.kz), 0.3));
 });
+
+// ---- the camera stops at the edge rocks (heldAt)
+import { heldAt, pictureOnFloor, seenPast, inOutline } from '../src/game/camera.js';
+import { CONFIG } from '../src/config.js';
+{
+  const K = CONFIG.camera, fov = CONFIG.render.fov, size = CONFIG.arena.size, half = size[0] / 2;
+  const corners = (at, aspect) => { const c = heldAt(at, K, fov, aspect, size); return pictureOnFloor(K, K.distance, fov, aspect).map((p) => [p[0] + c[0], p[1] + c[1]]); };
+
+  test('heldAt_inTheMiddle_looksAtHim', () => {
+    assert.deepEqual(heldAt([0, 0], K, fov, 16 / 9, size), [0, 0]);
+    assert.deepEqual(heldAt([1.5, -1], K, fov, 16 / 9, size), [1.5, -1]);
+  });
+
+  test('heldAt_atAnEdgesMiddle_thePictureEndsAtTheRocks', () => {
+    // (at the two lower edges exactly E.show past the edge; at the two upper ones a little more, so that he and
+    // the wave's bar over him both fit - still in the rocks)
+    for (const [at, most] of [[[half - 0.5, 0], K.edge.show], [[0, half - 0.5], K.edge.show], [[-half + 0.5, 0], CONFIG.arena.rocks.band + 1], [[0, -half + 0.5], CONFIG.arena.rocks.band + 1]]) {
+      const far = Math.max(...corners(at, 16 / 9).flat().map(Math.abs));
+      assert.ok(far <= half + most + 1e-6, 'no corner of the picture past the belt: ' + far.toFixed(2));
+    }
+  });
+
+  test('heldAt_walkingOnToTheEdge_theCameraStopsBeforeHeDoes', () => {
+    const a = heldAt([half - 6, 0], K, fov, 16 / 9, size), b = heldAt([half - 0.5, 0], K, fov, 16 / 9, size);
+    assert.ok(Math.abs(b[0] - a[0]) < 5.5 - 1, 'he went 5.5 m, the camera much less');
+    assert.ok(b[0] < half - 0.5 - 4, 'and it stands well short of him');
+  });
+
+  test('heldAt_everywhere_heStaysInThePicture_andItNeverJumps', () => {
+    for (const aspect of [4 / 3, 16 / 9, 2.4]) {
+      let last = null;
+      for (let x = -half; x <= half; x += 0.5) for (let z = -half; z <= half; z += 0.5) {
+        const q = corners([x, z], aspect);
+        assert.ok(inOutline(x, z, q, -1), `he is in the picture with room round him at ${x}, ${z} (${aspect.toFixed(2)})`);
+      }
+      for (let x = -half; x <= half; x += 0.1) { const c = heldAt([x, half - 0.2], K, fov, aspect, size); if (last) assert.ok(Math.hypot(c[0] - last[0], c[1] - last[1]) < 0.25); last = c; }
+    }
+  });
+
+  test('seenPast_coversWhatTheCornersShow_butNotTheWholeWorld', () => {
+    const S = seenPast(K, fov, K.edge.widest, size), past = CONFIG.arena.rocks.past;
+    let far = 0;
+    for (const q of S) for (const p of q) far = Math.max(far, Math.abs(p[0]), Math.abs(p[1]));
+    assert.ok(far > half + K.edge.show, 'in the corners the picture goes on past the belt');
+    assert.ok(far <= half + past, `and the rocks behind the belt reach that far (${(far - half).toFixed(1)} m past the edge)`);
+  });
+}

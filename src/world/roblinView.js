@@ -9,7 +9,10 @@
 //   - the UPPER joints (spine up, the arms, the head) play the same gait's upper part - the pistol held
 //     out, the free arm swinging - or, over it, a shot's kick or the machete's cut (the cut takes the legs as
 //     well: he plunges forward onto his front foot; its clip also grows and bends the blade, joints knife_1..3);
-//   - then the spine and the chest are turned round by what the aim is off the legs (half each).
+//   - then the spine and the chest are turned round by what the aim is off the legs (half each);
+//   - A BLOW TAKEN (p.hurt) plays his 'hit' flinch over the upper body; HIS DEATH (p.dead) plays 'death' over ALL
+//     of him - to his knees, on his face, the pistol falling out of his hand, his blue blood spat and its stain
+//     spreading (those joints' own tracks are used here, and only here) - and holds its last pose.
 // The pistol and the machete are joints of their own (so they can fall, or leave the sheath): here they
 // are carried by code - the pistol by the left wrist, the machete by the pelvis (sheathed) or by the
 // right wrist (while the cut's clip has it in his hand).
@@ -96,6 +99,10 @@ export function buildRoblin(m, P, W, M, K = null) {
   const lower = {}, upper = {};
   for (const g of GAITS) { lower[g] = act(half(m.clips[g], true)); upper[g] = act(half(m.clips[g], false)); }
   const shoot = act(half(m.clips.shoot, false)), cut = act(half(m.clips.melee, false)), cutLegs = act(half(m.clips.melee, true)); // (the cut takes the legs too: its plunge forward, while the rules launch him)
+  // the flinch (upper body) and the death (the whole clip: the pistol's fall and the blood are in it; the machete stays on his hip)
+  const flinch = m.clips.hit ? act(half(m.clips.hit, false)) : null;
+  const die = m.clips.death ? act(new THREE.AnimationClip('death_all', m.clips.death.duration, m.clips.death.tracks.filter((t) => { const j = t.name.split('.')[0]; return j !== 'root' && j !== 'knife'; }))) : null;
+  let hitK = 0, dying = 0, lastHurt = -1, wasDead = false;
   const DUR = Object.fromEntries(Object.entries(m.clips).map(([k, c]) => [k, c.duration]));
 
   let idleT = 0, back = 0, firing = 0, cutting = 0, cutT = 0;
@@ -176,24 +183,30 @@ export function buildRoblin(m, P, W, M, K = null) {
       cutting += ((swinging ? 1 : 0) - cutting) * ease(swinging ? V.cutIn : V.cutOut);
       const shot = !!c && c.wait > 0 && !swinging;
       firing += ((shot ? 1 : 0) - firing) * ease(shot ? V.shotIn : V.blend); // (in at once: the kick's top is in the shot's first frames - eased in, a single shot had almost none)
-      const kc = cutting, ks = firing * (1 - kc), kg = (1 - kc) * (1 - firing);
+      // a blow taken: the flinch, in at once and out as its clip ends; his death: over everything
+      const hurting = !!flinch && p.hurt >= 0 && p.hurt < DUR.hit && !(p.dead >= 0), dead = !!die && p.dead >= 0;
+      hitK += ((hurting ? 1 : 0) - hitK) * ease(hurting ? V.hitIn : V.blend);
+      dying = dead ? Math.min(1, dying + dt * V.dieIn) : 0;
+      const kd = dying, kc = cutting * (1 - kd), kh = hitK * (1 - kc) * (1 - kd), ks = firing * (1 - kc) * (1 - kh) * (1 - kd), kg = (1 - kc) * (1 - firing) * (1 - kh) * (1 - kd);
       // stop-motion: is he posed anew in this frame? If not he is held as he was, only carried along
-      const began = (!!c && c.wait > lastWait) || (swinging && !wasSwinging);
-      lastWait = c ? c.wait : 0; wasSwinging = swinging;
+      const began = (!!c && c.wait > lastWait) || (swinging && !wasSwinging) || (p.hurt >= 0 && (lastHurt < 0 || p.hurt < lastHurt)) || (dead && !wasDead);
+      lastWait = c ? c.wait : 0; wasSwinging = swinging; lastHurt = p.hurt ?? -1; wasDead = dead;
       since += dt;
       if (stop && posed && !began && since < 1 / V.stop.fps) { group.updateMatrixWorld(true); return; }
       since = began ? 0 : since % (1 / V.stop.fps); posed = true; poses++;
       group.rotation.y = p.legYaw;
       for (const g of GAITS) {
         const t = g === 'idle' ? idleT : p.phase * DUR[g];
-        lower[g].time = t; lower[g].setEffectiveWeight(G[g] * (1 - kc));
+        lower[g].time = t; lower[g].setEffectiveWeight(G[g] * (1 - kc) * (1 - kd));
         upper[g].time = t; upper[g].setEffectiveWeight(G[g] * kg);
       }
       shoot.time = shot ? (1 - c.wait * W.rate) * DUR.shoot : 0; shoot.setEffectiveWeight(ks);
       cut.time = cutLegs.time = cutT * DUR.melee; cut.setEffectiveWeight(kc); cutLegs.setEffectiveWeight(kc);
+      if (flinch) { flinch.time = hurting ? p.hurt : 0; flinch.setEffectiveWeight(kh); }
+      if (die) { die.time = dead ? Math.min(p.dead, DUR.death - 1e-3) : 0; die.setEffectiveWeight(kd); }
       mixer.update(0);
-      // the upper body turned to the aim: half at the spine, half at the chest
-      const twist = angleDelta(p.legYaw, p.yaw) / 2;
+      // the upper body turned to the aim: half at the spine, half at the chest (not as he dies: he falls as the clip has it)
+      const twist = (angleDelta(p.legYaw, p.yaw) / 2) * (1 - kd);
       qp.copy(B.pelvis.quaternion); turnUpright(B.spine, twist);
       qp.copy(B.pelvis.quaternion).multiply(B.spine.quaternion); turnUpright(B.chest, twist);
       // the pistol in his left hand; the machete in its sheath, or in his right hand through the cut
@@ -207,7 +220,8 @@ export function buildRoblin(m, P, W, M, K = null) {
         cup.position.copy(group.worldToLocal(hand)); cup.rotation.y = p.yaw - group.rotation.y;
         cup.updateMatrixWorld(true);
       }
-      carry(B.gun, B.wristL, gunInHand);
+      // (dying, the pistol goes by the clip - out of his hand, onto the ground - at the size it is drawn in the fight)
+      if (kd > 0.5) B.gun.scale.setScalar(V.gunScale ?? 1); else carry(B.gun, B.wristL, gunInHand);
       const held = kc > 0.5 && cutT >= V.grab && cutT <= V.put;
       carry(B.knife, held ? B.wristR : B.pelvis, held ? knifeInHand : knifeOnHip);
       B.gun.updateMatrixWorld(true); // (so muzzle() reads where the pistol is this frame)

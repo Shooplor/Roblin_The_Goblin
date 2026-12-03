@@ -259,8 +259,9 @@ check((await walkTo(0, -1.6, 0.25)) < 0.5 && (await walkTo(-2.5, 3.3)) < 0.4, 'h
   check((await G(() => window.__game.enemies)).length === 0, 'no enemy comes during the arrival');
   check(await until(() => !window.__game.intro), 'the arrival ends');
   const fx = await G(() => window.__game.screenFx), snd = await sounds();
-  check(fx.wave === 'WAVE 1' && (await page.isVisible('.wave')), '"WAVE 1" is written');
-  { const b = await page.locator('.wave').boundingBox(); check(Math.abs(b.x + b.width / 2 - 640) < 30 && b.y < 140, `at the top centre (${Math.round(b.x + b.width / 2)}, ${Math.round(b.y)})`); }
+  await until(() => window.__game.waveBar.on);
+  { const b = await G(() => window.__game.waveBar); check(b.on && b.n === 1 && (await page.isVisible('.wbar')), 'wave 1 begins: its bar is up at the top, reading 1'); }
+  { const b = await page.locator('.wbar').boundingBox(); check(Math.abs(b.x + b.width / 2 - 640) < 90 && b.y < 140, `at the top centre (${Math.round(b.x + b.width / 2)}, ${Math.round(b.y)})`); }
   check(['tvOn', 'teleport', 'wave'].every((n) => snd.includes(n)), 'the TV coming on, the beam and the wave are heard');
   await shot('wave-1');
   await sleep(500); await page.keyboard.up('d');

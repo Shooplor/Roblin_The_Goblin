@@ -11,6 +11,7 @@
 import * as THREE from 'three';
 import { createRng } from '../core/rng.js';
 import { fbm, noise } from '../game/ground.js';
+import { inOutline } from '../game/camera.js';
 import { grainTexture, rockGeometry, longBone, ribPiece, skull, spinePiece, ribCage, armPiece } from './props.js';
 
 // the ground's fine grain: sand and grit, nothing big enough to be seen coming round again (the patches
@@ -98,7 +99,9 @@ export function landGeometry(A, G, sun, xs, zs) {
 
 // A: CONFIG.arena; G: the ground (createGround in src/game/ground.js)
 // sun: [x, y, z] where the main light stands (CONFIG.render.sun.from)
-export function buildArena(A, G, sun = [0, 1, 1]) {
+// seen: the outlines on the floor of everything the picture can ever show (src/game/camera.js: seenPast) - where
+// that reaches past the belt of rocks, more rocks stand
+export function buildArena(A, G, sun = [0, 1, 1], seen = []) {
   const group = new THREE.Group();
   group.name = 'arena';
   const [sx, sz] = A.size, R = A.rocks, L = A.land, S = A.scatter, C = A.colors, rng = createRng(R.seed);
@@ -140,6 +143,23 @@ export function buildArena(A, G, sun = [0, 1, 1]) {
     const [x, z] = first ? onEdge((i / row) * edge + rng.range(-0.5, 0.5), rng.range(0.6, 1.6) + s * 0.25) : onEdge(rng.range(0, edge), rng.range(2, R.band) + s * 0.3);
     const h = s * rng.range(0.55, 1.1);
     put('rock' + (i % BIG), x, G.heightAt(x, z) + h * 0.14, z, rng.range(-0.4, 0.4), rng.range(0, Math.PI * 2), rng.range(-0.4, 0.4), s * rng.range(0.85, 1.3), h, s * rng.range(0.85, 1.3), rockColor());
+  }
+  // BEHIND THE BELT, wherever the picture can still look (the designer, 2026-12-03: "I do not want to show that
+  // there is more after the rocks" - in the map's corners the camera has to go on, so the rocks do): as thickly
+  // as the belt's own back rows, out to R.past metres past the edge
+  let behind = 0;
+  if (seen.length && R.past > R.band) {
+    const brng = createRng(R.seed + 77), per = (R.n - row) / (edge * (R.band - 2)); // (rocks a square metre in the belt's back rows)
+    const tries = Math.round(per * R.thick * ((sx + 2 * R.past) * (sz + 2 * R.past) - (sx + 2 * R.band) * (sz + 2 * R.band)));
+    for (let i = 0; i < tries; i++) {
+      const x = brng.range(-sx / 2 - R.past, sx / 2 + R.past), z = brng.range(-sz / 2 - R.past, sz / 2 + R.past);
+      const s = brng.range(R.size[0], R.size[1]) * brng.range(0.6, 1.3), h = s * brng.range(0.55, 1.1), turn = [brng.range(-0.4, 0.4), brng.range(0, Math.PI * 2), brng.range(-0.4, 0.4)], wide = [brng.range(0.85, 1.3), brng.range(0.85, 1.3)], k = brng.next();
+      // (not among the belt's front rows; among its back rows too - they are thin, and its four corner squares have none)
+      if (Math.abs(x) < sx / 2 + R.front && Math.abs(z) < sz / 2 + R.front) continue;
+      if (!seen.some((q) => inOutline(x, z, q, s))) continue; // (never in the picture: no rock needed)
+      put('rock' + (i % BIG), x, G.heightAt(x, z) + h * 0.14, z, turn[0], turn[1], turn[2], s * wide[0], h, s * wide[1], rockColor(k));
+      behind++;
+    }
   }
   // the larger rocks on the map itself: each fills its circle (src/game/ground.js), taller than a shot flies
   const srng = createRng(S.seed);
@@ -225,5 +245,5 @@ export function buildArena(A, G, sun = [0, 1, 1]) {
     group.add(mesh);
     count[kind] = list.length;
   }
-  return { group, count, floor, dust, sun };
+  return { group, count, floor, dust, sun, behind }; // (behind: how many rocks stand behind the belt)
 }

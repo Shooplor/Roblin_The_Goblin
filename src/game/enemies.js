@@ -1,10 +1,15 @@
 // The enemies: STAND-INS for the prototype (the designer, 2026-12-02: "enemies come out of all sides").
 // They BURST OUT OF THE GROUND (the designer, 2026-12-03: "Enemies should burst out of the ground leaving holes
 // behind them") anywhere on the map - never close to Roblin, never under a rock - and leave a hole that stays.
-// Then they go at the player, keep out of each other and stop when they reach him.
-// They do NOT hurt him yet: health, dying and the waves are not designed (docs/concept.md). Pure and
-// tested (tests/enemies.test.js): no DOM, no three.js; a seeded RNG.
-//   E: { list: [e], next (s until the next comes), id, holes: [h] }
+// Then they go at the player, keep out of each other and stop when they reach him - and BITE him (the designer,
+// 2026-12-03: "Enemies should damage us with their attacks"): one that has reached him strikes (N.attack: its
+// 'attack' clip's time, the blow at hitAt s of it), and if he is still within reach as the blow lands it hurts
+// him - a 'bite'. Knocked out of reach, or he gone, the blow misses. Then it waits N.attack.rest s.
+// HOW MANY COME is the wave's (./waves.js sets E.left, E.max, E.every); without them they come for ever.
+// Pure and tested (tests/enemies.test.js): no DOM, no three.js; a seeded RNG.
+//   E: { list: [e], next (s until the next comes), id, holes: [h], left (how many are still to come: the wave's;
+//        undefined: no end), max / every (how many at once and s between two: the wave's; undefined: N's) }
+//   e also: atk (s into its strike, or -1), wait (s until it may strike again)
 //   e: { id, x, z, yaw, hp, flash (s left of its hit flash), vx, vz (a knock, dying away), dead (s since
 //        it died, or -1: alive), phase (its walk), rise (s still to go of its climb out of the ground: it
 //        stands where its hole is), under (still under the ground: nothing can hit it) }
@@ -40,7 +45,7 @@ export function burstSpot(E, p, N, A, rng, solids = []) {
 // One more: it breaks out of the ground (its hole is left there) and takes N.burst.time s to climb out
 export function spawnEnemy(E, N, A, rng, p = { x: 0, z: 0 }, solids = []) {
   const B = N.burst, [x, z] = burstSpot(E, p, N, A, rng, solids);
-  const e = { id: E.id++, x, z, yaw: Math.atan2(p.x - x, p.z - z), hp: N.hp, flash: 0, vx: 0, vz: 0, dead: -1, phase: rng.next(), rise: B.time, under: true };
+  const e = { id: E.id++, x, z, yaw: Math.atan2(p.x - x, p.z - z), hp: N.hp, flash: 0, vx: 0, vz: 0, dead: -1, phase: rng.next(), rise: B.time, under: true, atk: -1, wait: 0 };
   E.list.push(e);
   E.holes.push({ id: E.hid++, x, z, age: 0, out: -1 });
   // (more holes than may stay: the oldest that still stays begins to fill up)
@@ -56,14 +61,20 @@ export function bellyOf(e, N) {
 }
 
 // A step of dt seconds. solids: what stands on the ground (./ground.js): they go round it. Returns what
-// happened: [{ what: 'spawn', e } | { what: 'pop', e, x, z } (a dead one's belly bursts, there)].
+// happened: [{ what: 'spawn', e } | { what: 'pop', e, x, z } (a dead one's belly bursts, there) | { what: 'bite', e, dmg }
+// (its blow landed on the player)].
+// p: the player { x, z, dead (s since he died, or -1 / undefined: alive) }.
+export const aliveOf = (E) => E.list.reduce((n, e) => n + (e.dead < 0 ? 1 : 0), 0);
 export function stepEnemies(E, p, dt, N, A, rng, solids = []) {
-  const events = [];
+  const events = [], AT = N.attack, pAlive = !(p.dead >= 0);
   E.next -= dt;
-  const alive = E.list.reduce((n, e) => n + (e.dead < 0 ? 1 : 0), 0);
+  const alive = aliveOf(E);
   if (E.next <= 0) {
-    E.next = N.every;
-    if (alive < N.max) events.push({ what: 'spawn', e: spawnEnemy(E, N, A, rng, p, solids) });
+    E.next = E.every ?? N.every;
+    if (alive < (E.max ?? N.max) && (E.left ?? 1) > 0) {
+      if (E.left != null) E.left--;
+      events.push({ what: 'spawn', e: spawnEnemy(E, N, A, rng, p, solids) });
+    }
   }
   // the holes: each a little older; one that fills up is gone when it is full
   for (const h of E.holes) { h.age += dt; if (h.out >= 0) h.out += dt; }
@@ -76,9 +87,19 @@ export function stepEnemies(E, p, dt, N, A, rng, solids = []) {
     if (e.rise > 0) { e.rise = Math.max(0, e.rise - dt); e.under = e.rise > N.burst.time - N.burst.safe; if (e.rise > 0) continue; }
     // at the player, stopping when it touches him
     const dx = p.x - e.x, dz = p.z - e.z, d = Math.hypot(dx, dz), reach = N.radius + N.stop;
+    // its strike: it stands through it; the blow lands at AT.hitAt - on him, if he is still there
+    const striking = AT && e.atk >= 0;
+    if (striking) {
+      const was = e.atk; e.atk += dt;
+      if (was < AT.hitAt && e.atk >= AT.hitAt && pAlive && d <= reach + AT.reach) events.push({ what: 'bite', e, dmg: AT.damage });
+      if (e.atk >= AT.time) { e.atk = -1; e.wait = AT.rest; }
+    } else if (AT) {
+      e.wait = Math.max(0, (e.wait ?? 0) - dt);
+      if (pAlive && d <= reach + AT.near && e.wait <= 0 && N.speed > 0) e.atk = 0; // (a held one - the tests' - does not strike)
+    }
     if (d > 1e-6) {
       e.yaw += angleDelta(e.yaw, Math.atan2(dx, dz)) * damp(N.turn, dt);
-      if (d > reach) { const s = Math.min(N.speed * dt, d - reach), [ux, uz] = steerRound(e.x, e.z, dx / d, dz / d, N.radius, N.skirt ?? 0, solids); e.x += ux * s; e.z += uz * s; e.phase = (e.phase + dt * N.steps) % 1; }
+      if (d > reach && !striking) { const s = Math.min(N.speed * dt, d - reach), [ux, uz] = steerRound(e.x, e.z, dx / d, dz / d, N.radius, N.skirt ?? 0, solids); e.x += ux * s; e.z += uz * s; e.phase = (e.phase + dt * N.steps) % 1; }
     }
     // a knock from a blow, dying away
     e.x += e.vx * dt; e.z += e.vz * dt;

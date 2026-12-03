@@ -15,8 +15,13 @@
 // 'hub' is a state machine of its own, listed with its allowed ways in src/game/ship.js:
 //   walk, upgrades (the repair table), sleep (the hammock), toWindow / planets / modes / fromWindow (the chair:
 //   the travel), tvOff (the door: the teleport - then the flow goes to 'playing').
-// A battle begun at the door opens with the ARRIVAL (src/main.js: `intro`, inside 'playing'): the picture comes
-// back on, the beam brings him down, "WAVE 1" - only then can he be moved and do the enemies come.
+// A RUN, inside 'playing' (src/main.js: `intro`, `waves`, `ending`):
+//   arrival -> fight   (begun at the door: the picture comes back on, the beam brings him down - only then can he
+//                       be moved and does wave 1 come; the tests' battles begin in the fight)
+//   fight   -> dying   (his health is gone: the camera goes in on him, his death plays)
+//   fight   -> won     (Story only: wave 10 is over)
+//   dying / won -> the flow goes to 'hub' (the picture off, then the ship, the XP earned shown rising)
+// The waves themselves are a state machine of their own: src/game/waves.js (rest <-> fight, -> won).
 
 export const TRANSITIONS = {
   loading: ['ready'],

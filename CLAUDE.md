@@ -31,7 +31,7 @@ experience, experience brings skill points, skill points buy **permanent upgrade
 +3% damage; active, like a dash). Two attacks: a **gun on a held button**, a **melee swing on a
 press**. The look to come (`ART_DIRECTION.md`): 2D renderings of 3D models mixed with real 3D as in
 the first Diablo, stop-motion animation, a dirty shader over it. **Built so far (V0.0.0.1):** the
-first prototype - movement, aim, both attacks, stand-in enemies that cannot hurt him (since V0.0.0.30 they break
+first prototype - movement, aim, both attacks, enemies (since V0.0.0.44 they come in real waves, bite, and a run ends in his death or a won wave 10: see Decisions; since V0.0.0.30 they break
 out of the ground and leave holes); since V0.0.0.30 **the hub is his ship, walked through** (the chair's travel, the
 door's teleport, the hammock, the repair table's upgrades: see Decisions); since V0.0.0.5
 **Roblin himself** (his model, pistol, machete and clips: `assets/models/README.md`). **Don't invent
@@ -101,7 +101,7 @@ src/
   config.js         ALL tuning numbers (camera, player, floor, colours, timings)
   core/             math, seeded RNG, timeline (scripted sequences), pixel font
   game/             game logic and state (no DOM, no rendering): flow, the ship he walks through (ship.js), the camera, the player
-                    (its two halves), combat (the gun, the melee swing), enemies (stand-ins), loot (the gems they drop), ground
+                    (its two halves), combat (the gun, the melee swing), enemies (their coming, walking and biting), waves (waves.js: how many come when), loot (the gems they drop), ground
                     (heights, what stands in the way),
                     gait (walk / run), grid (who is near), paths (A* round obstacles)
   render/           model loader, static-matrix speed-up, a skinned figure baked into one object (oneSkin.js), a figure of rigid parts and its clips baked into one object
@@ -110,11 +110,11 @@ src/
   world/            what is drawn: the ground painted into one picture at boot (landPaint.js); the splash's ship in space (splashView.js, spaceView.js, the wreckage drifting past: wreckView.js), the hub's room (hubView.js; its lamps: hubLights.data.js, written by its builder; what the walkable ship adds - prompts, steam, planets, the window, the door's light: shipView.js), the map (arena.js; its rocks' and bones' shapes: props.js), Roblin (roblinView.js; playerView.js is the stand-in
                     of blocks, used only if his model does not load), the gems they drop and their light paths (gemView.js), the Gem Gnawers (gnawerView.js; fightView.js is the
                     stand-in enemies, used only if their model does not load)
-  fx/               the gun's shot (shotFx.js: flash, bolt, trail, where it lands); the cut's crescent of wind (slashFx.js); the holes the enemies break out of (burstFx.js); the teleport's beam (teleportFx.js); particles, decals and the
+  fx/               the gun's shot (shotFx.js: flash, bolt, trail, where it lands); the cut's crescent of wind (slashFx.js); the holes the enemies break out of (burstFx.js); his blue blood on the screen (screenBlood.js); the teleport's beam (teleportFx.js); particles, decals and the
                     earlier games' combat effects (not wired)
   input/            keyboard, mouse, controller -> abstract actions
   ui/               the pixel cursor; the splash (one button: ENTER SHIP; its save slots are unreached for now), the autosave's floppy disc (floppy.js), the hub, the settings and pause menu, the
-                    screen transition, the whole picture's effects (screenFx.js: the old TV off and on, the eyelids, WAVE 1), what Roblin says as subtitles (subtitle.js), the mouse's back button (the make of Gaia's Stand's: the base to restyle)
+                    screen transition, the whole picture's effects (screenFx.js: the old TV off and on, the eyelids), the wave's bar that empties with the kills (waveBar.js), what Roblin says as subtitles (subtitle.js), the mouse's back button (the make of Gaia's Stand's: the base to restyle)
   audio/            sound (Web Audio API): the synthesised sounds, the wind, the music and which track plays where
 assets/             models, images, sounds, music (assets/music/*.ogg) - lowercase_with_underscores names
 docs/               concept.md, engine.md and short design notes
@@ -247,6 +247,52 @@ prototypes/<name>/  throwaway experiments, each with a README
   commit and push.
 
 ## Decisions
+
+- 2026-12-03, V0.0.0.44 (the designer: "Camera should stop following the player after he goes closer to the edges
+  because I do not want to show that there is more after the rocks"; "Waves should actually work"; "Enemies should
+  damage us with their attacks"; "I do not want a health bar just the screen getting damaged like a broken crt
+  monitor and some blue blood stains on it the more the character gets hurt and in the end a zoom in of the camera
+  and the death animation playing"; "The wave counter should be a wacky progress bar which is full and then depletes
+  as we kill enemies"): **A RUN IS A RUN: waves, bites, a breaking screen, death, back to the ship.**
+  (1) **The camera stops at the rocks** (`heldAt`, `pictureOnFloor` in `src/game/camera.js`, `CONFIG.camera.edge`):
+  the picture's four corners on the ground may go no further than `show` (5 m) past the map's edge; from there the
+  camera stands and he walks on in the picture. One thing wins over it: he must stay in the picture (`keep`: 1.6 m
+  from its sides, 5.4 from its top - the wave bar is there - 1.2 from its bottom), so in the diamond's four tips
+  the picture goes a little further; **rocks are stood wherever a picture can reach** (`seenPast`, the `behind`
+  rocks in `src/world/arena.js`: 316 more, only drawn), so past the belt there are still rocks, not bare sand.
+  (2) **The waves** (`src/game/waves.js`, pure, `tests/waves.test.js`; `CONFIG.waves`): rest -> fight -> rest ...
+  -> won. Wave n has `8 + 5(n-1)` enemies, `6 + 3(n-1)` at once (60 at most), one every `0.9 - 0.06(n-1)` s (never
+  under 0.3); the first comes 1.5 s after the bar, 3.5 s lie between a wave's last death and the next. **Story:
+  wave 10 survived is won** (`profile.storyWon`: Endless opens); **Endless** goes on for ever. The battle's music
+  takes its stage from the wave's number (the 30 s stand-in clock is gone).
+  (3) **The Gnawers bite** (`stepEnemies` in `src/game/enemies.js`, `CONFIG.enemies.attack`): within reach one
+  stops and strikes - its `attack` clip, played once from the rules' own clock (`e.atk`), 0.75 s, the blow at
+  0.34 s **if he is still in reach then** (walk away in time and it misses), 0.7 s before its next. A bite takes 1
+  of his 10 (`CONFIG.player.hp`); 0.5 s after a blow nothing can hurt him (`safe`). His `hit` clip plays over his
+  upper body (`src/world/roblinView.js`); a hurt and a death sound.
+  (4) **No health bar: the screen breaks** (`src/render/looks.js`, `CONFIG.render.looks.harm`; one more part of the
+  look's one shader, no shader made in play): with every blow more torn lines, a picture slipping sideways, the
+  colours apart, snow, a rolling dark bar, dead lines (the first at 0.3 of the way), greyer and flickering; a blow
+  itself jolts the whole picture for 0.3 s. **Blue blood on the glass** (`src/fx/screenBlood.js`, `CONFIG.blood`:
+  one picture painted on with every blow - splats with drops and runs, from the edges inwards - laid over the
+  picture under the scanlines). Both are wiped as a new battle begins.
+  (5) **The death** (`updateEnding` / `endRun` in `src/main.js`, `CONFIG.camera.death`, `CONFIG.run`): the enemies
+  stop mattering, the camera goes in to 27 m (from 54) on him, his `death` clip plays whole (the screen eases to 0.6
+  broken so it can be seen), after 3 s the old TV goes off and comes on in the ship. **The run's XP** is given
+  there (2 a kill, 15 a wave survived: `CONFIG.progress.xp`) and rises on the hub's plate. A won Story shows
+  "SURVIVED" on the bar (a stand-in word) and goes back the same way after 2.6 s.
+  (6) **The wave's bar** (`src/ui/waveBar.js`, `.wbar` in `src/styles.css`, `CONFIG.wave`; "WAVE 1" at the top
+  centre is gone): the wacky yellow - the wave's number on a yellow square of cut paper, a crooked black strip
+  **full of yellow that empties with every kill** (what is left to come + who is alive, of the wave's whole), a
+  white piece hanging a moment where the yellow just was, a knock at each kill, posed 12 times a second; it pops
+  in anew each wave.
+  **The programmer's, NOT the designer's:** every number above; that health does not come back between waves or
+  at all; that a bite can be dodged; the XP's worth; the word SURVIVED; that quitting a run from the pause menu
+  gives no XP; how far the screen breaks at which health. Test: `tools/smoke-waves.mjs`. Known / not built: only
+  the one enemy kind, no boss on wave 10; nothing celebrates the win but the word; in the map's tips the picture
+  still shows up to about 8 m past the edge (rocks there); the 316 rocks' cost on a weak PC is not measured; the
+  bar is HTML (the broken screen and the blood are not over it); a controller's rumble is not used; Roblin's own
+  blue stain from his `death` clip is small at the game's distance.
 
 - 2026-12-03, V0.0.0.43 (the designer: "Make a collectible 3D gem that the enemies will drop when dying. It should glow
   and it should be an un-perfect form so you can create 5 variants that will randomly drop as loot flying with a

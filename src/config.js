@@ -4,7 +4,7 @@
 export const CONFIG = {
   title: 'Roblin the Goblin', // working name, from the folder (the designer names the game)
   // the version: bumped with every build (0.0.0.N); shown on the start panel and in the pause menu
-  meta: { version: '0.0.0.43' },
+  meta: { version: '0.0.0.44' },
 
   // ---------------------------------------------------------------- the picture
   render: {
@@ -35,7 +35,14 @@ export const CONFIG = {
     // lines: an old CRT screen's lines (the designer, 2026-12-03: "some old CRT scanlines ... but not too strong") -
     //   every: one dark line every so many pixels of a picture 720 high (3: 240 lines); dark: how dark it is (0..1).
     // (0.6 / 0.4 / 3 were the first: "not noticeable at all", the designer, 2026-12-03.)
-    looks: { fps: 12, film: { grain: 0.06, glow: 0.6, weave: 0.5 }, edge: { dark: 0.8, from: 0.25, apart: 9 }, lines: { every: 3, dark: 0.2 } },
+    // harm: THE SCREEN BREAKS as he is hurt (the designer, 2026-12-03: "the screen getting damaged like a broken crt
+    //   monitor"; every number is the programmer's) - at its worst: tear - how far a torn row jumps sideways, split -
+    //   how far the colours come apart everywhere (both in pixels of a picture 720 high); snow - how much static
+    //   covers the edges (0..1; less in the middle); bar - how dark the bar rolling up it; grey - how much colour
+    //   drains; flicker - how much it dims from pose to pose. hit: s a blow's own jolt of all this lasts. dead: once
+    //   he is dead the screen is only this broken (his death is to be SEEN; the blood stays).
+    looks: { fps: 12, film: { grain: 0.06, glow: 0.6, weave: 0.5 }, edge: { dark: 0.8, from: 0.25, apart: 9 }, lines: { every: 3, dark: 0.2 },
+      harm: { tear: 55, split: 5, snow: 0.3, bar: 0.3, grey: 0.3, flicker: 0.15, hit: 0.3, dead: 0.6 } },
     ps1: { on: false, fogScale: 1.0, fogColor: 0x141416, vertexSnap: 1, affine: true, lines: 320, scanlines: 0.18, aberration: { center: 0.15, edge: 0.45 } },
     hemiSky: 0xf2d9c4, hemiGround: 0x8a4a34, hemiIntensity: 1.1, // soft light from above, and off the floor
     // the main light and its shadows: from above and a little from the left of the picture, so a figure's
@@ -66,7 +73,16 @@ export const CONFIG = {
   // V0.0.0.6: yes to a camera kick; the sizes are the programmer's); kickMost: the furthest the kicks may
   // add up to (m); kickStop: how quickly it comes back (bigger = quicker). (V0.0.0.7 had 0.14 and 0.3: the
   // designer, "much less" - the shot is to be felt in his animation, not in a shaking camera.)
-  camera: { yaw: 45, pitch: 45, still: false, around: 1.5, headroom: 2.4, distance: 54, follow: 5, kick: 0.05, kickMost: 0.1, kickStop: 16 },
+  // edge: IT STOPS AT THE EDGE ROCKS (the designer, 2026-12-03: "move the camera until the edge rocks are shown and
+  // then dont move it more than that even if the player is moving in that direction"; src/game/camera.js: heldAt) -
+  // show: the picture never reaches further than this many metres past the map's edge (the belt of rocks is
+  // arena.rocks.band deep); keep: but he stays in the picture - so many metres of floor between him and its
+  // [sides, top, bottom] (in the map's corners this wins: more rocks stand where the picture then looks,
+  // arena.rocks.past; the top's is the biggest: he and the wave's bar over him must both fit); widest: the widest window (width / height) those rocks are stood for. The programmer's numbers.
+  // death: HE DIES, the camera goes in on him (the designer, 2026-12-03: "in the end a zoom in of the camera and the
+  // death animation playing") - distance: how near; rate: how quickly (bigger = quicker).
+  camera: { yaw: 45, pitch: 45, still: false, around: 1.5, headroom: 2.4, distance: 54, follow: 5, kick: 0.05, kickMost: 0.1, kickStop: 16,
+    edge: { show: 5, keep: [1.6, 5.4, 1.2], widest: 2.4 }, death: { distance: 27, rate: 1.6 } },
 
   // ---------------------------------------------------------------- the map (made in code: src/world/arena.js)
   // One static map on a desolate red planet (the designer, 2026-12-02): rocks round its edges stop the
@@ -87,7 +103,9 @@ export const CONFIG = {
     // of the shadows' picture while it is painted; room: how much brighter than white the picture can hold.
     paint: { on: true, size: 4096, reach: 3, cell: 0.3, kinds: ['pebble', 'bone', 'rib'], shadow: 4096, room: 2 },
     colors: { floor: 0xb5553a, floorPale: 0xd08a5c, floorDark: 0x86382a, scorch: 0x4a2620, rock: 0x8a3f2c, rockDark: 0x5e2a20, bone: 0xe6d9b8, boneDark: 0xa8845e },
-    rocks: { n: 190, size: [1.2, 3.8], band: 7, seed: 4 },
+    // (past / thick: behind the belt, wherever the picture can still look - the map's corners - more rocks stand,
+    // from `front` to `past` metres past the edge, `thick` times as thickly as the belt's back rows: camera.edge)
+    rocks: { n: 190, size: [1.2, 3.8], band: 7, seed: 4, past: 20, thick: 2.6, front: 2.6 },
     // THE LAND (the designer, 2026-12-02: uneven ground, rocks, holes, bones; every number here is the
     // programmer's - src/game/ground.js). seed picks it all. roll / bumps: [how high (m, each way), how
     // wide (m)] the ground's long rolls and its small bumps. cell: metres between the ground mesh's
@@ -122,6 +140,10 @@ export const CONFIG = {
   // apart: src/game/player.js); legTurn: how quickly the legs turn.
   player: {
     speed: 5, radius: 0.45, turn: 14, start: [0, 0], coat: 0x5a8a4a,
+    // HIS HEALTH (the designer, 2026-12-03: "Enemies should damage us with their attacks"; no bar shows it - the
+    // screen breaks: render.looks.harm, blood). hp: how much he has (a Gnawer's bite takes enemies.attack.damage);
+    // safe: s after a blow in which nothing can hurt him. The programmer's numbers. It does not come back in a run.
+    hp: 10, safe: 0.5,
     // pushStop: how quickly a shove along the floor (his gun's kick: weapon.recoil) dies away (bigger = a
     // shorter slide: he slides recoil / pushStop metres for each shot)
     pushStop: 14,
@@ -143,7 +165,8 @@ export const CONFIG = {
     // cut's clip (0..1) between which the machete is in his hand; cutAt: a moment of it with the machete
     // surely in his hand; gunScale: how many times as big as built the pistol is drawn (the designer, 2026-12-03: "scale up
     // the Gun ... now it is too small"; 1.7 is the programmer's - weapon.muzzle / side / height are measured with it); mouthDeep: how deep (m, as built) the front of the pistol counts as its mouth; metal: the most "metal" a material may be (there is no sky to mirror: more goes black).
-    view: { gunScale: 1.7, blend: 12, shotIn: 90, cutIn: 40, cutOut: 14, grab: 0.158, put: 0.842, cutAt: 0.45, metal: 0.35, mouthDeep: 0.012,
+    // hitIn: how quickly his flinch comes over the rest when a blow lands; dieIn: the same for his death.
+    view: { gunScale: 1.7, blend: 12, shotIn: 90, cutIn: 40, cutOut: 14, hitIn: 60, dieIn: 20, grab: 0.158, put: 0.842, cutAt: 0.45, metal: 0.35, mouthDeep: 0.012,
       // shadowCell: his shadows are drawn from a LIGHT copy of him (src/render/oneSkin.js): corners nearer than this
       // (m, as built) are taken as one. Bigger = fewer faces in a shadow, a rougher outline; 0 = his whole model.
       shadowCell: 0.03,
@@ -155,9 +178,30 @@ export const CONFIG = {
   // the controller (a PS5 DualSense or any other). dead: how much of the stick's way does not count (a
   // stick never rests at exactly 0); aimDead: the same for the right stick, which aims.
   pad: { dead: 0.15, aimDead: 0.3 },
-  // "WAVE 1" at the top of the picture when he lands (the designer, 2026-12-03; there are no waves yet, so it
-  // always reads 1). pop: s it stands big before it settles.
-  wave: { pop: 1.4 },
+  // THE WAVES (the designer: "waves ... Surviving wave 10 beats the basic Story mode and unlocks Endless mode";
+  // 2026-12-03: "Waves should actually work"; src/game/waves.js). EVERY number is the programmer's. story: the wave
+  // that wins the Story; lead: s from a wave's beginning to its first enemy; rest: s between a wave's last death
+  // and the next wave; total: how many come in wave 1, and how many more in each wave after; atOnce: how many are
+  // alive at once in wave 1, more each wave, never more than; every: s between two coming in wave 1, less each
+  // wave, never less than. (Wave 1: 8 of them, 6 at once; wave 10: 53, 33 at once.)
+  waves: { story: 10, lead: 1.5, rest: 3.5, total: [8, 5], atOnce: [6, 3, 60], every: [0.9, 0.06, 0.3] },
+  // THE WAVE'S BAR at the top of the picture (the designer, 2026-12-03: "a wacky progress bar which is full and
+  // then depletes as we kill enemies"; src/ui/waveBar.js). pop: s it stands big as a wave begins; fill: s the bar
+  // takes to fill then; ghost: s a lost piece stands white before it is gone. won: what stands on it when the
+  // Story's last wave is over (A STAND-IN word: the designer's to write).
+  wave: { pop: 1.4, fill: 0.5, ghost: 0.17, won: 'SURVIVED' },
+  // HOW A RUN ENDS (src/main.js). dead: s from his death to the picture going off (his 'death' clip is 2 s) -
+  // the camera goes in on him meanwhile (camera.death); won: s from the Story's last wave to the picture going
+  // off; back: s the ship's picture takes to come on. Then the ship, and the XP earned (progress.xp).
+  run: { dead: 3.0, won: 2.6, back: 0.45 },
+  // HIS BLOOD ON THE SCREEN (the designer, 2026-12-03: "some blue blood stains on it the more the character gets
+  // hurt"; src/fx/screenBlood.js). size: its picture (pixels); perHit: stains a blow adds [nearly whole, nearly
+  // dead]; radius: a stain's size, as a share of the picture's height [from, to] (bigger the worse he is hurt);
+  // from / inMost: how far out from the middle they land (1 = the picture's edge) while he is nearly whole, and
+  // the nearest the middle they ever come; drops / runs: how many drops are flung from a stain and how many run
+  // down the glass [from, to]. The programmer's numbers.
+  blood: { size: [1024, 576], seed: 77, perHit: [1, 3], radius: [0.04, 0.085], from: 0.85, inMost: 0.42, drops: [5, 12], runs: [0, 2],
+    colours: { blood: 0x1848e0, dark: 0x0a1c7a, light: 0x3a86ff, shine: 0xc8f4ff } },
 
   // ---------------------------------------------------------------- the two attacks (FIRST GUESSES: src/game/combat.js)
   // The gun, on a button HELD (R2 / the left mouse button). rate: shots a second; speed: m/s; range: how
@@ -209,10 +253,13 @@ export const CONFIG = {
     fx: { height: 0.98, ahead: 0.35, size: 2.5, from: 0.4, every: 1 / 12, alpha: 0.85, add: 0.25, tint: 0xfff4e2,
       dust: { at: 0.02, size: 1.25, ahead: -0.25, lift: 0.14, alpha: 0.8, tint: 0xb98258 }, rush: { at: 0.05, wide: 0.75, long: 1.15, ahead: 0.45, height: 0.75, alpha: 0.7 } } },
 
-  // ---------------------------------------------------------------- the enemies (STAND-INS: src/game/enemies.js)
-  // They come in from every side at the player and stop when they reach him. They do not hurt him yet
-  // (health and the waves are not designed). max: how many at once; first / every: seconds until the
-  // first, and between one and the next; speed m/s; radius: its size; stop: how near the player it
+  // ---------------------------------------------------------------- the enemies (src/game/enemies.js)
+  // They come at the player, stop when they reach him and BITE (attack - the designer, 2026-12-03: "Enemies should
+  // damage us with their attacks"; the programmer's numbers: time / hitAt - the 'attack' clip's length and the
+  // moment of its blow, s; rest - s before it strikes again; near - m past its reach at which it begins; reach - m
+  // past its reach at which the blow still lands when it falls; damage - what it takes of player.hp).
+  // max / every: how many at once and seconds between one and the next WHEN NO WAVE SAYS (waves: they do);
+  // first: seconds until the first; speed m/s; radius: its size; stop: how near the player it
   // stops (m, from its edge); hp; turn: how quickly it turns; steps: its walk, cycles a second;
   // outside: how far past the map's edge it appears (m); flash: seconds it shows white when hit;
   // knockStop: how quickly a knock dies away; fall: seconds its death takes; rounds: how many times a
@@ -234,19 +281,19 @@ export const CONFIG = {
   // of its walk covers at its drawn size: the feet do not slide); fall = the 'death' clip (1.1 s) + lying + sinking.
   // view: most - copies that can be drawn at once; bake - poses a second its clips are baked at (shown in
   // stop-motion, player.view.stop.fps); scale - drawn this many times its built size; glow - how strongly the
-  // belly's picture is also its light; strike: at Roblin it plays its attack (A PICTURE: no harm yet) - near: m
-  // past its reach it begins, rest: s between two; pop - THE BELLY BURSTS (the rule: pop.at s after it died, when it
+  // belly's picture is also its light; pop - THE BELLY BURSTS (the rule: pop.at s after it died, when it
   // lies on its back; pop.off: where the belly then is, [to its right, ahead] m - the gem leaves from there): swell - s
   // before that it swells, big - to how many times its size, hot - how much brighter it burns, torn - how much of
   // its depth hangs there afterwards; corpse: glow - what is left of the belly's light, sink / deep - the last s of 'fall' it goes into the ground, and how far (m).
   // EVERY number here is the programmer's.
-  enemies: { view: { most: 400, bake: 24, scale: 1, glow: 0.6, strike: { near: 0.15, rest: 0.5 }, pop: { swell: 0.3, big: 1.35, hot: 1.6, torn: 0.22 }, corpse: { glow: 0.1, sink: 0.5, deep: 0.8 } },
+  enemies: { view: { most: 400, bake: 24, scale: 1, glow: 0.6, pop: { swell: 0.3, big: 1.35, hot: 1.6, torn: 0.22 }, corpse: { glow: 0.1, sink: 0.5, deep: 0.8 } },
     pop: { at: 0.6, off: [-0.24, -0.39] },
     burst: { time: 0.9, safe: 0.3, clear: 5, edge: 2, apart: 1.6, holes: 60, close: 1.2, deep: 1.75, hop: 0.22,
       hole: 0.4, pit: 0.8, rim: [0.95, 0.13], open: 0.14,
       clods: { n: 7, size: [0.07, 0.17], far: [0.65, 1.6], up: [3.2, 5.4], fall: 15 },
       dust: { n: 5, size: 1.1, life: 0.6, alpha: 0.75, tint: 0xb98258 },
       colours: { lip: 0x4a2418, deep: 0x040202, earth: 0x7c3828, dry: 0xc0603f } },
+    attack: { time: 0.75, hitAt: 0.34, rest: 0.7, near: 0.15, reach: 0.45, damage: 1 },
     max: 28, first: 1.5, every: 0.9, speed: 2.6, radius: 0.5, stop: 0.55, hp: 3, turn: 8, steps: 4.33, outside: 9, flash: 0.1, knockStop: 7, fall: 2.4, rounds: 4, skirt: 0.3, seed: 12, colors: { body: 0x6b4a78, head: 0xd8c8a0, flash: 0xffffff } },
 
   // ---------------------------------------------------------------- the loot: gems (src/game/loot.js, src/world/gemView.js)
@@ -474,8 +521,8 @@ export const CONFIG = {
   // duck: seconds to get there and back.
   // The battle's track is in LAYERS (loops begun together; loop: each one's length, s) and STAGES: which layers
   // are heard, and how loud, at wave 1, 2, 3 ... (past the last it stays the last) - it starts slow and bare and
-  // fills up (the designer, 2026-12-03). stageFade: s for a stage's layers to come and go. standIn: TEMPORARY,
-  // until there are waves - one stage for every so many seconds of the fight (src/main.js).
+  // fills up (the designer, 2026-12-03). stageFade: s for a stage's layers to come and go. The stage is the wave's
+  // number (src/main.js).
   audio: {
     masterVolume: 0.7, gap: 0.05,
     music: {
@@ -508,7 +555,7 @@ export const CONFIG = {
       // highest pitch (Hz) that still comes through out there (distance dulls a sound as well as quietening it)
       far: 0.16, muffle: 650,
       where: { ready: 'hub', hub: 'hub', playing: 'battle', paused: 'battle' }, // (paused in the ship: the hub's still - src/main.js)
-      fade: 1.2, paused: 0.4, duck: 0.3, stageFade: 3, standIn: 30,
+      fade: 1.2, paused: 0.4, duck: 0.3, stageFade: 3,
     },
   },
 
@@ -521,8 +568,7 @@ export const CONFIG = {
   // (their make and their numbers are Gaia's Stand's, brought over 2026-12-02 as the base the designer
   // restyles: src/ui/splash.js, hub.js, settings.js, blocksWipe.js)
   // slots: how many save slots; unlockKey: (TEMPORARY, for testing) on the modes' screen it locks or
-  // unlocks Endless at once; xpKey / xpGift: (TEMPORARY, for testing) in the hub this key gives so much XP -
-  // nothing in the game gives XP yet (there is no death and no wave)
+  // unlocks Endless at once; xpKey / xpGift: (TEMPORARY, for testing) in the hub this key gives so much XP
   //
   // THE SPLASH'S PICTURE (the designer, 2026-12-03; src/world/splashView.js, spaceView.js, src/game/enter.js):
   // Roblin's ship far off in dark space under the game's name, one button under her - ENTER SHIP - and the flight
@@ -603,11 +649,12 @@ export const CONFIG = {
   // its poses a second (Roblin's); pixels: its picture's size; colours. Its place and size: .floppy in styles.css.
   floppy: { time: 2.6, turns: 1.5, from: -0.5, tilt: 0.22, pop: 0.16, fps: 12, pixels: 256, colours: { body: 0x3a5aa8, steel: 0xc4c8d0, dark: 0x14161c, label: 0xe8e2d0, ink: 0x6a6258, stripe: 0xe0a22c, rim: 0x7868d8 } },
   // the progress (src/game/progress.js). xp: `level` XP for the first level, `step` more for each after
-  // it, `points` skill points a level. skills: the hub's upgrades - STAND-INS, the programmer's, so that
+  // it, `points` skill points a level; kill / wave: XP A RUN EARNS, for each enemy killed and each wave survived -
+  // given in the ship when the run is over, by his death or by winning (STAND-INS, the programmer's). skills: the hub's upgrades - STAND-INS, the programmer's, so that
   // the hub has something to buy (the designer's own example, "+3% damage"): cost in skill points, needs
   // (the upgrades to own first), mods (the share each adds: gun - a shot's damage, melee - the cut's)
   progress: {
-    xp: { level: 100, step: 50, points: 1 },
+    xp: { level: 100, step: 50, points: 1, kill: 2, wave: 15 },
     skills: {
       gun1: { name: 'Hot plasma', text: 'The pistol\'s shots do 3% more damage.', cost: 1, mods: { gun: 0.03 } },
       gun2: { name: 'Hot plasma II', text: 'The pistol\'s shots do another 3% more damage.', cost: 1, needs: ['gun1'], mods: { gun: 0.03 } },

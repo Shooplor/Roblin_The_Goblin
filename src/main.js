@@ -1,8 +1,7 @@
 // Boot and main loop: the renderer, the map, the player (moved with one hand, aimed with the other: a
 // twin stick game), his gun and his melee swing, the stand-in enemies that come at him, the 45-degree
-// camera that stands still over the whole map, and the game flow (loading -> ready -> playing <-> paused).
-// This is the FIRST PROTOTYPE (docs/concept.md): movement, aim and the two attacks, to be felt and
-// tuned. No health, no waves, no hub yet. Rules live in src/game/ (pure, tested); this file only glues them to the keyboard,
+// camera that goes with him as far as the edge rocks, the waves, his health and his death, and the game flow
+// (src/game/flow.js). Rules live in src/game/ (pure, tested); this file only glues them to the keyboard,
 // the mouse, the controller and the picture.
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
@@ -18,8 +17,9 @@ import { CONFIG } from './config.js';
 import { lettersReady } from './core/pixelfont.js';
 import { createFlow } from './game/flow.js';
 import { newProfile, readProfile, addXp, buySkill, modsOf } from './game/progress.js';
-import { createCamera, cameraPose, screenAxes, followCamera, frameMap, kickCamera, settleCamera } from './game/camera.js';
-import { createPlayer, movePlayer, pushPlayer, keepInArena, onFloor, yawAlong, yawTo } from './game/player.js';
+import { createCamera, cameraPose, screenAxes, followCamera, frameMap, kickCamera, settleCamera, heldAt, seenPast } from './game/camera.js';
+import { createPlayer, movePlayer, pushPlayer, keepInArena, onFloor, yawAlong, yawTo, hurtPlayer, stepHealth, harmOf } from './game/player.js';
+import { createWaves, stepWaves, waveShare } from './game/waves.js';
 import { createCombat, stepCombat } from './game/combat.js';
 import { createEnemies, stepEnemies } from './game/enemies.js';
 import { createLoot, dropGem, stepLoot } from './game/loot.js';
@@ -49,6 +49,8 @@ import { grainTexture } from './world/props.js';
 import { buildBurstFx } from './fx/burstFx.js';
 import { buildTeleportFx } from './fx/teleportFx.js';
 import { ScreenFx } from './ui/screenFx.js';
+import { WaveBar } from './ui/waveBar.js';
+import { buildScreenBlood } from './fx/screenBlood.js';
 import { PlanetCard } from './ui/planetCard.js';
 import { buildShotFx } from './fx/shotFx.js';
 import { buildSlashFx } from './fx/slashFx.js';
@@ -62,6 +64,7 @@ installPs1(); // patch mesh shaders for the PS1 filter (off: CONFIG.render.ps1),
 installStaticMatrices(); // objects that don't move aren't recomputed every frame
 
 const DEBUG = location.hash === '#' + CONFIG.debug.allowHash;
+const WV = CONFIG.waves, RUN = CONFIG.run;
 const R = CONFIG.render, CAM = CONFIG.camera, H = CONFIG.hub, P = CONFIG.player, A = CONFIG.arena, W = CONFIG.weapon, M = CONFIG.melee, N = CONFIG.enemies, S = CONFIG.storm, LT = CONFIG.loot, TP = CONFIG.teleport, SPL = CONFIG.splash, MUS = CONFIG.audio.music;
 
 // the game's own mouse cursor, everywhere on the page: an arrow, and a hand over what can be worked
@@ -151,11 +154,16 @@ let cam = newCamera();
 let combat = createCombat(), enemies = createEnemies(N), rng = createRng(N.seed);
 // the sandstorms: when one blows and how strongly (its own dice: the weather must not change who comes when)
 let stormRng = createRng(S.seed), storm = createStorm(S, stormRng);
-const tally = { shots: 0, swings: 0, hits: 0, kills: 0 }; // (the tests: what has happened since Play)
+const tally = { shots: 0, swings: 0, hits: 0, kills: 0, bites: 0 }; // (what has happened since the run began: the kills earn XP; the tests read the rest)
 // the loot: the gems the dying enemies drop (src/game/loot.js; its own dice: the loot must not change who comes
 // when), and how they are drawn (src/world/gemView.js; null if their model did not load - then none drop)
 let loot = createLoot(), lootRng = createRng(LT.seed), gemView = null;
 const dropFrom = (at) => { if (gemView) dropGem(loot, at.x, at.z, LT, A, lootRng, ground.solids); };
+// THE WAVES (src/game/waves.js), and HOW THE RUN ENDS: ending { what: 'dead' | 'won', t: s since, off: the picture
+// has begun to go off } - null while the fight is on. tvBack: s the ship's picture still takes to come on after it.
+// hitFx: a blow just taken, 1 dying away to 0 (the screen's jolt). blood: his blood on the screen (built in boot()).
+let waves = createWaves(), ending = null, tvBack = 0, hitFx = 0, blood = null;
+const DYING = { ...CAM, distance: CAM.death.distance, follow: CAM.death.rate }; // (the camera going in on him as he dies)
 // the aim: the yaw the player should face (null: where it goes), and what gave it last - the mouse
 // (it faces the point under the cursor) or the right stick (it faces along the stick, and keeps
 // facing there when the stick is let go)
@@ -184,7 +192,8 @@ const cupAt = new THREE.Vector3(), GREEN = new THREE.Color(TP.colour);
 // (in the ship he walks, never runs - whatever the stick's push; the room's own walls keep him in, not the map's
 // edge; and the room's camera looks straight down its length: up the picture is -z, right is +x)
 const PH = { ...P, walk: H.walk.speed, walkUpTo: 2, runFrom: 3 }, ROOM = { size: [80, 80] }, HAXES = { up: [0, -1], right: [1, 0] };
-const screenFx = new ScreenFx(canvas, document.getElementById('hud'), CONFIG.wave);
+const screenFx = new ScreenFx(canvas);
+const waveBar = new WaveBar(document.getElementById('hud'), CONFIG.wave); // (the wave's bar, top centre of the fight)
 // where the pistol's mouth is DRAWN now (shots and their flash start there): on his model
 const mouth = new THREE.Vector3();
 function mouthNow() {
@@ -195,7 +204,6 @@ function mouthNow() {
 const played = []; // (the tests: the sounds played)
 sfx.onPlay = (name) => { if (DEBUG) played.push(name); };
 const tunes = []; // (the tests: the music asked for, in order)
-let battleT = 0; // (TEMPORARY, until there are waves: seconds of this fight - the battle music's stage goes by it)
 sfx.onMusic = (name) => { if (DEBUG) tunes.push(name); };
 
 // ------------------------------------------------------------------ the menus, the save slots and the hub
@@ -332,8 +340,8 @@ function goHub() {
   hub.show(profile);
   if (gainFrom) { hub.celebrate(gainFrom); gainFrom = null; }
 }
-// XP for the slot's profile, shown rising in the hub. Nothing in the game gives XP yet (no death, no
-// wave): for now only the TEMPORARY testing key in the hub does (CONFIG.splash.xpKey)
+// XP for the slot's profile, shown rising in the hub. A run earns it (endRun below); the TEMPORARY testing key in
+// the hub gives some too (CONFIG.splash.xpKey)
 function giveXp(n) {
   if (!profile) return;
   gainFrom = { level: profile.level, xp: profile.xp, points: profile.points };
@@ -343,8 +351,8 @@ function giveXp(n) {
 document.addEventListener('keydown', (e) => { if (e.code === CONFIG.splash.xpKey && flow.state === 'hub' && hub.on && !e.repeat) giveXp(CONFIG.splash.xpGift); });
 // the modes' windows over the room (the planet was picked; without the room: E in the hub)
 function showModes() { $('start').hidden = false; splash.show('mode'); }
-// A new battle for the slot's profile, with what its upgrades add (both modes are the same fight for now:
-// there are no waves yet)
+// A new battle for the slot's profile, with what its upgrades add (Story: over when wave CONFIG.waves.story is;
+// Endless: the waves go on)
 // arrive: it was begun at the ship's door - it opens with the picture coming back on and the beam bringing him
 function startRun(mode, arrive = false) {
   runMode = mode;
@@ -464,13 +472,54 @@ flow.onChange((to) => {
   $('hud').hidden = !(to === 'playing' || (to === 'paused' && !overShip));
 });
 function newRun() {
-  battleT = 0; sfx.musicStage(1); // (every battle's music starts bare)
+  sfx.musicStage(1); // (every battle's music starts bare: its stage is the wave's number)
+  waves = createWaves(runMode); ending = null; hitFx = 0; waveBar.hide(); blood?.clear();
   player = createPlayer(P); cam = newCamera(); aim.by = null; aim.yaw = null;
   combat = createCombat(); enemies = createEnemies(N); rng = createRng(N.seed);
-  tally.shots = tally.swings = tally.hits = tally.kills = 0;
+  tally.shots = tally.swings = tally.hits = tally.kills = tally.bites = 0;
   loot = createLoot(); lootRng = createRng(LT.seed);
   stormRng = createRng(S.seed); storm = createStorm(S, stormRng);
-  intro = null; beamT = -1; slashT = -1; screenFx.wave(''); playerView?.beam?.(1, 1, 0);
+  intro = null; beamT = -1; slashT = -1; playerView?.beam?.(1, 1, 0);
+}
+// What a wave tells (src/game/waves.js): one begins - its bar pops up full, the horn, the music a stage on; its
+// last enemy is dead; the Story is won
+function onWave(e) {
+  if (e.what === 'wave') { waveBar.wave(e.n); sfx.play('wave'); sfx.musicStage(e.n); }
+  else if (e.what === 'cleared') { waveBar.done(); sfx.play('cleared'); }
+  else if (e.what === 'won') { waveBar.done(CONFIG.wave.won); ending = { what: 'won', t: 0, off: false }; }
+}
+// A blow lands on him (the designer, 2026-12-03: no health bar - "the screen getting damaged like a broken crt
+// monitor and some blue blood stains on it the more the character gets hurt"): more blood on the glass, the screen
+// jolts and stays more broken; the last one kills him
+function hurtHim(dmg) {
+  const what = hurtPlayer(player, dmg, P);
+  if (!what) return;
+  tally.bites++; hitFx = 1; blood?.splat(harmOf(player, P));
+  sfx.play(what === 'dead' ? 'death' : 'hurt');
+  if (what === 'dead') ending = { what: 'dead', t: 0, off: false };
+}
+// The run's end: he is dead ("in the end a zoom in of the camera and the death animation playing" - the camera is
+// update()'s, the animation his view's) or the Story is won. After RUN.dead / RUN.won s the picture goes off like
+// the old TV, and under the dark he is back in his ship with the XP the run earned.
+function updateEnding(dt) {
+  if (!ending) return;
+  ending.t += dt;
+  const wait = ending.what === 'dead' ? RUN.dead : RUN.won;
+  if (!ending.off && ending.t >= wait) { ending.off = true; sfx.play('tvOff'); }
+  screenFx.tv((held(ending.t) - wait) / TP.off);
+  if (ending.t >= wait + TP.off + TP.dark) endRun();
+}
+function endRun() {
+  const won = ending?.what === 'won';
+  if (profile) {
+    gainFrom = { level: profile.level, xp: profile.xp, points: profile.points };
+    addXp(CONFIG, profile, tally.kills * CONFIG.progress.xp.kill + waves.cleared * CONFIG.progress.xp.wave);
+    if (won) profile.storyWon = true; // (Endless is open from now on)
+    profile.gems = (profile.gems || 0) + loot.got; loot.got = 0; // (the gems taken are kept, as in leaveRun)
+  }
+  goHub();
+  tvBack = RUN.back; screenFx.tv(1); sfx.play('tvOn'); // (the ship's picture comes on: updateShip)
+  writeProfile();
 }
 
 // ------------------------------------------------------------------ the ship
@@ -478,6 +527,7 @@ function newRun() {
 // sleep, the upgrades and the teleport as src/game/ship.js orders them. (Only while the flow is in 'hub'.)
 function updateShip(dt) {
   shipClock += dt;
+  if (tvBack > 0) { tvBack = Math.max(0, tvBack - dt); if (!hubView) screenFx.tv(tvBack / RUN.back); } // (back from a run: the picture comes on)
   // (whose hands: a controller's button or stick, or a key / the mouse - the prompt shows that one's key)
   if ([...input.pressed].some((c) => c.startsWith('Pad')) || input.pads.some((g) => Math.hypot(g.axes[0] || 0, g.axes[1] || 0) > 0.5)) byPad = true;
   else if (input.pressed.size || input.cursor.moved) byPad = false;
@@ -538,7 +588,7 @@ function updateShip(dt) {
   hub.teach(taught && { move: !taught.move, use: !taught.use }, byPad);
   hubView.zoom(ship.zoom);
   screenFx.lids(ship.state === 'sleep' ? lidsAt(held(ship.t), H.sleep) : 0); // (in poses, like everything: held)
-  screenFx.tv(ship.state === 'tvOff' ? held(ship.t) / TP.off : 0);
+  screenFx.tv(ship.state === 'tvOff' ? held(ship.t) / TP.off : tvBack > 0 ? held(tvBack) / RUN.back : 0);
   // (asleep, the music sinks; awake, it comes back)
   sfx.music(CONFIG.audio.music.where.hub, ship.state === 'sleep' ? H.sleep.music : 1);
   // up the steps to the cockpit and down again, eased
@@ -574,7 +624,7 @@ const head = new THREE.Vector3();
 const stopNow = () => playerView?.stopMotion?.() ?? true;
 const held = (t) => (stopNow() ? Math.floor(t * P.view.stop.fps + 1e-4) / P.view.stop.fps : t);
 // The ARRIVAL: the picture comes back on over the planet, the green beam strikes where he will stand and brings
-// him, the green leaves him - then "WAVE 1" and the fight is his. Returns true while it lasts.
+// him, the green leaves him - then the fight is his and wave 1 begins. Returns true while it lasts.
 function updateIntro(dt) {
   if (!intro) return false;
   if (intro.t === 0) sfx.play('tvOn');
@@ -583,7 +633,6 @@ function updateIntro(dt) {
   if (!intro.struck && intro.t >= TP.beamAt) { intro.struck = true; sfx.play('teleport'); screenFx.flash(TP.colour, TP.flash); }
   if (intro.t >= TP.done) {
     intro = null; screenFx.tv(0);
-    screenFx.wave('WAVE 1'); sfx.play('wave'); // (there are no waves yet: it always reads 1)
     return false;
   }
   return true;
@@ -639,15 +688,19 @@ function update(dt) {
   if (flow.state === 'hub') updateShip(dt);
   else if (flow.state === 'playing' && updateIntro(dt)) { /* the arrival: nothing is his to move yet, and nothing comes */ }
   else if (flow.state === 'playing') {
-    if (input.was('pause')) { pausedFrom = 'playing'; flow.go('paused'); sfx.play('pause'); }
-    const [x, y] = input.stick(CONFIG.pad.dead);
-    if (movePlayer(player, x, y, readAim(), dt, P, A, axes)) sfx.play('step'); // (a footstep as a foot lands)
+    const alive = !(player.dead >= 0); // (dead: nothing is his to do any more - the run's end plays)
+    if (!ending && input.was('pause')) { pausedFrom = 'playing'; flow.go('paused'); sfx.play('pause'); }
+    const [x, y] = alive ? input.stick(CONFIG.pad.dead) : [0, 0];
+    if (movePlayer(player, x, y, alive ? readAim() : null, dt, P, A, axes)) sfx.play('step'); // (a footstep as a foot lands)
+    stepHealth(player, dt);
     keepOff(player, P.radius, ground.solids); // (the larger rocks and the great rib cages are in his way)
+    // the waves: how many come, and when the next begins (the tests' held enemies: no wave goes on)
+    if (!hold.enemies && !ending) for (const e of stepWaves(waves, enemies, dt, WV)) onWave(e);
     if (hold.enemies) enemies.next = 1; // (the tests: none come, and those there stand - but the dead still fall)
-    // (each breaks out of the ground: heard)
-    for (const e of stepEnemies(enemies, player, dt, hold.enemies ? STILL : N, A, rng, ground.solids)) { if (e.what === 'spawn') sfx.play('burst'); else if (e.what === 'pop') { sfx.play('pop'); gemView?.on(e); dropFrom(e); } } // (a dead one's belly bursts: its gem pops out of it)
+    // (each breaks out of the ground: heard; one that has reached him bites; a dead one's belly bursts: its gem pops out of it)
+    for (const e of stepEnemies(enemies, player, dt, hold.enemies ? STILL : N, A, rng, ground.solids)) { if (e.what === 'spawn') sfx.play('burst'); else if (e.what === 'bite') hurtHim(e.dmg); else if (e.what === 'pop') { sfx.play('pop'); gemView?.on(e); dropFrom(e); } }
     // the two attacks: the gun while its button is held, the swing on its button's press
-    for (const e of stepCombat(combat, player, enemies.list, input.is('fire'), input.was('melee'), dt, Wrun, Mrun, N, ground.solids)) {
+    for (const e of stepCombat(combat, player, enemies.list, alive && input.is('fire'), alive && input.was('melee'), dt, Wrun, Mrun, N, ground.solids)) {
       shotFx.on(e);
       if (e.what === 'shot') {
         tally.shots++; sfx.play('shot');
@@ -664,8 +717,10 @@ function update(dt) {
     for (const e of stepLoot(loot, player, dt, LT)) { gemView?.on(e); if (e.what === 'take') sfx.play('gem'); }
     if (combat.swing >= 0) { keepInArena(player, P, A); keepOff(player, P.radius, ground.solids); } // (the cut launches him forward: not out of the map, not into a rock)
     if (!hold.storm) stepStorm(storm, dt, S, stormRng); // (it only blows: no rule of the fight changes)
-    if (!CAM.still && !hold.camera) followCamera(cam, [player.x, player.z], CAM, dt);
+    // the camera goes with him - as far as the edge rocks (heldAt); as he dies it goes in on him
+    if (!CAM.still && !hold.camera) followCamera(cam, heldAt([player.x, player.z], CAM, R.fov, camera.aspect, A.size, cam.d), alive ? CAM : DYING, dt);
     settleCamera(cam, CAM, dt);
+    updateEnding(dt);
   } else if (flow.state === 'paused' && input.was('pause')) flow.go(pausedFrom);
   else if (flow.state === 'ready' && !wipe.on && !entering && input.was('padPlay')) padStart();
   screenFx.fps = stopNow() ? P.view.stop.fps : 0;
@@ -689,9 +744,10 @@ function update(dt) {
   const gust = gustOf(storm.t, S);
   stormView?.update(storm, cam.x, cam.z, gust, S.stop.on && stopOn);
   sun.intensity = R.sun.intensity * (1 - S.dim * (stormView ? stormView.k : storm.k)); // (the storm's strength as drawn: held with its sand)
-  // (TEMPORARY: with no waves yet, the battle's music goes one stage on for every standIn seconds of the fight;
-  // when there are waves: sfx.musicStage(the wave's number), and battleT goes)
-  if (flow.state === 'playing') { battleT += dt; sfx.musicStage(1 + Math.floor(battleT / CONFIG.audio.music.standIn)); }
+  // the wave's bar, and how broken the screen is (only over the planet: in the ship he is whole)
+  waveBar.update(waveShare(waves, enemies), vdt, stopOn ? P.view.stop.fps : 0);
+  hitFx = Math.max(0, hitFx - vdt / R.looks.harm.hit);
+  looks.setHarm(roomOn || spaceOn ? 0 : player.dead >= 0 ? R.looks.harm.dead : harmOf(player, P), roomOn || spaceOn ? 0 : hitFx, N.seed % 97);
   sfx.wind(flow.state === 'playing' ? storm.k * gust * S.sound : 0);
   placeCamera();
   input.endFrame();
@@ -742,7 +798,8 @@ async function boot() {
   await step(0.1);
   await Promise.all([loadModels(), lettersReady()]);
   await step(0.4);
-  arena = buildArena(A, ground, R.sun.from);
+  // (with more rocks behind the belt wherever the picture can still look: the camera stops at the edge rocks)
+  arena = buildArena(A, ground, R.sun.from, CAM.edge && !CAM.still ? seenPast(CAM, R.fov, CAM.edge.widest, A.size) : []);
   scene.add(arena.group);
   // (the ground with its pebbles and loose bones painted into one picture, the things themselves gone: src/world/landPaint.js)
   if (A.paint?.on) arena.painted = paintLand(renderer, arena, A, ground, [hemi, sun, fill], SH);
@@ -770,6 +827,9 @@ async function boot() {
   teleportFx = buildTeleportFx(TP); // (the beam that brings him down: made now, nothing of it until then)
   for (const t of teleportFx.textures) renderer.initTexture(t);
   scene.add(teleportFx.group);
+  blood = buildScreenBlood(CONFIG.blood); // (his blood on the screen: its picture made now, empty)
+  renderer.initTexture(blood.texture);
+  looks.setBlood(blood.texture);
   stormView = buildStorm(S); // (the sandstorm's haze and grains: there from the start, see-through in the calm)
   stormView.setSize(window.innerWidth, window.innerHeight);
   scene.add(stormView.group);
@@ -841,7 +901,7 @@ if (DEBUG) {
     get stopMotion() { return playerView.stopMotion?.() ?? null; }, get poses() { return playerView.poses ?? null; }, get roblinFaces() { return playerView.faces ?? null; },
     get storm() { return { ...storm, drawnAt: stormView.time }; },
     get sounds() { return played.slice(); },
-    get tunes() { return tunes.slice(); }, set battleTime(s) { battleT = s; }, get battleTime() { return battleT; }, /* (the tests jump the music's stand-in clock) */ get music() { return { want: sfx.musicWant, now: sfx.musicNow?.name ?? null, loaded: Object.entries(sfx.musicBuf || {}).filter(([n, b]) => Object.keys(b).length === Object.keys(sfx.layersOf(CONFIG.audio.music.tracks[n])).length).map(([n]) => n), level: sfx.musicLevel, stage: sfx.musicStageNow ?? 1, layers: Object.fromEntries(Object.entries(sfx.musicNow?.layers || {}).map(([k, g]) => [k, g.gain.value])), parts: sfx.musicNow?.srcs.length ?? 0, peak: sfx.musicPeak() }; },
+    get tunes() { return tunes.slice(); }, get music() { return { want: sfx.musicWant, now: sfx.musicNow?.name ?? null, loaded: Object.entries(sfx.musicBuf || {}).filter(([n, b]) => Object.keys(b).length === Object.keys(sfx.layersOf(CONFIG.audio.music.tracks[n])).length).map(([n]) => n), level: sfx.musicLevel, stage: sfx.musicStageNow ?? 1, layers: Object.fromEntries(Object.entries(sfx.musicNow?.layers || {}).map(([k, g]) => [k, g.gain.value])), parts: sfx.musicNow?.srcs.length ?? 0, peak: sfx.musicPeak() }; },
     get look() { return looks.look(); },
     // the menus: the slot played and its profile (a copy), the run's mode and numbers, the hub and the wipe
     get slot() { return slot; }, get profile() { return profile && JSON.parse(JSON.stringify(profile)); },
@@ -855,6 +915,10 @@ if (DEBUG) {
     get splash() { return { on: spaceOn, shown, entering: entering && { ...entering }, dark: Number(enterDark.style.opacity || 0), menu: Number(splash.main.style.opacity || 1), title: { ...splash.signal.state }, view: splashView && { ...splashView.state, dist: splashView.dist } }; },
     get floppy() { return floppy.state; }, get musicFar() { return sfx.musicFarK ?? 0; },
     get splashScene() { return splashView?.scene; }, get splashCamera() { return splashView?.camera; },
+    // the waves and their bar; how hurt he is and what the screen shows of it; the run's end
+    get waves() { return { ...waves, left: enemies.left ?? null, share: waveShare(waves, enemies) }; }, get waveBar() { return waveBar.state; },
+    get harm() { return { hp: player.hp, k: harmOf(player, P), shown: looks.harm(), stains: blood.state.stains, dead: player.dead }; },
+    get ending() { return ending ? { ...ending } : null; }, get tvBack() { return tvBack; }, get rocksBehind() { return arena.behind; },
     get intro() { return intro ? { ...intro } : null; }, get beam() { return { t: beamT, ...teleportFx.state, scale: playerView.group.scale.toArray() }; },
     get loot() { return { got: loot.got, list: loot.list.map((g) => ({ ...g })), view: gemView?.state ?? null }; },
     get holes() { return enemies.holes.map((h) => ({ ...h })); }, get bursts() { return burstFx.state; },
@@ -878,7 +942,7 @@ if (DEBUG) {
       // the film clock: on/off; tick(dt): the game moved on by dt s and drawn (a promise)
       film(on) { film.on = on; },
       tick(dt) { film.dt = dt; return new Promise((r) => { film.drawn = r; }); },
-      put(x, z) { player.x = x; player.z = z; if (!CAM.still) { cam.x = x; cam.z = z; } },
+      put(x, z) { player.x = x; player.z = z; if (!CAM.still) { const at = heldAt([x, z], CAM, R.fov, camera.aspect, A.size, cam.d); cam.x = at[0]; cam.z = at[1]; } },
       // the enemies: none come and none move (hold), all gone (clear), one put at (x, z) with hp
       hold(on) { hold.enemies = on; },
       camHold(on) { hold.camera = on; }, // (the camera stays where view() put it)
@@ -891,7 +955,10 @@ if (DEBUG) {
       clear() { enemies.list.length = 0; },
       kill(id) { const e = enemies.list.find((q) => q.id === id); if (e && e.dead < 0) { e.hp = 0; e.dead = 0; } }, // (it dies now)
       gem(x, z) { dropFrom({ x, z }); }, // (a gem thrown from there)
-      enemy(x, z, hp = N.hp) { const e = { id: enemies.id++, x, z, yaw: 0, hp, flash: 0, vx: 0, vz: 0, dead: -1, phase: 0, rise: 0, under: false }; enemies.list.push(e); return e.id; },
+      enemy(x, z, hp = N.hp) { const e = { id: enemies.id++, x, z, yaw: 0, hp, flash: 0, vx: 0, vz: 0, dead: -1, phase: 0, rise: 0, under: false, atk: -1, wait: 0 }; enemies.list.push(e); return e.id; },
+      hurt(n = 1) { player.safe = 0; hurtHim(n); }, // (a blow on him now, whatever his safe moment)
+      // wave n begins now: what is there is gone, the rest before it is over
+      wave(n) { enemies.list.length = 0; enemies.left = 0; waves.n = n - 1; waves.state = 'rest'; waves.t = 0; },
       // a battle at once, as the tests that are not about the ship need it (no travel, no arrival)
       battle(mode = 'story') { startRun(mode); },
       // the ship: he is stood at (x, z); she has travelled already (the door works)

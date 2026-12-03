@@ -2,26 +2,24 @@
 //   tv(k)     - "a sudden 2D effect of old TV turning off and then again old TV turning on": the picture falls
 //               to a bright line, the line to a dot, the dot goes out (k: 0 the picture whole .. 1 dark);
 //   lids(k)   - "a first person eye-lids closing effect that turns the whole screen black" (k: 0 open .. 1 shut);
-//   flash()   - a flash of colour over everything (the teleport's green);
-//   wave()    - "in the top center written WAVE 1".
+//   flash()   - a flash of colour over everything (the teleport's green).
+// (The wave's number is the wave's bar now: src/ui/waveBar.js.)
 // DOM and CSS only (src/styles.css: .fx-*, .wave). src/main.js drives tv and lids from the game's own clock, so
 // they stand still under a pause and step with the tests' film clock.
 const el = (cls, into) => { const e = document.createElement('div'); e.className = cls; into.append(e); return e; };
 const ease = (t) => t * t * (3 - 2 * t);
 
 export class ScreenFx {
-  // canvas: the game's picture; hud: the box over the game the wave's words go in; W: CONFIG.wave
-  constructor(canvas, hud, W) {
+  // canvas: the game's picture
+  constructor(canvas) {
     this.canvas = canvas;
     const game = canvas.parentElement;
     this.line = el('fx-tvline', game);
     this.eye = el('fx-lids', game);
     this.glow = el('fx-flash', game);
-    this.words = el('wave', hud);
-    this.words.style.setProperty('--pop', W.pop + 's');
     this.k = 0; this.lid = 0; this.f = 0; this.fade = 1; this.fps = 0; this.age = 0; // (fps: the flash dies in so many poses a second; 0: smoothly)
   }
-  get state() { return { tv: this.k, lids: this.lid, flash: this.f, wave: this.words.textContent }; } // (the tests)
+  get state() { return { tv: this.k, lids: this.lid, flash: this.f }; } // (the tests)
   tv(k) {
     k = Math.min(1, Math.max(0, k));
     if (k === this.k) return;
@@ -49,7 +47,6 @@ export class ScreenFx {
   }
   // colour: a number (0xrrggbb); a: how strong (0..1); it dies away in `fade` s
   flash(colour, a, fade = 0.45) { this.glow.style.background = '#' + colour.toString(16).padStart(6, '0'); this.f = a; this.fade = fade; this.max = a; this.age = 0; this.glow.style.opacity = a; }
-  wave(text) { const w = this.words; w.textContent = text || ''; w.classList.remove('pop'); if (text) { void w.offsetWidth; w.classList.add('pop'); } }
   update(dt) {
     if (this.f <= 0) return;
     this.age += dt;

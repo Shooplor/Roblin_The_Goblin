@@ -199,6 +199,21 @@ export class Sfx {
         this.noise(t, 0.12, 380, 'lowpass', 0.3, 0.8);
         this.noise(t + 0.06, 0.3, 1300, 'bandpass', 0.09, 0.7);
         break;
+      case 'hurt': // a bite lands on him: a wet thud, and the screen's crackle
+        this.tone(t, 150, 60, 0.14, 'sine', 0.26);
+        this.noise(t, 0.09, 900, 'lowpass', 0.3, 0.9);
+        this.noise(t + 0.02, 0.16, 4200, 'bandpass', 0.1, 3);
+        break;
+      case 'death': // he falls: a long low drop, the screen's static rising over it
+        this.tone(t, 220, 38, 1.1, 'sawtooth', 0.12);
+        this.tone(t, 110, 30, 1.4, 'sine', 0.25);
+        this.noise(t + 0.1, 1.3, 3000, 'bandpass', 0.12, 0.6);
+        break;
+      case 'cleared': // the wave's last one dead: three notes up
+        this.tone(t, 294, 294, 0.12, 'square', 0.05);
+        this.tone(t + 0.12, 392, 392, 0.12, 'square', 0.05);
+        this.tone(t + 0.24, 587, 587, 0.4, 'square', 0.06);
+        break;
       case 'wave': // a wave begins: two notes of a horn
         this.tone(t, 196, 196, 0.22, 'sawtooth', 0.06);
         this.tone(t + 0.22, 294, 294, 0.5, 'sawtooth', 0.07);

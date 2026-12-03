@@ -321,11 +321,25 @@ body.noUi .hub { visibility: hidden; }
 .fx-tvline { position: absolute; left: 50%; top: 50%; width: 100%; height: 3px; transform: translate(-50%, -50%); background: #fff; box-shadow: 0 0 12px 3px #dff, 0 0 40px 10px rgba(160, 255, 220, 0.55); opacity: 0; pointer-events: none; z-index: 30; }
 .fx-lids { position: absolute; inset: 0; opacity: 0; pointer-events: none; z-index: 30; }
 .fx-flash { position: absolute; inset: 0; opacity: 0; mix-blend-mode: screen; pointer-events: none; z-index: 29; }
-.wave { --u: min(calc(100vw / 2000), calc(100vh / 1125)); position: absolute; left: 50%; top: calc(34 * var(--u)); transform: translateX(-50%); font-family: 'Goblin One', 'Black Ops One', var(--font-ui); font-size: calc(54 * var(--u)); letter-spacing: 0.08em; line-height: 1; white-space: nowrap; color: #ece7da; text-shadow: 0 calc(5 * var(--u)) 0 #000, 0 0 calc(22 * var(--u)) rgba(0, 0, 0, 0.8); }
-.wave:empty { display: none; }
-.wave.pop { animation: wavePop var(--pop, 1.4s) both; transform-origin: 50% 0; }
+/* THE WAVE'S BAR (the designer, 2026-12-03: "a wacky progress bar which is full and then depletes as we kill
+   enemies"; src/ui/waveBar.js), top centre, in the wacky yellow: the wave's number on a yellow square of cut paper
+   over the end of a black strip; in the strip a bar of yellow that loses a piece with every kill (the piece white
+   for a pose first). A new wave pops it up big; a kill jolts it. */
+.wbar { --u: min(calc(100vw / 2000), calc(100vh / 1125)); position: absolute; left: 50%; top: calc(26 * var(--u)); display: flex; align-items: center; transform: translateX(-50%); transform-origin: 50% 0; font-family: 'Goblin One', 'Black Ops One', Georgia, serif; }
+.wbar[hidden] { display: none; }
+.wbar-n { position: relative; z-index: 1; display: grid; place-items: center; align-content: center; gap: calc(3 * var(--u)); width: calc(112 * var(--u)); height: calc(112 * var(--u)); background: #f6e52e; color: #0b0a08; font-size: calc(17 * var(--u)); letter-spacing: 0.05em; line-height: 1; clip-path: polygon(3% 6%, 97% 1%, 100% 95%, 5% 99%); animation: wkRock 1.9s infinite; }
+.wbar-n b { display: block; font-weight: 400; font-size: calc(64 * var(--u)); line-height: 0.95; }
+.wbar-s { position: relative; width: calc(560 * var(--u)); height: calc(66 * var(--u)); margin-left: calc(-18 * var(--u)); box-sizing: border-box; background: #2b2922; border: calc(9 * var(--u)) solid #070707; border-left-width: calc(26 * var(--u)); clip-path: polygon(0 5%, 100% 0, 99% 100%, 1% 92%); animation: wbRock 2.5s infinite; }
+.wbar-s i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; }
+.wbar-s .left { background: #f6e52e; clip-path: polygon(0 0, 100% 0, calc(100% - 9 * var(--u)) 100%, 0 100%); }
+.wbar-s .gone { background: #fff; clip-path: polygon(0 0, 100% 0, calc(100% - 9 * var(--u)) 100%, 0 100%); }
+.wbar-s em { position: absolute; inset: 0; display: grid; place-items: center; font-style: normal; font-size: calc(26 * var(--u)); letter-spacing: 0.08em; color: #fff; white-space: nowrap; }
+.wbar.pop { animation: wbarPop var(--pop, 1.4s) both; }
+.wbar.hit .wbar-s { animation: wbarHit 0.25s steps(3); }
+.wbar.done .wbar-n { animation: wkRock 0.6s infinite; }
+@keyframes wbarPop { 0% { animation-timing-function: steps(2); transform: translateX(-50%) scale(0.2) rotate(-10deg); opacity: 0; } 12% { animation-timing-function: steps(1); transform: translateX(-50%) scale(1.75) rotate(3deg); opacity: 1; } 20% { animation-timing-function: steps(8); transform: translateX(-50%) scale(1.6) rotate(-2deg); } 70% { animation-timing-function: steps(5); transform: translateX(-50%) scale(1.65) rotate(1deg); } 100% { transform: translateX(-50%) scale(1); } }
+@keyframes wbarHit { 0% { transform: translate(calc(7 * var(--u)), calc(5 * var(--u))) rotate(2.5deg); filter: brightness(1.6); } 100% { transform: none; filter: none; } }
 /* (about 12 poses a second, like everything in the game: each stretch has its own number of steps) */
-@keyframes wavePop { 0% { animation-timing-function: steps(2); transform: translateX(-50%) scale(0.2); opacity: 0; color: #f0a832; } 12% { animation-timing-function: steps(1); transform: translateX(-50%) scale(2.1); opacity: 1; color: #f0a832; } 20% { animation-timing-function: steps(9); transform: translateX(-50%) scale(1.85); } 72% { animation-timing-function: steps(5); transform: translateX(-50%) scale(1.9); color: #f0a832; } 100% { transform: translateX(-50%) scale(1); color: #ece7da; } }
 /* the upgrades' own BACK (they are up only at the repair table) */
 .hub-sec .ups-back { margin-top: calc(14 * var(--u)); height: calc(47 * var(--u)); padding: 0 calc(34 * var(--u)); font-size: calc(30 * var(--u)); letter-spacing: 0.16em; color: var(--cream); background: #000; border: 2px solid #cfcfcf; transition: transform 0.08s steps(2); }
 .hub-sec .ups-back:hover, .hub-sec .ups-back:focus-visible { transform: translateY(calc(-3 * var(--u))); border-color: var(--amber); color: var(--amber); outline: none; }
