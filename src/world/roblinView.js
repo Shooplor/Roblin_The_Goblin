@@ -71,7 +71,9 @@ export function buildRoblin(m, P, W, M, K = null) {
   // machete lies in the right hand: read from the cut's clip, in the middle of the cut
   group.updateMatrixWorld(true);
   const rel = (parent, child) => new THREE.Matrix4().copy(parent.matrixWorld).invert().multiply(child.matrixWorld);
-  const gunInHand = rel(B.wristL, B.gun), knifeOnHip = rel(B.pelvis, B.knife);
+  // (the pistol is drawn V.gunScale times as big as built - the designer, 2026-12-03: "now it is too small" - grown
+  // from its grip, which stays in his fist; its mouth goes with it: muzzle() below)
+  const gunInHand = rel(B.wristL, B.gun).scale(new THREE.Vector3(V.gunScale ?? 1, V.gunScale ?? 1, V.gunScale ?? 1)), knifeOnHip = rel(B.pelvis, B.knife);
   const whole = mixer.clipAction(m.clips.melee);
   whole.play(); whole.time = V.cutAt * m.clips.melee.duration; mixer.update(0); group.updateMatrixWorld(true);
   const knifeInHand = rel(B.wristR, B.knife);

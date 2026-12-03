@@ -113,7 +113,7 @@ src/
                     earlier games' combat effects (not wired)
   input/            keyboard, mouse, controller -> abstract actions
   ui/               the pixel cursor; the splash (one button: ENTER SHIP; its save slots are unreached for now), the autosave's floppy disc (floppy.js), the hub, the settings and pause menu, the
-                    screen transition, the whole picture's effects (screenFx.js: the old TV off and on, the eyelids, WAVE 1), the mouse's back button (the make of Gaia's Stand's: the base to restyle)
+                    screen transition, the whole picture's effects (screenFx.js: the old TV off and on, the eyelids, WAVE 1), what Roblin says as subtitles (subtitle.js), the mouse's back button (the make of Gaia's Stand's: the base to restyle)
   audio/            sound (Web Audio API): the synthesised sounds, the wind, the music and which track plays where
 assets/             models, images, sounds, music (assets/music/*.ogg) - lowercase_with_underscores names
 docs/               concept.md, engine.md and short design notes
@@ -246,6 +246,40 @@ prototypes/<name>/  throwaway experiments, each with a README
   commit and push.
 
 ## Decisions
+
+- 2026-12-03, V0.0.0.39 (the designer, with a picture of the ship with five prompts drawn on it: "you need to make that
+  prompt look exactly as I have designed and animate it slightly, moving like up and down and a little bit of a
+  rotation as well. It should be wacky"; and the rest of that message, quoted below): **THE WACKY YELLOW.**
+  (1) **The ship's prompts are the designer's design** (`promptSheets` in `src/world/shipView.js`,
+  `CONFIG.hub.prompt`): a yellow square of cut paper with the key on it in black, a black strip with the words in
+  white, Goblin One, askew - two sprites (the square over the strip's end), the whole sign riding up and down and
+  rocking, the square and the strip also by themselves, posed 12 times a second. **The words are the designer's:
+  Travel, Upgrades, Settings, Sleep, To surface.** Still one at a time, over the spot he is near (the picture
+  shows all five only to say where each hangs).
+  (2) **The settings have their place in the ship: the engine's alcove** (the picture's "E Settings"; spot
+  `engine`, state `settings` in `src/game/ship.js`): E there puts the settings' box up (the game is not paused),
+  Esc or its Back puts it away. Esc elsewhere in the ship still opens the pause menu.
+  (3) **The first time in the ship** ("in the upper left we should just see those wacky yellow rectangles telling
+  the player to: W S A D - to move, E - to interact. Because the player has never been in the hub before"): the
+  keys stand in the plate's place (`teach` in `src/ui/hub.js`, `.hub-hints` in `src/styles.css`); "to move" goes
+  when he has walked 2.5 m, "to interact" when he has worked a spot, then the plate comes; kept in the save
+  (`profile.taught`). When each goes is the programmer's. A controller sees a stick and a square.
+  (4) **What Roblin says, as subtitles** (`src/ui/subtitle.js`, `CONFIG.hub.lines`; the words are the designer's,
+  **the designer records the voices** - each line's name there is its sound's name to come, to be played in
+  `sayNow` in `src/main.js`): **"Mmmm...coffee."** over his head as the ship's inside comes up (every time he
+  comes into the ship, not only the first); **"Yawhhnnn, misfit profits here we come"** once the camera has gone
+  in to the window (low in the middle of the picture: he is out of it there). On the prompts' black strip.
+  (5) **The whole picture shakes through the light-travel** ("the whole screen should shake"; `shake` in
+  `src/world/hubView.js`, `CONFIG.hub.travel.shake`): the room's camera is shaken and rolled, the hub's plate with
+  it, as strong as the light-travel in the window.
+  (6) **The pistol is drawn 1.7 times as big** ("scale up the Gun of our character since now it is too small. Also
+  watch out ... the birth of origin on the bullets"; `CONFIG.player.view.gunScale`, grown from its grip in
+  `src/world/roblinView.js` - the model's file is unchanged) and **the shots' origin moved with its mouth**
+  (`CONFIG.weapon.muzzle / side / height` 1.14 / 0.03 / 1.25, measured; `tools/smoke-combat.mjs` checks it).
+  Every number is the programmer's. Known: the subtitles and the first time's keys are HTML (the look's film is
+  not over them, and the subtitle does not shake); the bigger grip is fatter than his fist was made for; a
+  controller cannot work the settings' box; the light-travel's shake has no sound of its own; the planets' card
+  and "WAVE 1" are not in the yellow style (not asked).
 
 - 2026-12-03, V0.0.0.38 (the designer: "can't we just have one big static 2D render of the 3D scenery and then lower the
   quality"; "we will do the scenery now so that we get that out of the way"): **THE GROUND IS PAINTED**

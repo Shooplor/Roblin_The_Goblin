@@ -1,39 +1,62 @@
 // What the walkable ship adds to the hub's room (the designer, 2026-12-03), all made at boot and drawn once
 // behind the loading cover - nothing is made, shown for the first time or lit anew while the game runs (what is
 // not wanted is shrunk to nothing or see-through):
-//   - the PROMPT of the spot he is near ("E - TRAVEL"): a picture hung in the room over the thing, in the game's
-//     own pixel letters; with a controller its key is a square;
+//   - the PROMPT of the spot he is near: the designer's yellow square with the key on it and a black strip with the
+//     words, hung in the room over the thing, rocking and riding up and down; with a controller its key is a square;
 //   - the STEAM over his coffee: flat 2D pictures, one after another;
 //   - the PLANETS before the cockpit's window (the travel's choice): four balls, three of them grey;
 //   - the WINDOW's sheet: the light-travel, and the planet she arrives over;
 //   - the DOOR'S LIGHT: a green lamp in a cage on the lock's post, and its light on the room.
 // View only: src/main.js tells it what the room is doing (src/game/ship.js).
 import * as THREE from 'three';
-import { drawText, textWidth } from '../core/pixelfont.js';
 
 const NONE = 1e-5; // (shrunk to nothing: still drawn, so nothing is ever compiled or sent to the card in play)
 const hash = (n) => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
 const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
-// ---- the prompts' sheet: a row for each spot, twice (the keyboard's E, the controller's square)
-function promptSheet(spots, P) {
-  const ids = Object.keys(spots), S = 4, ROW = 56, W = 704, c = document.createElement('canvas'), x = c.getContext('2d');
-  c.width = W; c.height = ROW * ids.length * 2;
+// ---- the prompts' sheets (the designer's own design, 2026-12-03: a yellow square of cut paper with the key on it
+// in black, and a black strip with the words in white - Goblin One, all a little askew). keys: two squares side
+// by side (the keyboard's E, the controller's square); bands: a strip for each spot. Drawn again by draw() once
+// the letters' font has come (until then: the browser's stand-in letters).
+const FONT = '"Goblin One", "Black Ops One", Georgia, serif';
+function promptSheets(spots, P) {
+  const ids = Object.keys(spots), CELL = 256, ROW = 128, W = 1024;
+  const kc = document.createElement('canvas'), bc = document.createElement('canvas'), k = kc.getContext('2d'), x = bc.getContext('2d');
+  kc.width = CELL * 2; kc.height = CELL; bc.width = W; bc.height = ROW * ids.length;
   const wide = {};
-  ids.forEach((id, i) => [0, 1].forEach((pad) => {
-    const y = (i * 2 + pad) * ROW, words = '- ' + spots[id].label, w = 16 + 40 + 14 + textWidth(words, S) + 20;
-    wide[id] = w;
-    x.fillStyle = P.back; x.fillRect(0, y + 4, w, ROW - 8);
-    x.fillStyle = P.edge; x.fillRect(0, y + 4, w, 3); x.fillRect(0, y + ROW - 7, w, 3); x.fillRect(0, y + 4, 3, ROW - 8); x.fillRect(w - 3, y + 4, 3, ROW - 8);
-    // the key: a lit cap with its letter cut out dark (the controller's: a square drawn on it)
-    x.fillStyle = P.ink; x.fillRect(14, y + 10, 40, ROW - 20);
-    if (pad) { x.fillStyle = '#14110c'; x.fillRect(24, y + 18, 20, 20); x.fillStyle = P.ink; x.fillRect(28, y + 22, 12, 12); }
-    else drawText(x, 'E', 24, y + 14, '#14110c', S);
-    drawText(x, words, 16 + 40 + 14, y + 14, P.ink, S);
-  }));
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace; t.magFilter = THREE.NearestFilter; t.minFilter = THREE.LinearFilter; t.generateMipmaps = false;
-  return { t, ids, wide, W, ROW, rows: ids.length * 2 };
+  const quad = (c, pts, fill) => { c.fillStyle = fill; c.beginPath(); pts.forEach(([px, py], i) => (i ? c.lineTo(px, py) : c.moveTo(px, py))); c.closePath(); c.fill(); };
+  const draw = () => {
+    k.clearRect(0, 0, kc.width, kc.height); x.clearRect(0, 0, bc.width, bc.height);
+    [0, 1].forEach((pad) => {
+      k.save(); k.translate(CELL * (pad + 0.5), CELL / 2); k.rotate(-0.13);
+      quad(k, [[-97, -90], [93, -98], [99, 91], [-92, 97]], P.key); // (cut by hand: no two sides alike)
+      k.rotate(-0.03); k.fillStyle = P.ink;
+      if (pad) { k.fillRect(-52, -52, 104, 104); k.fillStyle = P.key; k.fillRect(-30, -30, 60, 60); }
+      else {
+        k.font = '400 150px ' + FONT; k.textAlign = 'left'; k.textBaseline = 'alphabetic';
+        const m = k.measureText('E'); // (set by what the letter really covers: dead in the middle of the square)
+        k.fillText('E', -(m.actualBoundingBoxRight - m.actualBoundingBoxLeft) / 2 + m.actualBoundingBoxLeft, (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2);
+      }
+      k.restore();
+    });
+    ids.forEach((id, i) => {
+      x.save(); x.translate(0, ROW * (i + 0.5));
+      x.font = '400 54px ' + FONT; x.textAlign = 'left'; x.textBaseline = 'middle';
+      if ('letterSpacing' in x) x.letterSpacing = '3px';
+      const w = Math.min(W, Math.ceil(84 + x.measureText(spots[id].label).width + 44));
+      wide[id] = w;
+      quad(x, [[0, -50], [w, -44], [w - 7, 43], [5, 52]], P.band); // (a strip, a little narrower at its far end)
+      x.fillStyle = P.words; x.fillText(spots[id].label, 84, 2);
+      x.restore();
+    });
+  };
+  draw();
+  const tex = (c) => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; return t; };
+  const keys = tex(kc), bands = tex(bc);
+  keys.repeat.set(0.5, 1);
+  // (the font comes from the net: if it was not there yet, the sheets are drawn again when it is)
+  document.fonts?.load?.('400 54px "Goblin One"').then(() => { draw(); keys.needsUpdate = bands.needsUpdate = true; }).catch(() => {});
+  return { keys, bands, ids, wide, W, ROW, CELL };
 }
 
 // ---- the steam's sheet: `n` pictures in a row, wisps that wander up and thin out (white, see-through)
@@ -80,12 +103,18 @@ export function buildShip(hub, H) {
   const cam = hub.camera;
 
   // ---------------------------------------------------------------- the prompt
-  const PS = promptSheet(H.spots, H.prompt);
-  const prompt = new THREE.Sprite(new THREE.SpriteMaterial({ map: PS.t, transparent: true, depthTest: false, depthWrite: false, toneMapped: false, sizeAttenuation: false }));
-  prompt.name = 'prompt'; prompt.renderOrder = 20; prompt.center.set(0.5, 0);
-  prompt.scale.setScalar(NONE);
-  group.add(prompt);
+  const PS = promptSheets(H.spots, H.prompt);
+  const sign = (map, name, order) => { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map, transparent: true, depthTest: false, depthWrite: false, toneMapped: false, sizeAttenuation: false }));
+    sp.name = name; sp.renderOrder = order; sp.frustumCulled = false; sp.scale.setScalar(NONE); group.add(sp); return sp; };
+  const strip = sign(PS.bands, 'promptBand', 20), prompt = sign(PS.keys, 'prompt', 21); // (the strip behind, the key's square over its end)
   let pId = null, pShown = null, pK = 0, pUsed = 0, pT = 0;
+  // a sprite set so that its middle is (x, y) sheet pixels from the point it hangs at (y up), w x h pixels big,
+  // turned by rot (rad, anticlockwise); one: what one sheet pixel is in the sprite's own measure
+  const put = (sp, x, y, w, h, rot, one) => {
+    const c = Math.cos(rot), sn = Math.sin(rot);
+    sp.center.set(0.5 - (c * x + sn * y) / w, 0.5 - (-sn * x + c * y) / h); // (a sprite turns round its hanging point: its middle is brought back)
+    sp.scale.set(w * one, h * one, 1); sp.material.rotation = rot;
+  };
 
   // ---------------------------------------------------------------- the steam
   const SF = H.cup.steam;
@@ -174,7 +203,7 @@ export function buildShip(hub, H) {
   const v = new THREE.Vector3(), right = new THREE.Vector3();
   const toPage = (w, h) => [((v.x + 1) / 2) * w, ((1 - v.y) / 2) * h];
   return {
-    group, prompt, steam, sheet, signal, planets: planets.map((p) => p.m),
+    group, prompt, strip, steam, sheet, signal, planets: planets.map((p) => p.m),
     get state() { return { prompt: pShown, promptK: pK, signal: lit, warp: sheetMat.uniforms.warp.value, there: sheetMat.uniforms.there.value, planets: planets.map((p) => p.k), sel: selK, hot: planets.findIndex((p) => p.hot > 0.5), steam: steam.scale.x > 0.01 }; },
     // the prompt was used (E): it flashes
     used() { pUsed = H.prompt.used; },
@@ -200,13 +229,22 @@ export function buildShip(hub, H) {
       pK = Math.min(1, Math.max(0, pK + (S.near ? dt : -dt) / P.pop));
       pShown = pK > 0 ? pId : null;
       if (pShown) {
-        const sp = H.spots[pId], i = PS.ids.indexOf(pId) * 2 + (S.pad ? 1 : 0), w = PS.wide[pId];
-        PS.t.repeat.set(w / PS.W, 1 / PS.rows); PS.t.offset.set(0, 1 - (i + 1) / PS.rows);
-        const pop = pK < 1 ? 1 + 0.25 * Math.sin(pK * Math.PI) : 1, k = (pK < 1 ? ss(0, 1, pK) : 1) * pop * (1 + 0.3 * (pUsed / P.used)), tall = P.tall * 2 * Math.tan((cam.fov * Math.PI) / 360); // (as tall on the screen wherever it hangs)
-        prompt.scale.set((tall * w) / PS.ROW * k, tall * k, 1);
-        prompt.position.set(sp.sign[0], sp.sign[1] + P.bob * Math.sin(pT * P.speed * Math.PI * 2), sp.sign[2]);
-        prompt.material.color.setScalar(1 + 1.2 * (pUsed / P.used));
-      } else prompt.scale.setScalar(NONE);
+        const sp = H.spots[pId], w = PS.wide[pId], C = PS.CELL, TAU = Math.PI * 2;
+        PS.bands.repeat.set(w / PS.W, 1 / PS.ids.length); PS.bands.offset.set(0, 1 - (PS.ids.indexOf(pId) + 1) / PS.ids.length);
+        PS.keys.offset.x = S.pad ? 0.5 : 0;
+        const pop = pK < 1 ? 1 + 0.25 * Math.sin(pK * Math.PI) : 1, k = (pK < 1 ? ss(0, 1, pK) : 1) * pop * (1 + 0.3 * (pUsed / P.used));
+        const one = (P.tall / C) * 2 * Math.tan((cam.fov * Math.PI) / 360) * k; // (as big on the screen wherever it hangs)
+        // WACKY: the whole sign rides up and down and rocks, the key's square rocks and hops by itself, the strip
+        // lags behind - posed P.fps times a second like everything else here (0: smoothly)
+        const t = (P.fps ? Math.floor(pT * P.fps) / P.fps : pT) * TAU * P.speed, rock = P.tilt * Math.sin(t * 1.37 + 1.3) + (1 - pK) * 0.5;
+        const bob = P.bob * Math.sin(t), left = -(C * 0.73 + w) / 2, cr = Math.cos(rock), sr = Math.sin(rock);
+        const at = (x, y) => [cr * x - sr * y, C / 2 + bob + sr * x + cr * y]; // (rocked round the sign's own middle, which hangs C / 2 over the point)
+        const [kx, ky] = at(left + C / 2, P.hop * Math.sin(t * 2.1 + 0.4)), [bx, by] = at(left + C * 0.73 + w / 2, -8 + P.hop * 0.6 * Math.sin(t * 1.7 + 2.6));
+        put(prompt, kx, ky, C, C, rock + P.keyTilt * Math.sin(t * 0.83 + 4), one);
+        put(strip, bx, by, w, PS.ROW, rock + 0.045 + P.bandTilt * Math.sin(t * 1.9 + 0.7), one);
+        prompt.position.set(...sp.sign); strip.position.set(...sp.sign);
+        prompt.material.color.setScalar(1 + 1.2 * (pUsed / P.used)); strip.material.color.setScalar(1 + 1.2 * (pUsed / P.used));
+      } else { prompt.scale.setScalar(NONE); strip.scale.setScalar(NONE); }
       // the steam over the cup: the next picture SF.fps times a second
       steamT += dt;
       if (S.cupAt) { steam.position.copy(S.cupAt); steam.position.y += SF.lift; steam.scale.set(SF.wide, SF.tall, 1); steamMap.offset.x = (Math.floor(steamT * SF.fps) % SF.frames) / SF.frames; }

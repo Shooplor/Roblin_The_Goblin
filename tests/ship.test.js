@@ -211,3 +211,12 @@ test('burst_moreHolesThanMayStay_theOldestFillsUpAndIsGone', () => {
   for (let t = 0; t < B.close + 0.2; t += 1 / 30) stepEnemies(E, p, 1 / 30, { ...N, speed: 0 }, A, rng);
   assert.equal(E.holes.length, B.holes);
 });
+
+test('settings_EAtTheEngine_theyAreUpAndBackPutsThemAway', () => {
+  const S = createShip();
+  assert.ok(shipDo(S, 'use', 'engine'));
+  assert.equal(S.state, 'settings');
+  assert.equal(shipDo(S, 'use', 'engine'), false, 'E does nothing more while they are up');
+  assert.ok(shipDo(S, 'back'));
+  assert.equal(S.state, 'walk');
+});

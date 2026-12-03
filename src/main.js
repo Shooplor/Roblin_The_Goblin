@@ -43,6 +43,7 @@ import { buildHub } from './world/hubView.js';
 import { buildShip } from './world/shipView.js';
 import { buildSplash } from './world/splashView.js';
 import { Floppy } from './ui/floppy.js';
+import { Subtitle } from './ui/subtitle.js';
 import { grainTexture } from './world/props.js';
 import { buildBurstFx } from './fx/burstFx.js';
 import { buildTeleportFx } from './fx/teleportFx.js';
@@ -254,6 +255,7 @@ const menus = new Menus(settings, {
   onAbandonRun: () => { leaveRun(); wipeTo(goHub, 'RETURNING', 'To the hub'); },
   onSettings: applySettings,
   onFullscreen: fullscreen,
+  onShipSettingsBack: () => shipDo(ship, 'back'), // (the settings at the engine: their Back)
 });
 function leaveRun() { if (!profile) return; profile.thumb = thumbNow() || profile.thumb; writeProfile(); }
 
@@ -316,6 +318,8 @@ function goHub() {
   newRun();
   ship = createShip(); nearSpot = null; hotPlanet = -1; screenFx.tv(0); screenFx.lids(0);
   if (hubView) { player.x = H.stand[0]; player.z = H.stand[1]; player.yaw = player.legYaw = H.face; hubY = shipHeight(player.x, player.z, H.walk.steps); hubView.zoom(0); }
+  // ("Mmmm...coffee." as the ship's inside comes up - later when it comes up from under the splash's black)
+  subtitle.clear(); line = hubView ? { id: 'coffee', t: H.lines.coffee.after[entering ? 1 : 0] } : null; walked = 0;
   if (flow.state !== 'hub') flow.go('hub');
   $('start').hidden = true;
   hub.show(profile);
@@ -358,6 +362,11 @@ const enterDark = document.createElement('div');
 enterDark.id = 'enterDark';
 $('game').append(enterDark);
 const floppy = new Floppy($('game'), CONFIG.floppy);
+// What Roblin says, as a subtitle (src/ui/subtitle.js; CONFIG.hub.lines - the designer's words; the voices are to
+// come: play each line's sound in sayNow). line: the one waiting to be said { id, t: s still to wait }
+const subtitle = new Subtitle($('game'));
+let line = null, walked = 0; // (walked: m he has walked in the ship while the first time's keys are up)
+function sayNow(id) { const L = H.lines[id]; subtitle.say(id, L.text, L.time); }
 function enterShip() { slot = SPL.save; profile = readSlot(slot) || newProfile(); goHub(); writeProfile(); }
 function enterPressed() {
   if (entering || flow.state !== 'ready') return;
@@ -443,7 +452,7 @@ flow.onChange((to) => {
   sfx.musicFar(to === 'ready' ? 1 : 0);
   $('start').hidden = to !== 'ready';
   if (to === 'ready') { splash.show('menu'); splash.fade(1); entering = null; enterDark.style.opacity = '0'; screenFx.tv(0); screenFx.lids(0); canvas.style.cursor = ''; }
-  if (to !== 'hub' && !overShip) { hub.hide(); planetCard.hide(); }
+  if (to !== 'hub' && !overShip) { hub.hide(); planetCard.hide(); subtitle.clear(); line = null; hubView?.shake(0, 0, 0); hub.root.style.transform = ''; }
   menus.showPause(to === 'paused', overShip);
   $('hud').hidden = !(to === 'playing' || (to === 'paused' && !overShip));
 });
@@ -467,25 +476,33 @@ function updateShip(dt) {
   // without the room's model there is no ship: E (or the controller's X) opens the modes, as New Battle did
   if (!hubView) { if ((input.was('use') || input.was('padPlay')) && $('start').hidden && !wipe.on) { click(); showModes(); } return; }
 
+  if (line && (line.t -= dt) <= 0) { sayNow(line.id); line = null; }
+  subtitle.update(dt);
+  // the first time in the ship (kept in his save): the keys stand in the plate's place until he has used them
+  const taught = profile ? (profile.taught ||= { move: false, use: false }) : null;
   const was = ship.state;
   if (was === 'walk') {
-    const [x, y] = input.stick(CONFIG.pad.dead);
+    const [x, y] = input.stick(CONFIG.pad.dead), x0 = player.x, z0 = player.z;
     if (movePlayer(player, x, y, null, dt, PH, ROOM, HAXES)) sfx.play('step');
     keepOffWalls(player, H.walk.radius, H.walk.walls);
+    if (taught && !taught.move && (walked += Math.hypot(player.x - x0, player.z - z0)) >= H.teach.moved) { taught.move = true; writeProfile(false); }
     const near = spotNear(player, H.spots, (id) => spotOpen(ship, id));
     if (near && near !== nearSpot) sfx.play('near');
     nearSpot = near;
     if (input.was('use')) {
       if (near && shipDo(ship, 'use', near)) {
         shipView.used(); sfx.play('use');
+        if (taught && !taught.use) { taught.use = true; writeProfile(false); }
         if (near === 'hammock') sfx.play('sleep');
         else if (near === 'chair') sfx.play('travel');
         else if (near === 'door') { sfx.play('tvOff'); hub.hide(); }
+        else if (near === 'engine') menus.settingsFromShip(); // (the settings' place in the ship)
       } else if (!near) sfx.play('deny');
     } else if (input.was('pause')) { pausedFrom = 'hub'; flow.go('paused'); sfx.play('pause'); return; }
   } else {
     movePlayer(player, 0, 0, null, dt, PH, ROOM, HAXES); // (he comes to a stand)
     if (was === 'upgrades' && (input.was('use') || input.was('back'))) { shipDo(ship, 'back'); sfx.play('ui'); }
+    else if (was === 'settings' && input.was('back')) { shipDo(ship, 'back'); menus.closeShipSettings(); sfx.play('ui'); }
     else if (was === 'planets') {
       // one planet at a time before the window: A / D (the arrows, a flick of the left stick) to the last and the
       // next; E / Square / X / Enter, or a click on the planet itself, travels to it
@@ -502,6 +519,7 @@ function updateShip(dt) {
   }
   for (const e of stepShip(ship, dt, H.travel, H.sleep, TP)) {
     if (e.what === 'arrived') sfx.play('arrive');
+    else if (e.what === 'atWindow') line = { id: 'travel', t: H.lines.travel.after };
     else if (e.what === 'dark') { startRun(ship.mode || 'story', true); return; } // (under the dark: the planet)
   }
   if (ship.state !== 'planets') hotPlanet = -1;
@@ -509,6 +527,7 @@ function updateShip(dt) {
   canvas.style.cursor = hotPlanet >= 0 ? 'var(--cursor-hand, pointer)' : '';
   if (ship.state === 'planets') planetCard.show(ship.planet, byPad); else planetCard.hide();
   hub.upgrades(ship.state === 'upgrades');
+  hub.teach(taught && { move: !taught.move, use: !taught.use }, byPad);
   hubView.zoom(ship.zoom);
   screenFx.lids(ship.state === 'sleep' ? lidsAt(ship.t, H.sleep) : 0);
   screenFx.tv(ship.state === 'tvOff' ? ship.t / TP.off : 0);
@@ -530,7 +549,16 @@ function drawShip(dt) {
   roomNow.arrived = ship.arrived; roomNow.time = shipClock;
   roomNow.cupAt = playerView.cupTop && playerView.holding() === 'cup' ? playerView.cupTop(cupAt) : null;
   shipView.update(roomNow, dt);
+  // the light-travel shakes the whole picture - the room through its camera, the hub's plate with it
+  const K = T.shake, a = roomNow.warp * K.size, ph = shipClock * Math.PI * 2 * K.fast, hgt = window.innerHeight;
+  const sx = (a * (Math.sin(ph) + 0.5 * Math.sin(ph * 1.73 + 1.1))) / 1.5, sy = (a * (Math.sin(ph * 1.31 + 2.2) + 0.5 * Math.sin(ph * 0.57 + 0.3))) / 1.5;
+  hubView.shake(sx, sy, roomNow.warp * K.roll * Math.sin(ph * 0.81 + 4));
+  hub.root.style.transform = a ? `translate(${(-sx * hgt).toFixed(1)}px, ${(sy * hgt).toFixed(1)}px)` : '';
+  // the subtitle: over his head - or, at the window (he is out of the picture there), low in the middle
+  if (subtitle.state.id === 'coffee') { head.set(player.x, hubY + H.lines.over, player.z).project(hubView.camera); subtitle.at(((head.x + 1) / 2) * window.innerWidth, ((1 - head.y) / 2) * hgt); }
+  else if (subtitle.state.id) subtitle.at(window.innerWidth / 2, hgt * 0.93);
 }
+const head = new THREE.Vector3();
 // The ARRIVAL: the picture comes back on over the planet, the green beam strikes where he will stand and brings
 // him, the green leaves him - then "WAVE 1" and the fight is his. Returns true while it lasts.
 function updateIntro(dt) {
@@ -801,7 +829,7 @@ if (DEBUG) {
     // the ship: what it is doing, the spot he is near, what the room's added parts show, the screen's effects,
     // the arrival, the holes
     get ship() { return { ...ship, near: nearSpot, pad: byPad, hot: hotPlanet, y: hubY, holding: playerView.holding?.() ?? null, view: shipView?.state ?? null }; },
-    get screenFx() { return screenFx.state; },
+    get screenFx() { return screenFx.state; }, get subtitle() { return subtitle.state; }, get teaching() { return hub.teaching; },
     // the splash: is the ship in space what is drawn, where the camera is on its way in, how black the picture is; the autosave's floppy
     get splash() { return { on: spaceOn, shown, entering: entering && { ...entering }, dark: Number(enterDark.style.opacity || 0), menu: Number(splash.main.style.opacity || 1), title: { ...splash.signal.state }, view: splashView && { ...splashView.state, dist: splashView.dist } }; },
     get floppy() { return floppy.state; }, get musicFar() { return sfx.musicFarK ?? 0; },

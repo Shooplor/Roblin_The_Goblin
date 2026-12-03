@@ -41,6 +41,7 @@ export class Menus {
     click('btnSettings', () => { $('pauseMain').hidden = true; $('settingsPanel').hidden = false; });
     click('btnSettingsBack', () => {
       $('settingsPanel').hidden = true;
+      if (this.settingsFrom === 'ship') { this.settingsFrom = null; $('pause').hidden = true; this.h.onShipSettingsBack?.(); return; }
       if (this.settingsFrom === 'start') { this.settingsFrom = null; $('pause').hidden = true; $('start').hidden = false; return; }
       $('pauseMain').hidden = false;
     });
@@ -67,6 +68,10 @@ export class Menus {
   get settingsOpen() { return !$('pause').hidden && !$('settingsPanel').hidden; }
   // the settings over the splash (its Settings button); Back returns to it
   settingsFromStart() { this.settingsFrom = 'start'; $('start').hidden = true; $('pause').hidden = false; $('pauseMain').hidden = true; $('settingsPanel').hidden = false; }
+  // the settings at their place in the ship (E at the engine): the box alone; Back (h.onShipSettingsBack) or
+  // closeShipSettings() puts it away
+  settingsFromShip() { this.settingsFrom = 'ship'; $('pause').hidden = false; $('pauseMain').hidden = true; $('settingsPanel').hidden = false; }
+  closeShipSettings() { if (this.settingsFrom !== 'ship') return; this.settingsFrom = null; $('pause').hidden = true; $('settingsPanel').hidden = true; }
   // fromShip: paused in the ship - there is no run to give up, so no "Return to hub"
   showPause(show, fromShip = false) {
     this.settingsFrom = null;

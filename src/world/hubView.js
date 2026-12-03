@@ -81,6 +81,7 @@ export function buildHub(m, H) {
   const floorY = under ? under.point.y : 0;
 
   let w = 1, h = 1, slid = false, since = 1, zoom = 0, draws = 0;
+  const shake = [0, 0, 0];
   // the camera looks at the room as in the concept; a window narrower than the concept's picture steps back, so
   // the room's whole width stays in it. shift: the picture slid sideways (a part of the window's width), so
   // the room stands clear of the upgrades' column
@@ -91,6 +92,8 @@ export function buildHub(m, H) {
     camera.aspect = w / h;
     camera.position.set(t[0], t[1] + Math.sin(a) * d, t[2] + Math.cos(a) * d);
     camera.lookAt(...t);
+    // (the light-travel shakes the picture: the camera moved sideways and up by shares of the picture's height, and rolled)
+    if (shake[0] || shake[1] || shake[2]) { const tall = 2 * d * Math.tan((camera.fov * Math.PI) / 360); camera.translateX(shake[0] * tall); camera.translateY(shake[1] * tall); camera.rotateZ(shake[2]); }
     if ((C.shift || C.drop) && k < 1) camera.setViewOffset(w, h, -w * C.shift * (1 - k), -h * C.drop * (1 - k), w, h); else camera.clearViewOffset();
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
@@ -104,6 +107,8 @@ export function buildHub(m, H) {
     setSize(nw, nh) { w = nw; h = nh; place(); },
     // the camera gone in to the window by k (0 the room's own view .. 1 at the window)
     zoom(k) { if (k === zoom) return; zoom = k; place(); },
+    // the whole picture shaken: x, y - shares of the picture's height, roll - rad (0, 0, 0: still)
+    shake(x, y, roll) { if (x === shake[0] && y === shake[1] && roll === shake[2]) return; shake[0] = x; shake[1] = y; shake[2] = roll; place(); },
     // every frame the room is shown: dt s on; moved: he is somewhere else than in the last frame. He walks
     // smoothly (only his pose is held), so while he walks the shadows are drawn every frame: with old ones he
     // stood half in the shadow of where he had just been, and it flickered on him (the designer, 2026-12-03)

@@ -5,8 +5,10 @@
 //
 // The room's states and the allowed ways between them (S.state; S.t: seconds in it):
 //   walk       -> upgrades (E at the repair table) / sleep (E at the hammock) / toWindow (E at the chair)
+//              -> settings (E at the engine)
 //              -> tvOff (E at the door, once the ship has arrived)
 //   upgrades   -> walk                   (E, Esc or its Back)
+//   settings   -> walk                   (Esc or its Back)
 //   sleep      -> walk                   (by itself: the eyelids close, it is dark, they open)
 //   toWindow   -> planets                (by itself: the camera has gone in to the window)
 //   planets    -> modes (the planet picked) / fromWindow (Esc: nothing picked)
@@ -20,10 +22,11 @@
 //   T: CONFIG.hub.travel { in, out (s the camera takes), warp (s of light-travel) }, Z: CONFIG.hub.sleep
 //   { close, dark, open (s) }, V: CONFIG.teleport { off, dark (s) }
 
-export const SHIP_STATES = ['walk', 'upgrades', 'sleep', 'toWindow', 'planets', 'modes', 'fromWindow', 'tvOff'];
+export const SHIP_STATES = ['walk', 'upgrades', 'settings', 'sleep', 'toWindow', 'planets', 'modes', 'fromWindow', 'tvOff'];
 export const SHIP_WAYS = {
-  walk: ['upgrades', 'sleep', 'toWindow', 'tvOff'],
+  walk: ['upgrades', 'settings', 'sleep', 'toWindow', 'tvOff'],
   upgrades: ['walk'],
+  settings: ['walk'],
   sleep: ['walk'],
   toWindow: ['planets'],
   planets: ['modes', 'fromWindow'],
@@ -42,7 +45,7 @@ function go(S, to) {
   return true;
 }
 
-// The player did something. what: 'use' (E, with the spot he is near: 'chair' | 'hammock' | 'bench' | 'door'),
+// The player did something. what: 'use' (E, with the spot he is near: 'chair' | 'hammock' | 'bench' | 'door' | 'engine'),
 // 'back' (Esc, a Back button), 'turn' (A / D at the planets, with [which way: -1 | 1, how many planets there
 // are]: the next or the last one is shown; no further than the ends), 'planet' (the planet shown was picked -
 // with false: it cannot be travelled to), 'mode' (with the mode). Returns true when it changed anything (false: not possible now - the caller plays the deny sound).
@@ -51,13 +54,14 @@ export function shipDo(S, what, arg = null) {
     if (S.state === 'upgrades') return go(S, 'walk'); // (E again puts the upgrades away)
     if (S.state !== 'walk') return false;
     if (arg === 'bench') return go(S, 'upgrades');
+    if (arg === 'engine') return go(S, 'settings');
     if (arg === 'hammock') return go(S, 'sleep');
     if (arg === 'chair') return spotOpen(S, 'chair') && go(S, 'toWindow') && ((S.planet = 0), true);
     if (arg === 'door') return S.arrived && go(S, 'tvOff') && ((S.swapped = false), true);
     return false;
   }
   if (what === 'back') {
-    if (S.state === 'upgrades') return go(S, 'walk');
+    if (S.state === 'upgrades' || S.state === 'settings') return go(S, 'walk');
     if (S.state === 'planets') return go(S, 'fromWindow');
     if (S.state === 'modes') return go(S, 'planets');
     return false;

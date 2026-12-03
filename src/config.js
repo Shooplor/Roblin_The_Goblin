@@ -4,7 +4,7 @@
 export const CONFIG = {
   title: 'Roblin the Goblin', // working name, from the folder (the designer names the game)
   // the version: bumped with every build (0.0.0.N); shown on the start panel and in the pause menu
-  meta: { version: '0.0.0.38' },
+  meta: { version: '0.0.0.39' },
 
   // ---------------------------------------------------------------- the picture
   render: {
@@ -141,8 +141,9 @@ export const CONFIG = {
     // the same for a shot's kick coming over the rest (so quick that a single shot kicks whole); cutIn /
     // cutOut: the same for the machete's cut coming over the rest and leaving; grab / put: the parts of the
     // cut's clip (0..1) between which the machete is in his hand; cutAt: a moment of it with the machete
-    // surely in his hand; mouthDeep: how deep (m, as built) the front of the pistol counts as its mouth; metal: the most "metal" a material may be (there is no sky to mirror: more goes black).
-    view: { blend: 12, shotIn: 90, cutIn: 40, cutOut: 14, grab: 0.158, put: 0.842, cutAt: 0.45, metal: 0.35, mouthDeep: 0.012,
+    // surely in his hand; gunScale: how many times as big as built the pistol is drawn (the designer, 2026-12-03: "scale up
+    // the Gun ... now it is too small"; 1.7 is the programmer's - weapon.muzzle / side / height are measured with it); mouthDeep: how deep (m, as built) the front of the pistol counts as its mouth; metal: the most "metal" a material may be (there is no sky to mirror: more goes black).
+    view: { gunScale: 1.7, blend: 12, shotIn: 90, cutIn: 40, cutOut: 14, grab: 0.158, put: 0.842, cutAt: 0.45, metal: 0.35, mouthDeep: 0.012,
       // stop: the stop-motion of his model (the designer, 2026-12-02: "Add a stop motion effect"): he is posed
       // only fps times a second and held between (24 = a film, 12 = a puppet film, 8 = very jerky);
       // on: it starts that way; T switches it while playing. The number is the programmer's.
@@ -160,14 +161,15 @@ export const CONFIG = {
   // far a shot flies (m); damage: per shot; radius: the shot's own size (m); muzzle / side / height: where it
   // leaves the gun - metres in front of him, to his left, and up: MEASURED on his model, the pistol's
   // mouth as he holds it out (tools/smoke-combat.mjs checks they still match; V0.0.0.10 and before had
-  // 0.8 / 0 / 0.9, the middle of his body: the designer saw the shots leave beside the gun); merge: over
+  // 0.8 / 0 / 0.9, the middle of his body: the designer saw the shots leave beside the gun; until V0.0.0.37, with
+  // the pistol as small as built: 0.96 / 0.04 / 1.15); merge: over
   // how many metres of its flight a shot drawn from the pistol's mouth as it is at that moment (his step
   // bobs it) comes onto its true line; knock: how hard it pushes what it hits (m/s);
   // recoil: how hard each
   // shot shoves HIM back along the floor (m/s; the designer, V0.0.0.6: yes to a push back - 0.45 with
   // player.pushStop 14 is about 3 cm a shot, 0.2 m/s while the gun is held: the programmer's numbers;
   // V0.0.0.7 had 1.2, the designer: "much less").
-  weapon: { rate: 7, speed: 38, range: 26, damage: 1, radius: 0.12, muzzle: 0.96, side: 0.04, height: 1.15, merge: 2.5, knock: 1.5, recoil: 0.45,
+  weapon: { rate: 7, speed: 38, range: 26, damage: 1, radius: 0.12, muzzle: 1.14, side: 0.03, height: 1.25, merge: 2.5, knock: 1.5, recoil: 0.45,
     // fx: the shot as drawn (src/fx/shotFx.js) - the PLASMA BOLT the designer chose (2026-12-02, look 1 of GIFs
     // 101-106). Every number is the programmer's. stop: its stop-motion (the designer, 2026-12-02: "apply the stop
     // motion effect also on the plasma bullet and muzzle flash"): all of it is moved and its pictures changed only
@@ -327,17 +329,26 @@ export const CONFIG = {
         [0, -2.6, 1.05, 0.32, 0, 0.17], [0, -3.15, 1.05, 0.32, 0, 0.34], [0, -5.0, 2.3, 1.6, 0, 0.5],
       ] },
     // THE SPOTS that work on E / Square (the designer's four). at: [x, z] the point he must be near; near: how
-    // near (m); sign: [x, y, z] where its prompt hangs in the room; label: the prompt's words ("E - " before them:
-    // the designer's wording). The door works only once the ship has arrived.
+    // near (m); sign: [x, y, z] where its prompt hangs in the room (set so each stands where the designer's picture has it); label: the prompt's words (the designer's, from
+    // the picture of 2026-12-03: Travel, Upgrades, Settings, Sleep, To surface). The door works only once the ship
+    // has arrived. engine: THE SETTINGS' PLACE in the ship (the designer's picture has them at the engine's alcove).
     spots: {
-      chair: { at: [0, -3.95], near: 1.25, sign: [0, 3.15, -4.7], label: 'TRAVEL' },
-      hammock: { at: [4.75, 1.0], near: 1.5, sign: [5.0, 2.55, -0.4], label: 'SLEEP' },
-      bench: { at: [-4.2, -1.95], near: 1.55, sign: [-4.5, 2.75, -2.9], label: 'UPGRADES' },
-      door: { at: [-2.75, 4.0], near: 1.4, sign: [-2.6, 2.75, 4.3], label: 'TELEPORT TO SURFACE' },
+      chair: { at: [0, -3.95], near: 1.25, sign: [-0.6, 1.6, -4.7], label: 'Travel' },
+      hammock: { at: [4.75, 1.0], near: 1.5, sign: [4.05, 1.2, -0.4], label: 'Sleep' },
+      bench: { at: [-4.2, -1.95], near: 1.55, sign: [-5.0, 1.7, -2.9], label: 'Upgrades' },
+      door: { at: [-2.75, 4.0], near: 1.4, sign: [-3.1, 1.5, 4.3], label: 'To surface' },
+      engine: { at: [3.4, -2.4], near: 1.2, sign: [4.55, 1.15, -3.3], label: 'Settings' },
     },
-    // the prompt (a picture in the room, not a HUD element): tall - how tall its letters' row is (m); pop: s it
-    // takes to come up; bob: m it rides up and down, speed: times a second; used: s its flash lasts when E is pressed.
-    prompt: { tall: 0.056, pop: 0.16, bob: 0.05, speed: 0.7, used: 0.22, ink: '#f0a832', back: 'rgba(12, 11, 9, 0.86)', edge: '#f0a832' },
+    // the prompt (a picture in the room, not a HUD element; THE DESIGNER'S DESIGN, 2026-12-03: a yellow square with
+    // the key in black, a black strip with the words in white, "animate it slightly, moving like up and down and a
+    // little bit of a rotation as well. It should be wacky"). tall: the key's sheet square as a share of the
+    // picture's height (the yellow itself is 0.76 of it); pop: s it takes to come up; used: s its flash lasts when
+    // E is pressed; key / ink / band / words: its colours. THE WOBBLE (the programmer's numbers): fps - poses a
+    // second (the game's stop-motion; 0: smooth); speed - rounds a second; bob - how far the whole sign rides up
+    // and down, hop - how far the square and the strip hop by themselves (both in sheet pixels: 256 = the key's
+    // square); tilt - how far the whole sign rocks, keyTilt / bandTilt - the square and the strip by themselves (rad).
+    prompt: { tall: 0.105, pop: 0.16, used: 0.22, key: '#f6e52e', ink: '#0b0a08', band: '#070707', words: '#ffffff',
+      fps: 12, speed: 0.85, bob: 14, hop: 7, tilt: 0.05, keyTilt: 0.1, bandTilt: 0.025 },
     // THE COFFEE in his hand in place of the pistol (the designer: "a cup of coffee that is hot with a 2D steam
     // animation"). cup: its size (m) and colours; hold: where his left wrist is held, from his left shoulder - m
     // to his left, up, ahead; elbow: which way the elbow points (left, up, ahead); inHand: where the cup's
@@ -357,7 +368,9 @@ export const CONFIG = {
     // planet's name, its few sentences and whether it can be travelled to (only the first: "only our Mars-like
     // planet ... 3 more planets that are greyed out"). THE NAMES AND TEXTS ARE STAND-INS: the designer writes them.
     // window: the sheet over the glass that shows the light-travel and, once there, the planet - at, half sizes.
-    travel: { in: 0.9, out: 0.9, warp: 3.6,
+    // shake: THE WHOLE PICTURE SHAKES through the light-travel (the designer, 2026-12-03: "the whole screen should shake") -
+    // size: how far, as a share of the picture's height; roll: rad; fast: shakes a second. The programmer's numbers.
+    travel: { in: 0.9, out: 0.9, warp: 3.6, shake: { size: 0.011, roll: 0.006, fast: 17 },
       camera: { target: [0, 3.02, -6.46], distance: 5.4, pitch: 2 },
       planets: { show: [-0.52, 3.0, -6.1], radius: 0.47, slide: 2.4, turn: 0.22, spin: 0.06, hover: 1.07, grey: 0.82,
         list: [
@@ -368,6 +381,19 @@ export const CONFIG = {
         ],
         colours: [[0xc0542e, 0x6e2a1c, 0xe8a070], [0x4e8a6a, 0x1e4a48, 0xb8e0a8], [0x6a78c8, 0x2a2e6a, 0xd8d8f8], [0xc8b070, 0x6a5430, 0xf4e8c0]] },
       window: { at: [0, 2.85, -6.46], half: [1.93, 1.08] } },
+    // WHAT ROBLIN SAYS (the designer's words, 2026-12-03; the designer records the voices - each line's name here is
+    // its sound's name to come). A subtitle: text; time - s it stands; after - s before it comes. coffee: over his
+    // head as the ship's inside comes up (after: [coming in plainly, through the splash's black lifting]); travel:
+    // at the window, once the camera has gone in (low in the middle of the picture: he is out of it there).
+    // over: m over his feet the subtitle hangs.
+    lines: { over: 2.1,
+      coffee: { text: 'Mmmm...coffee.', time: 3.0, after: [0.5, 2.0] },
+      travel: { text: 'Yawhhnnn, misfit profits here we come', time: 3.6, after: 0.15 } },
+    // THE FIRST TIME IN THE SHIP (the designer, 2026-12-03: "in the upper left we should just see those wacky yellow
+    // rectangles telling the player to: W S A D - to move, E - to interact. Because the player has never been in the
+    // hub before"): they stand in the plate's place; each goes when he has done it (moved: walked this many metres;
+    // E: worked a spot), then the plate comes. Kept in his save. When each goes is the programmer's.
+    teach: { moved: 2.5 },
     // SLEEP (the hammock): the eyelids take `close` s to shut, it stays dark `dark` s, they open in `open` s;
     // music: how much of the music is left while he sleeps.
     sleep: { close: 1.7, dark: 1.3, open: 1.0, music: 0.3 },

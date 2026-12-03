@@ -34,7 +34,11 @@ export class Hub {
     this.side = el('div', 'hub-side');
     this.plate = el('div', 'hub-plate');
     this.ups = el('div', 'hub-sec ups');
-    this.side.append(this.plate, this.ups);
+    // the first time in the ship: the keys, in the plate's place (the designer's yellow squares and black strips)
+    this.hints = el('div', 'hub-hints', '<div class="hint" data-k="move"><span class="wkeys kb"><i class="wk">W</i><i class="wk">S</i><i class="wk">A</i><i class="wk">D</i></span><span class="wkeys pd"><i class="wk stick"></i></span><b class="wb">to move</b></div>'
+      + '<div class="hint" data-k="use"><span class="wkeys kb"><i class="wk">E</i></span><span class="wkeys pd"><i class="wk sq"></i></span><b class="wb">to interact</b></div>');
+    this.hints.hidden = true;
+    this.side.append(this.hints, this.plate, this.ups);
     this.tip = el('div', 'hub-tip');
     this.tip.hidden = true;
     this.ups.hidden = true;
@@ -47,6 +51,21 @@ export class Hub {
     b.addEventListener('click', (e) => { this.h.onClick?.(); e.currentTarget.blur(); fn(); });
     return b;
   }
+  // THE FIRST TIME IN THE SHIP: need - { move, use } what he has still to be told (null or neither: nothing, the
+  // plate is up); pad - a controller is in his hands (its stick and its square in place of the letters). A thing
+  // done shrinks away; with the last one gone the plate comes.
+  teach(need, pad) {
+    const move = !!need?.move, use = !!need?.use, key = (move ? 'm' : '') + (use ? 'u' : '') + (pad ? 'p' : '');
+    if (key === this.taughtKey) return;
+    const was = this.taughtKey; this.taughtKey = key;
+    const on = move || use;
+    this.hints.hidden = !on; this.plate.hidden = on;
+    this.hints.classList.toggle('pad', !!pad);
+    this.hints.querySelector('[data-k=move]').classList.toggle('done', !move);
+    this.hints.querySelector('[data-k=use]').classList.toggle('done', !use);
+    if (!on && was != null && /[mu]/.test(was)) { this.plate.classList.remove('in'); void this.plate.offsetWidth; this.plate.classList.add('in'); }
+  }
+  get teaching() { return this.hints.hidden ? null : { move: !this.hints.querySelector('[data-k=move]').classList.contains('done'), use: !this.hints.querySelector('[data-k=use]').classList.contains('done'), pad: this.hints.classList.contains('pad') }; } // (the tests)
   get on() { return !this.root.hidden; }
   show(profile) { this.p = profile; this.root.hidden = false; this.tip.hidden = true; this.fill(); }
   // the upgrades up (at the repair table) or put away

@@ -86,7 +86,14 @@ await page.click('#btnEnter'); await sleep(800);
   check((await state()) === 'hub' && s.state === 'walk', 'ENTER SHIP: the ship, and he can walk');
   check(s.holding === 'cup' && s.view.steam, 'a cup of coffee in his hand, steam over it');
   check(!(await page.$('#hubNewBattle')) && !(await page.$('#hubBack')), 'no NEW BATTLE and no BACK button any more');
-  check((await page.isVisible('.hub-plate')) && !(await G(() => window.__game.upgradesOn)), 'his plate is up, the upgrades are not');
+  // the first time in the ship: the keys in the plate's place (W S A D - to move, E - to interact)
+  const t = await G(() => window.__game.teaching);
+  check(t?.move && t?.use && !(await page.isVisible('.hub-plate')) && (await page.isVisible('.hub-hints')) && !(await G(() => window.__game.upgradesOn)), 'the first time: the keys stand in the place of his plate; the upgrades are not up');
+  check((await page.locator('.hub-hints .hint').allInnerTexts()).map((s) => s.replace(/\s+/g, '')).join('|') === 'WSADtomove|Etointeract', 'they read W S A D to move, E to interact');
+  // "Mmmm...coffee." over his head as the ship comes up
+  check(await until(() => window.__game.subtitle.id === 'coffee'), 'he says his first line');
+  const sub = await G(() => ({ ...window.__game.subtitle, w: innerWidth, h: innerHeight }));
+  check(sub.text === CONFIG.hub.lines.coffee.text && sub.y > sub.h * 0.2 && sub.y < sub.h * 0.62 && Math.abs(sub.x - sub.w * 0.61) < sub.w * 0.12, `"${sub.text}" stands over his head (${sub.x.toFixed(0)}, ${sub.y.toFixed(0)})`);
   check(s.near === null && s.view.prompt === null, 'in the middle of the room: no prompt'); }
 await shot('ship');
 // (the cup and its steam from near by: the room's camera brought in for one picture, then put back)
@@ -115,12 +122,14 @@ await closeUp('cup-side', -3.2, 1.6, 1.2);
 
 // ---- the repair table: E - UPGRADES
 check((await walkTo(-3.0, 1.2)) < 0.4 && (await walkTo(-4.2, -0.9)) < 0.4, 'he walks to his repair table');
-{ const s = await ship();
+{ const s = await ship(), t = await G(() => window.__game.teaching);
+  check(t && !t.move && t.use && (await G(() => window.__game.subtitle.id)) === null, 'he has walked: "to move" is gone, "to interact" still stands; his line is over');
   check(s.near === 'bench' && s.view.prompt === 'bench' && s.view.promptK === 1, 'near the table: its prompt hangs over it');
   check((await sounds()).includes('near'), 'coming near is heard');
   await shot('prompt-upgrades');
   await page.keyboard.press('e'); await sleep(250);
   check((await ship()).state === 'upgrades' && (await G(() => window.__game.upgradesOn)) && (await sounds()).includes('use'), 'E: the upgrades are up (and heard)');
+  check((await G(() => window.__game.teaching)) === null && (await page.isVisible('.hub-plate')) && (await G(() => window.__game.profile)).taught?.use, 'E used: the keys are gone for good, his plate is up');
   await G(() => window.__game.debug.giveXp(400)); await sleep(200);
   await page.keyboard.down('a'); await sleep(300); await page.keyboard.up('a');
   await shot('upgrades');
@@ -147,6 +156,20 @@ check((await walkTo(-3.0, 1.2)) < 0.4 && (await walkTo(2.6, 2.5)) < 0.4 && (awai
   check((await until(() => window.__game.ship.state === 'walk')) && (await G(() => window.__game.screenFx)).lids === 0, 'and he wakes: the eyes are open, he can walk again');
  }
 
+// ---- the engine: E - SETTINGS (their place in the ship)
+check((await walkTo(2.6, 2.5)) < 0.5 && (await walkTo(2.3, 0.5)) < 0.5 && (await walkTo(2.6, -2.0)) < 0.5, 'he walks to the engine');
+{ const s = await ship();
+  check(s.near === 'engine' && s.view.prompt === 'engine', 'at the engine: its prompt');
+  await shot('prompt-settings');
+  await page.keyboard.press('e'); await sleep(250);
+  check((await ship()).state === 'settings' && (await page.isVisible('#settingsPanel')) && (await state()) === 'hub', 'E: the settings are up (and the game is not paused)');
+  await shot('settings');
+  await page.keyboard.press('Escape'); await sleep(250);
+  check((await ship()).state === 'walk' && !(await page.isVisible('#settingsPanel')) && (await state()) === 'hub', 'Esc: they are put away');
+  await page.keyboard.press('e'); await sleep(250); await page.click('#btnSettingsBack'); await sleep(250);
+  check((await ship()).state === 'walk' && !(await page.isVisible('#settingsPanel')), 'E again and their Back: put away too');
+  await walkTo(2.3, 0.5); }
+
 // ---- the chair: E - TRAVEL
 // (his shadows go with him: drawn every frame while he walks, not 12 times a second - they flickered on him)
 { const d0 = (await G(() => window.__game.room)).shadowDraws, t0 = Date.now(); await walkTo(2.6, 2.5); const per = ((await G(() => window.__game.room)).shadowDraws - d0) / ((Date.now() - t0) / 1000);
@@ -159,6 +182,7 @@ check((await walkTo(2.6, 2.5)) < 0.4 && (await walkTo(0, 0.5)) < 0.4 && (await w
   await page.keyboard.press('e'); await sleep(300);
   check((await ship()).state === 'toWindow', 'E: the camera goes in to the window');
   check(await until(() => window.__game.ship.state === 'planets' && window.__game.ship.view.planets.every((k) => k === 1)), 'the planets are before the window');
+  check(await until(() => window.__game.subtitle.id === 'travel') && (await G(() => window.__game.subtitle.text)) === CONFIG.hub.lines.travel.text, 'at the window he says his second line');
   await sleep(300); await shot('planet-1');
   // one at a time: the first one on the left, its name and words on the right, A and D under it
   const PL = CONFIG.hub.travel.planets.list, card = () => page.evaluate(() => ({ on: !document.querySelector('.planets').hidden, name: document.querySelector('.pcard .nm').textContent, text: document.querySelector('.pcard .tx').textContent, go: !document.getElementById('planetGo').hidden, lock: !document.querySelector('.plock').hidden, nm: document.querySelector('.pcard .nm').getBoundingClientRect(), tx: document.querySelector('.pcard .tx').getBoundingClientRect(), nmFont: parseFloat(getComputedStyle(document.querySelector('.pcard .nm')).fontSize), txFont: parseFloat(getComputedStyle(document.querySelector('.pcard .tx')).fontSize) }));
@@ -200,11 +224,13 @@ check((await walkTo(2.6, 2.5)) < 0.4 && (await walkTo(0, 0.5)) < 0.4 && (await w
   check(await until(() => window.__game.ship.state === 'walk'), 'and he can walk again while she flies');
   await sleep(700);
   check((await ship()).view.warp > 0.8, 'the light-travel shows in the window');
+  { const n = await G(() => new Promise((res) => { const seen = new Set(); let n = 0; const f = () => { seen.add(window.__game.hubCamera.position.x.toFixed(4) + window.__game.hubCamera.position.y.toFixed(4)); if (++n > 20) res(seen.size); else requestAnimationFrame(f); }; f(); })); check(n > 8, `the whole picture shakes through the light-travel (${n} places in 20 frames)`); }
   await shot('light-travel');
   check(await until(() => window.__game.ship.arrived, null, 9000), 'she arrives');
   await sleep(200);
   const v = (await ship()).view;
   check(v.there === 1 && v.warp === 0 && (await sounds()).includes('arrive'), 'the planet is in the window, the arrival is heard');
+  { const n = await G(() => new Promise((res) => { const seen = new Set(); let n = 0; const f = () => { seen.add(window.__game.hubCamera.position.x.toFixed(4) + window.__game.hubCamera.position.y.toFixed(4)); if (++n > 10) res(seen.size); else requestAnimationFrame(f); }; f(); })); check(n === 1, 'and stands still once she is there'); }
   const blink = await G(() => new Promise((res) => { const seen = new Set(); const t0 = performance.now(); const f = () => { seen.add(window.__game.ship.view.signal); if (performance.now() - t0 > 900) res([...seen]); else requestAnimationFrame(f); }; f(); }));
   check(blink.includes(true) && blink.includes(false), 'the green light at the door flashes');
   await shot('arrived'); }

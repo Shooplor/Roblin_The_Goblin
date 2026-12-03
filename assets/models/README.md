@@ -33,7 +33,10 @@ pictures and materials, its parts (joints) as a tree, its clips (looped or once,
 - **How the game plays them** (`src/world/roblinView.js`): the leg joints take the gait, the rest take the
   gait's upper part or a shot or the cut over it (the cut takes the legs too), then the spine and chest are turned to the aim; the
   `gun` and `knife` joints are carried by code (their tracks in the clips are not used, except - later -
-  in `death`). `hit` and `death` are not wired: nothing can hurt him yet.
+  in `death`). `hit` and `death` are not wired: nothing can hurt him yet. **The pistol is drawn bigger than
+  built** (`CONFIG.player.view.gunScale`, 1.7 since V0.0.0.39: the `gun` joint scaled, so it grows from its grip;
+  the file keeps the built size) - after changing it, `tools/smoke-combat.mjs` prints where its mouth is for
+  `CONFIG.weapon.muzzle / side / height`.
 
 ## The hub's room: `hub.glb` (`tools/build-hub.mjs --game`)
 
