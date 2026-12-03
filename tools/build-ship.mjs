@@ -3,13 +3,16 @@
 // blunt hull of thick plates, a wide cockpit window in its nose, two engines and the boarding door with its
 // ramp at the back, four legs, pipes, a pod and strapped cargo on its sides. It is seen only on the splash:
 // the camera will fly in through the cockpit's window, so the window is real glass with the cockpit behind it.
+// PHASE 3: PAINTED DETAIL AND WEAR (the colours were approved 2026-12-03: "Yes, textures next"): hazard stripes
+// painted in code and laid on, wear over every colour (rust through the paint, soot by the engines, grime under
+// the belly, streaks down the sides), a scratched grain on the metal and a weave on the cloth - the hub room's way.
 // PHASE 2: FLAT COLOURS read from the concept (the shapes were approved 2026-12-03: "Colors first, then textures"),
 // in two materials, matte and a low metal. Painted detail (hazard stripes, rust, wear), lights and the space round
 // it come after.
 // Usage: node tools/build-ship.mjs           a study -> tests/screens/ship/model/ (with a grey figure of
 //                                            Roblin's height beside the ramp, for scale)
 //        node tools/build-ship.mjs --game    -> assets/models/
-// Then: NUM=185 SHOTS=20_concept,21_rear,22_sides,23_sides,24_above,25_close,26_close,27_window node tools/render-study.mjs ship 1 --gif
+// Then: NUM=203 SHOTS=20_concept,21_rear,22_sides,23_sides,24_above,25_close,26_close,27_window node tools/render-study.mjs ship 1 --gif
 // Measures are the game's metres: x to the ship's left (the viewer's right, seen from the front), y up,
 // z to the nose. Every thing is its own named part; the ramp and the legs hang on their own hinges.
 import fs from 'node:fs';
@@ -22,7 +25,7 @@ const GAME = process.argv.includes('--game');
 const outDir = GAME ? path.join(root, 'assets', 'models') : path.join(root, 'tests', 'screens', 'ship', 'model');
 
 // ------------------------------------------------------------------ the colours
-const pal = new Palette(256);
+const pal = new Palette(1024); // (its lower half holds the painted pictures)
 // the concept's colours: blue-grey paint and rust on the hull's plates, brown steel ribs with pale sheets riveted on,
 // yellow for what is striped or handled, olive for his kit, amber for every lamp, teal screens (all the programmer's
 // reading of the picture; the same family as the hub's room)
@@ -35,8 +38,9 @@ for (const [k, rgb] of Object.entries(COLOURS)) pal.colour(k, rgb);
 const C = Object.fromEntries(Object.keys(pal.cells).map((k) => [k, pal.uv(k)]));
 // the shapes ask for a ROLE (the bare hull, a plate, a rib, what is dark, what is pale ...): which colour each is
 Object.assign(C, { hull: C.base, plate: C.blue, plate2: C.rust, rib: C.frame, dark: C.darkMetal, light: C.pale, prop: C.steel, pipe: C.gun, cloth: C.canvas, inside: C.cabin });
-const GLASS = 2; // (the material of the window's pane)
+const GLASS = 1; // (the material of the window's pane)
 // which colours are metal (the rest is matte: cloth, leather, the cabin's walls, what glows)
+const METALS = new Set(['base', 'blue', 'blueDark', 'rust', 'rustDark', 'frame', 'pale', 'darkMetal', 'steel', 'steelDark', 'gun', 'red', 'copper', 'yellow', 'olive', 'tan', 'engine']);
 const METAL = new Set(['base', 'blue', 'blueDark', 'rust', 'rustDark', 'frame', 'pale', 'darkMetal', 'steel', 'steelDark', 'gun', 'red', 'copper', 'yellow', 'olive', 'tan', 'engine'].map((k) => C[k].join()));
 function split(p) { // one part into its matte faces and its metal faces
   const out = [new Part(0), new Part(1)], seen = [new Map(), new Map()];
@@ -45,6 +49,52 @@ function split(p) { // one part into its matte faces and its metal faces
     for (let k = 0; k < 3; k++) { const i = p.idx[t + k]; let n = seen[m].get(i); if (n === undefined) { n = q.pos.length / 3; seen[m].set(i, n); q.pos.push(p.pos[i * 3], p.pos[i * 3 + 1], p.pos[i * 3 + 2]); q.nrm.push(p.nrm[i * 3], p.nrm[i * 3 + 1], p.nrm[i * 3 + 2]); q.uv.push(p.uv[i * 2], p.uv[i * 2 + 1]); } q.idx.push(n); }
   }
   return out;
+}
+
+// ------------------------------------------------------------------ noise
+const hash = (x, y, z = 0) => { const v = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453; return v - Math.floor(v); };
+const sm = (t) => t * t * (3 - 2 * t), step = (a, b, x) => sm(Math.max(0, Math.min(1, (x - a) / (b - a))));
+function vn3(x, y, z) { const ix = Math.floor(x), iy = Math.floor(y), iz = Math.floor(z), fx = sm(x - ix), fy = sm(y - iy), fz = sm(z - iz); let v = 0; for (let k = 0; k < 8; k++) { const a = k & 1, b = (k >> 1) & 1, c = k >> 2; v += hash(ix + a, iy + b, iz + c) * (a ? fx : 1 - fx) * (b ? fy : 1 - fy) * (c ? fz : 1 - fz); } return v; }
+const fbm = (p, fq) => 0.58 * vn3(p[0] * fq, p[1] * fq, p[2] * fq) + 0.28 * vn3(p[0] * fq * 2.1 + 5, p[1] * fq * 2.1, p[2] * fq * 2.1) + 0.14 * vn3(p[0] * fq * 4.3, p[1] * fq * 4.3 + 9, p[2] * fq * 4.3);
+const vnP = (x, y, per) => { const ix = Math.floor(x), iy = Math.floor(y), fx = sm(x - ix), fy = sm(y - iy), h = (a, b) => hash(((ix + a) % per + per) % per, ((iy + b) % per + per) % per, per); return h(0, 0) * (1 - fx) * (1 - fy) + h(1, 0) * fx * (1 - fy) + h(0, 1) * (1 - fx) * fy + h(1, 1) * fx * fy; }; // (repeats every `per`)
+const mix3 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+
+// ------------------------------------------------------------------ the painted pictures (in the palette's lower half)
+// hazard stripes, chipped: 2 m x 2 m of them, and a long band of the same stripes, 8 m x 1 m (the chin's)
+const stripes = (x, y, u, v) => { const band = Math.floor((x + y) * 4) % 2, c = band ? COLOURS.yellow : [50, 44, 42], n = vnP(u * 22, v * 22, 22), n2 = vnP(u * 60, v * 60, 60), n3 = vnP(u * 7 + 3, v * 7, 7); return mix3(mix3(mix3(c, [124, 80, 54], step(0.6, 0.8, n3) * 0.75), [112, 78, 56], step(0.66, 0.84, n) * 0.8), [40, 34, 32], step(0.7, 0.9, n2) * 0.5); };
+pal.decal('hazard', 0, 512, 256, 256, (u, v) => stripes(u * 2, v * 2, u, v));
+pal.decal('hazardLong', 0, 800, 1024, 128, (u, v) => stripes(u * 8, v, u * 4, v * 0.5));
+const PICS = { hazard: [2, 2], hazardLong: [8, 1] }; // how many metres each picture is
+
+// ------------------------------------------------------------------ the grain (two repeating pictures) and the wear
+function tile(paint) { const cv = new Palette(256); for (let y = 0; y < 256; y++) for (let x = 0; x < 256; x++) cv.put(x, y, paint(x, y)); return cv; }
+// metal: speckles, scratches, dull blotches; its roughness (green) and how metallic it is (blue)
+const marks = (() => { const m = new Float32Array(256 * 256), put = (x, y, v) => { m[((y & 255) << 8) | (x & 255)] += v; }; let sd = 7; const rnd = () => { sd = (sd * 16807) % 2147483647; return sd / 2147483647; };
+  for (let k = 0; k < 1100; k++) { const x = Math.floor(rnd() * 256), y = Math.floor(rnd() * 256), v = -30 - rnd() * 60; put(x, y, v); if (rnd() > 0.5) put(x + 1, y, v * 0.7); if (rnd() > 0.6) put(x, y + 1, v * 0.7); }
+  for (let k = 0; k < 46; k++) { let x = rnd() * 256, y = rnd() * 256; const a = rnd() * Math.PI * 2, L = 14 + rnd() * 60, v = rnd() > 0.35 ? 20 : -26; for (let q = 0; q < L; q++) { put(Math.round(x), Math.round(y), v); x += Math.cos(a); y += Math.sin(a); } }
+  for (let k = 0; k < 16; k++) { const x = rnd() * 256, y = rnd() * 256, r = 4 + rnd() * 9; for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) { const d = Math.hypot(dx, dy) / r; if (d < 1) put(Math.round(x + dx), Math.round(y + dy), -18 * (1 - d * d)); } }
+  return (x, y) => m[(y << 8) | x]; })();
+const metalTile = tile((x, y) => { const v = 226 + (vnP(x / 32, y / 32, 8) - 0.5) * 34 + (vnP(x / 6, y / 6, 43) - 0.5) * 12 + marks(x, y); return [v, v * 0.985, v * 0.96]; });
+const roughTile = tile((x, y) => [0, 128 + (vnP(x / 32, y / 32 + 3, 8) - 0.5) * 80 - marks(x, y) * 0.6, 96]);
+// cloth, paper, wood, leather: a weave and a few specks
+const clothTile = tile((x, y) => { const v = 236 + (((x & 3) < 2) !== ((y & 3) < 2) ? 7 : -7) + (vnP(x / 20, y / 20, 13) - 0.5) * 26 + Math.min(0, marks(x, y)) * 0.35; return [v, v, v * 0.98]; });
+// wear, colour by colour (corner by corner): rust through the paint, darker rust and bright specks on rust, soot
+// by the engines, grime under the belly, streaks down the sides
+const NAME = Object.fromEntries(Object.entries(COLOURS).map(([k, c]) => [c.join(), k]));
+const PAINTED = new Set(['blue', 'blueDark', 'yellow', 'olive', 'red', 'pale', 'tan', 'steel', 'steelDark', 'gun', 'frame', 'copper', 'base']), RUSTY = new Set(['rust', 'rustDark', 'engine']), SOFT = new Set(['canvas', 'leather']), GLOW = new Set(['amber', 'teal', 'cabin', 'figure']);
+function wear(jn, p, n, rgb) {
+  const k = NAME[rgb.join()]; if (!k || GLOW.has(k)) return rgb;
+  const a = fbm(p, 0.7), b = fbm([p[0] + 31, p[1] + 7, p[2] - 13], 2.4), st = fbm([p[0] * 3.2 + 9, p[1] * 0.35, p[2] * 3.2 - 4], 1); let c = rgb;
+  const inside = jn === 'cockpit';
+  if (PAINTED.has(k)) { const heavy = k === 'blue' || k === 'blueDark' || k === 'base' ? 0.9 : k === 'frame' || k === 'pale' ? 0.4 : 0.6; c = mix3(c, [122, 74, 48], Math.min(0.85, heavy * (step(0.5, 0.66, a) * 0.7 + step(0.56, 0.72, b) * 0.45))); c = mix3(c, [150, 96, 60], step(0.62, 0.8, b) * 0.35 * heavy); }
+  else if (RUSTY.has(k)) c = mix3(mix3(c, [70, 46, 38], step(0.42, 0.66, a) * 0.6), [168, 100, 56], step(0.55, 0.75, b) * 0.5);
+  else if (SOFT.has(k)) c = mix3(c, [120, 98, 74], step(0.45, 0.75, b) * 0.45);
+  if (!inside && !SOFT.has(k)) {
+    c = mix3(c, [96, 60, 42], step(0.56, 0.74, st) * 0.4 * (1 - Math.abs(n[1]))); // streaks, on what stands upright
+    c = mix3(c, [40, 32, 30], (1 - step(HY - 2.6, HY - 0.9, p[1])) * 0.45); // the belly's grime
+    c = mix3(c, [34, 30, 30], (1 - step(-8.6, -5.6, p[2])) * (0.2 + 0.35 * a)); // the engines' soot
+  }
+  const j = 0.92 + 0.16 * b; return c.map((x) => Math.max(0, Math.min(255, x * j)));
 }
 
 // ------------------------------------------------------------------ the hull's shape
@@ -125,12 +175,18 @@ function crate(p, c, half, col = C.prop, yaw = 0) {
 function mount(pt, N = nrm) { const n = N(pt), f0 = Math.abs(n[2]) < 0.95 ? [0, 0, 1] : [0, 1, 0], f = unit(sub(f0, mul(n, dot(f0, n)))); return basis(cross(n, f), n, f); }
 // A PLATE lying on the hull: Q(u, v) (0..1 each way) gives the hull's point under it; the plate stands t proud of
 // it and its edges go down INTO the hull (sink), so nothing lies in one plane with the hull.
-function plate(p, Q, t, col = C.plate, { bev = 0.06, sink = 0.1, nu = 8, nv = 8, N = nrm, inside = null } = {}) {
+function plate(p, Q, t, col = C.plate, { bev = 0.06, sink = 0.1, nu = 8, nv = 8, N = nrm, inside = null, pic = null } = {}) { // (pic: a painted picture laid over it at its true size)
   const wu = len(sub(Q(1, 0.5), Q(0, 0.5))), wv = len(sub(Q(0.5, 1), Q(0.5, 0)));
   const steps = (n, w) => { const b = Math.min(0.3, bev / Math.max(w, 1e-3)), out = [0]; for (let k = 0; k <= n - 2; k++) out.push(b + (1 - 2 * b) * (k / (n - 2))); out.push(1); return out; };
   const fu = steps(nu, wu), fv = steps(nv, wv), v0 = p.count, i0 = p.idx.length;
-  p.grid(nu, nv, (i, j) => lift(Q(fu[i], fv[j]), i === 0 || j === 0 || i === nu || j === nv ? -sink : t, N), () => col);
+  p.grid(nu, nv, (i, j) => lift(Q(fu[i], fv[j]), i === 0 || j === 0 || i === nu || j === nv ? -sink : t, N), pic ? (i, j) => pal.decalUv(pic, Math.min(0.985, 0.012 + (fu[i] * wu) / PICS[pic][0]), Math.min(0.97, 0.03 + (fv[j] * wv) / PICS[pic][1])) : () => col);
   p.faceOut(v0, i0, inside || lift(Q(0.5, 0.5), -1.5, N));
+}
+// a painted picture stuck on a flat face: centre, width, height, facing M's +z, at its true size
+function sticker(p, name, c, w, h, M = I3) {
+  const fv = p.count, fi = p.idx.length, U = [0.02, Math.min(0.98, 0.02 + w / PICS[name][0])], V = [0.03, Math.min(0.97, 0.03 + h / PICS[name][1])];
+  p.grid(1, 1, (i, j) => add(c, mv(M, [(i - 0.5) * w, (0.5 - j) * h, 0])), (i, j) => pal.decalUv(name, lerp(U[0], U[1], i), lerp(V[0], V[1], j)));
+  p.faceOut(fv, fi, sub(c, mv(M, [0, 0, 1])));
 }
 // a bolt's head on the hull (or on a plate t proud of it)
 function bolt(p, pt, t = 0, r = 0.07, col = C.light, N = nrm) { const c = lift(pt, t, N); ball(p, c, r, col, { nu: 8, nv: 4, sq: [1, 0.6, 1], M: mount(pt, N) }); }
@@ -147,7 +203,7 @@ function vent(p, c, half, M = I3, slats = 3) { const at = (l) => add(c, mv(M, l)
 
 // ------------------------------------------------------------------ the parts
 const joints = [{ name: 'ship', parent: null, at: [0, 0, 0], parts: [] }];
-function G(name, build, { at = [0, 0, 0], rot = null, parent = 'ship' } = {}) { const p = new Part(0), g = new Part(GLASS); build(p, g); if (at.some((v) => v)) { p.shift(mul(at, -1)); g.shift(mul(at, -1)); } joints.push({ name, parent, at, ...(rot ? { rot } : {}), parts: [...split(p), g] }); }
+function G(name, build, { at = [0, 0, 0], rot = null, parent = 'ship' } = {}) { const p = new Part(0), g = new Part(GLASS); build(p, g); if (at.some((v) => v)) { p.shift(mul(at, -1)); g.shift(mul(at, -1)); } joints.push({ name, parent, at, ...(rot ? { rot } : {}), parts: [p, g] }); }
 let seed = 11; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
 
 // ---- the hull itself, with the window cut out of it
@@ -172,7 +228,7 @@ G('plates', (p) => {
       const Q = byPh ? (u, v) => S(lerp(a0 + g, a1 - g, u), lerp(z0, z1, v)) : (u, v) => SZ(lerp(a0 + g, a1 - g, u), lerp(z0 + gap, z1 - gap, v));
       if (skip) { let hit = false; for (let i = 0; i <= 6 && !hit; i++) for (let j = 0; j <= 6; j++) if (skip(Q(i / 6, j / 6))) { hit = true; break; } if (hit) continue; }
       const t = 0.04 + rnd() * 0.1, col = [C.blue, C.blueDark, C.rust, C.blue, C.rustDark, C.rust, C.blue][Math.floor(rnd() * 7)];
-      plate(p, Q, t, col, { nu: Math.max(4, Math.round((a1 - a0) * 9)), nv: 6 });
+      plate(p, Q, t, col, { nu: Math.max(5, Math.round((a1 - a0) * 13)), nv: 8 });
       if (rnd() > 0.55) corners(p, Q, t, 0.05, 0.1);
     }
   };
@@ -189,6 +245,7 @@ G('ribs', (p) => {
     plate(p, Q, 0.24, C.rib, { nu: 84, nv: 4, bev: 0.09 });
     for (let k = 0; k < 26; k++) for (const v of [0.25, 0.75]) bolt(p, Q((k + 0.5) / 26, v), 0.24, 0.065);
   }
+  { const Q = (u, v) => SZ(lerp(-1.72, -1.27, u), lerp(-2.95, -2.0, v)); plate(p, Q, 0.22, C.yellow, { pic: 'hazard' }); corners(p, Q, 0.22); } // a striped sheet on the far side
   // pale patches riveted over the plates (the concept's lighter sheets)
   for (const [a0, a1, z0, z1] of [[-0.85, -0.38, 0.7, 2.9], [0.38, 0.9, 1.0, 2.8], [-0.7, 0.05, -2.7, -1.0], [-1.75, -1.25, 0.9, 2.4], [-2.2, -1.75, -2.4, -1.0], [1.15, 1.5, 4.25, 4.95]]) { const Q = (u, v) => SZ(lerp(a0, a1, u), lerp(z0, z1, v)); plate(p, Q, 0.2, C.light); corners(p, Q, 0.2); }
 });
@@ -226,7 +283,7 @@ G('cockpit', (p) => {
 // ---- the nose: the lamp over the window, the striped chin, the patch, the headlights, the grille, the lip
 G('nose', (p) => {
   lamp(p, add(front(0, 2.95), [0, 0.0, 0.2]), [0.62, 0.3, 0.42]);
-  const chin = (u, v) => front(lerp(-2.9, 2.9, u), lerp(-1.8, -1.08, v)); plate(p, chin, 0.15, C.yellow, { nu: 16, nv: 4 });
+  const chin = (u, v) => front(lerp(-2.9, 2.9, u), lerp(-1.8, -1.08, v)); plate(p, chin, 0.15, C.yellow, { nu: 16, nv: 4, pic: 'hazardLong' });
   const patch = (u, v) => front(lerp(0.55, 2.05, u), lerp(-2.15, -1.4, v)); plate(p, patch, 0.3, C.pale, { nu: 6, nv: 4 }); corners(p, patch, 0.3, 0.07, 0.14);
   const lip = (u, v) => front(lerp(-3.6, 3.6, u), lerp(-2.42, -2.05, v)); plate(p, lip, 0.2, C.rib, { nu: 20, nv: 4 });
   for (const s of [-1, 1]) { const q = front(3.55 * s, -1.5), n = nrm(q), f = unit([n[0], 0, n[2]]), M = basis(cross(UP, f), UP, f); lamp(p, add(q, mul(f, 0.02)), [0.4, 0.36, 0.34], M, 1); }
@@ -265,7 +322,7 @@ G('pod', (p) => {
   for (let k = 2; k < n - 1; k += 3) ball(p, add(pts[k], add(mul(ups[k], 0.2), [0.2, 0, 0])), 0.065, C.light, { nu: 8, nv: 4 });
   const X = POD[0] + 1.2;
   box(p, [X - 0.02, POD[1] - 0.05, POD[2] + 0.75], [0.1, 0.62, 0.42], C.dark, { e: 0.35 }); for (const z of [-0.2, 0, 0.2]) box(p, [X + 0.06, POD[1] - 0.05, POD[2] + 0.75 + z], [0.06, 0.4, 0.06], C.amber, { e: 0.4, nu: 8, nv: 4 }); // the lit slot
-  box(p, [X - 0.03, POD[1] - 0.2, POD[2] - 0.7], [0.08, 0.95, 0.6], C.yellow, { e: 0.25 }); // the striped sheet
+  box(p, [X - 0.03, POD[1] - 0.2, POD[2] - 0.7], [0.08, 0.95, 0.6], C.yellow, { e: 0.25 }); sticker(p, 'hazard', [X + 0.058, POD[1] - 0.2, POD[2] - 0.7], 1.0, 1.7, rotY(PI / 2)); // the striped sheet
   vent(p, [POD[0] + 0.55, POD[1] + 1.5, POD[2] + 0.2], [0.42, 0.1, 0.5], rotZ(-0.25), 3);
   box(p, [X - 0.05, POD[1] + 0.95, POD[2] + 0.7], [0.1, 0.2, 0.3], C.rib, { e: 0.3 });
 });
@@ -340,7 +397,7 @@ G('ramp', (p) => {
   box(p, [0, -0.05, -RAMP + 0.2], [1.2, 0.12, 0.26], C.yellow, { e: 0.3 });
   if (CLOSED) { // what is seen of it now: its underside - two beams, a riveted sheet, the latch at its top, the hinge's knuckles
     for (const s of [-1, 1]) box(p, [0.62 * s, -0.22, -RAMP / 2], [0.1, 0.08, RAMP / 2 - 0.25], C.rib, { e: 0.3 });
-    box(p, [0, -0.21, -RAMP * 0.52], [0.36, 0.05, 0.7], C.light, { e: 0.25 }); for (const x of [-0.26, 0.26]) for (const z of [-0.6, 0.6]) ball(p, [x, -0.27, -RAMP * 0.52 + z], 0.05, C.light, { nu: 8, nv: 4 });
+    box(p, [0, -0.21, -RAMP * 0.52], [0.42, 0.05, 0.75], C.yellow, { e: 0.25 }); sticker(p, 'hazard', [0, -0.268, -RAMP * 0.52], 0.7, 1.3, rotX(PI / 2)); for (const x of [-0.37, 0.37]) for (const z of [-0.68, 0.68]) ball(p, [x, -0.27, -RAMP * 0.52 + z], 0.05, C.light, { nu: 8, nv: 4 });
     box(p, [0, -0.2, -RAMP + 0.22], [0.3, 0.1, 0.16], C.dark, { e: 0.3 });
     for (const x of [-0.8, 0, 0.8]) cyl(p, [x - 0.2, -0.1, 0.02], 0.15, 0.4, C.dark, { M: rotZ(-PI / 2), nu: 12 });
   } else for (const s of [-1, 1]) pipe(p, [[1.2 * s, 0, -0.25], [1.2 * s, 0.85, -0.3], [1.2 * s, 1.0, -0.6], [1.2 * s, 1.0, -1.35], [1.2 * s, 0.85, -1.65], [1.2 * s, 0, -1.7]], 0.085, C.light, { per: 5, nu: 10 });
@@ -379,16 +436,17 @@ if (!GAME) G('figure', (p) => { const x = 2.3, z = HINGE[2] - 3; { const fv = p.
 
 // ------------------------------------------------------------------ write it
 const materials = [
-  { name: 'matte', pbrMetallicRoughness: { baseColorTexture: { index: 0 }, metallicFactor: 0, roughnessFactor: 0.95 } },
-  { name: 'metal', pbrMetallicRoughness: { baseColorTexture: { index: 0 }, metallicFactor: 0.35, roughnessFactor: 0.5 } }, // (kept low: with no sky to mirror a full metal goes black)
+  { name: 'matte', pbrMetallicRoughness: { baseColorTexture: { index: 0 }, metallicFactor: 0, roughnessFactor: 0.95 } }, // (saveSoft adds: plain - what will glow; metal - with its grain, kept low; decal - the pictures)
   { name: 'glass', alphaMode: 'BLEND', doubleSided: false, pbrMetallicRoughness: { baseColorFactor: [0.16, 0.24, 0.46, 0.5], metallicFactor: 0, roughnessFactor: 0.2 } }, // the concept's dark blue pane, the cockpit seen through it
 ];
 for (const j of joints) j.parts = j.parts.filter((q) => q.idx.length);
-saveSoft({ name: 'ship', script: 'build-ship.mjs', joints, materials, palette: pal, scale: 1, outDir });
+const GRAIN = 0.8; // how many times the grain repeats in a metre
+const KEYS = Object.keys(COLOURS), isIn = (set) => (u, v) => { const k = KEYS.find((q) => C[q][0] === u && C[q][1] === v); return set.has(k); };
+saveSoft({ name: 'ship', script: 'build-ship.mjs', joints, materials, palette: pal, scale: 1, outDir, detail: { png: clothTile.png(), metalColor: metalTile.png(), metalRough: roughTile.png(), density: GRAIN, tint: wear, cloth: (u, v) => !isIn(GLOW)(u, v), metal: isIn(METALS) }, external: GAME });
 
 // the study's pictures (tools/render-study.mjs reads them): a ship is far bigger than a figure, so it brings its own views
 if (!GAME) {
-  const lit = { stand: 0, bg: 0xe9e2d2, ink: '#3a2e29', order: 'XYZ' };
+  const lit = { stand: 0, bg: 0xe9e2d2, ink: '#3a2e29', order: 'XYZ', env: 0.5 };
   const far = (more) => ({ ...lit, dist: 46, camY: 4, lookY: 4, pitch: 0.16, ...more });
   const at = (x, y, z, more) => ({ ...lit, offset: [-x, 0, -z], camY: y, lookY: y, pitch: 0.12, dist: 16, ...more });
   const views = {
