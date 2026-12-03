@@ -263,6 +263,16 @@ prototypes/<name>/  throwaway experiments, each with a README
   sees E (X enters); the split is the same everywhere on it, not the look's growing-to-the-edges one; Safari's SVG
   filters on HTML are not checked.
 
+- 2026-12-03, V0.0.0.48 (the designer: "This subtitle text that the character says is drawn on top of everything so
+  the shader effects and the stop motion stuff does not affect it. Please fix it"): **WHAT ROBLIN SAYS IS DRAWN IN THE
+  PICTURE** (`src/world/subtitleView.js`, `CONFIG.hub.lines.view`): the same black strip with white Goblin One,
+  painted into one canvas at boot and hung as a sprite just before the room's camera at the subtitle's place, so the
+  look's film, scanlines, colours apart and dark edges lie over it; its rocking and pop-in are posed on the held clock
+  (12 a second, the T switch). The HTML subtitle (`src/ui/subtitle.js`) stays the truth (words, time, place) and is
+  hidden. **Not covered:** over the travel screen (the "travel" and "scan" lines) it stays HTML - the screen is HTML
+  itself and its dark sheet would cover a line drawn under it; the other HTML over the picture (the first time's keys,
+  the wave's bar, the travel screen, the floppy) is still over the look.
+
 - 2026-12-03, V0.0.0.46 (the designer: "After the first travel, if the player wants to click on E for travel again, the
   character should say. 'Naah, I'm already where the money is.' After wave 10 on planet 1 we will make him be able to
   travel to planet 2"; and "Also build the travel screen within the game that I did with the UI UX session"):
