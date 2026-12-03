@@ -134,6 +134,21 @@ export class Sfx {
         this.tone(t, 1320, 1400, 0.07, 'triangle', 0.06);
         this.tone(t + 0.05, 1980, 2100, 0.14, 'sine', 0.05);
         break;
+      // (the upgrade cards after a wave: stand-ins, as all of these)
+      case 'crate': // the scrap crate comes up and its latch falls: a heavy clank, a creak
+        this.tone(t, 110, 48, 0.22, 'square', 0.12);
+        this.noise(t, 0.12, 900, 'bandpass', 0.2, 1.4);
+        this.noise(t + 0.3, 0.07, 2400, 'bandpass', 0.14, 3);
+        this.tone(t + 0.42, 240, 330, 0.3, 'sawtooth', 0.03);
+        break;
+      case 'cards': // the cards fan out into their row: three flicks
+        for (let i = 0; i < 3; i++) this.noise(t + i * 0.07, 0.05, 2600 + i * 500, 'bandpass', 0.1, 2);
+        break;
+      case 'card': // a card is taken: a punch and two notes up
+        this.tone(t, 150, 70, 0.1, 'square', 0.12);
+        this.tone(t + 0.1, 520, 540, 0.09, 'triangle', 0.08);
+        this.tone(t + 0.19, 780, 800, 0.2, 'triangle', 0.08);
+        break;
       // (the menus' and the hub's: stand-ins, as all of these)
       case 'success': // something bought or opened: two notes up
         this.tone(t, 440, 460, 0.08, 'square', 0.05);

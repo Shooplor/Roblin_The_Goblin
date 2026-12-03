@@ -18,6 +18,8 @@
 // A RUN, inside 'playing' (src/main.js: `intro`, `waves`, `ending`):
 //   arrival -> fight   (begun at the door: the picture comes back on, the beam brings him down - only then can he
 //                       be moved and does wave 1 come; the tests' battles begin in the fight)
+//   fight   -> cards -> fight  (a wave is survived and more come: the crate with three upgrade cards, the fight
+//                       standing still until one is chosen - src/game/draft.js lists its own states)
 //   fight   -> dying   (his health is gone: the camera goes in on him, his death plays)
 //   fight   -> won     (Story only: wave 10 is over)
 //   dying / won -> the flow goes to 'hub' (the picture off, then the ship, the XP earned shown rising)

@@ -17,6 +17,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { Palette, Part, saveSoft, blob, rotX, rotZ, mm } from './lib/soft.mjs';
 import { vnoise } from './lib/lowpoly.mjs';
@@ -150,6 +151,9 @@ const CLIPS = [
 ];
 const tris = saveSoft({ name: 'card', script: 'build-card.mjs', materials, palette: pal, scale: 1, outDir, external: GAME, joints: [{ name: 'card', parent: null, at: [0, 0, 0], parts: [] }, child('card_back', back), child('card_frame', frame), child('card_print', print), child('card_art', art), child('card_badge', badge), child('card_tag', tag), child('card_glow', glow), child('card_check', check, [0, -HH, 0])], clips: CLIPS });
 console.log(`the pictures a card brings: print ${PRINT_PX.join(' x ')} px over the whole front, art ${ART_PX.join(' x ')} px (4:3)`);
+
+// (for the game the painted picture is shrunk to a 1024 px JPEG beside the model: the single-file build has little room left)
+if (GAME) { const png = path.join(outDir, 'card_texture.png'); execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', png, '-vf', 'scale=1024:1024:flags=area', '-q:v', '3', path.join(outDir, 'card_texture.jpg')]); fs.rmSync(png); }
 
 // ------------------------------------------------------------------ the study: three stand-in cards and the views
 // (the concept's three; their words and effects are the concept's placeholders, their pictures cut out of it)

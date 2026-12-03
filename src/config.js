@@ -4,7 +4,7 @@
 export const CONFIG = {
   title: 'Roblin the Goblin', // working name, from the folder (the designer names the game)
   // the version: bumped with every build (0.0.0.N); shown on the start panel and in the pause menu
-  meta: { version: '0.0.0.54' },
+  meta: { version: '0.0.0.55' },
 
   // ---------------------------------------------------------------- the picture
   render: {
@@ -220,14 +220,14 @@ export const CONFIG = {
     // not chosen fall on with. cats: a category's colour. lights: sky, ground, their strength; key: colour, strength,
     // from; rim: the same, from behind. print: the px of a card's printed face (its picture is painted by the game).
     view: {
-      dim: 0.74, fov: 26,
+      dim: 0.78, fov: 26,
       crate: { at: [0, 1.5, 0], tall: 5.2, wide: 4.6, pitch: 0.3 },
-      row: { at: [0, 2.62, 0.5], tall: 4.3, wide: 4.5, pitch: 0.16 },
+      row: { at: [0, 2.98, 0.6], tall: 2.95, wide: 4.4, pitch: 0.1 },
       move: [0.75, 1.75], from: 3.2,
       bob: [0.022, 0.012, 2.4], back: 2, fall: 9,
       cats: { weapon: '#d98a1e', defense: '#1f9c96', ability: '#6f8a34' },
       lights: { sky: 0xffe2c0, ground: 0x30201c, hemi: 1.25, key: [0xfff0dc, 2.3, [-3, 6, 7]], rim: [0xff8a3a, 1.2, [4, 3, -5]] },
-      print: [500, 700],
+      print: [600, 840],
     },
   },
   // HOW A RUN ENDS (src/main.js). dead: s from his death to the picture going off (his 'death' clip is 2 s) -

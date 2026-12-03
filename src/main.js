@@ -23,6 +23,7 @@ import { createWaves, stepWaves, waveShare } from './game/waves.js';
 import { createCombat, stepCombat } from './game/combat.js';
 import { createEnemies, stepEnemies } from './game/enemies.js';
 import { createLoot, dropGem, stepLoot } from './game/loot.js';
+import { createDraft, openDraft, draftDo, stepDraft, draftMods } from './game/draft.js';
 import { flyAt } from './game/enter.js';
 import { createShip, shipDo, stepShip, mayTravel, spotOpen, spotNear, lidsAt, keepOffWalls, shipHeight } from './game/ship.js';
 import { createRng } from './core/rng.js';
@@ -59,6 +60,7 @@ import { buildSlashFx } from './fx/slashFx.js';
 import { buildFight } from './world/fightView.js';
 import { buildGnawers } from './world/gnawerView.js';
 import { buildGems } from './world/gemView.js';
+import { buildDraft } from './world/draftView.js';
 import { createStorm, stepStorm, gustOf, callStorm } from './game/storm.js';
 import { buildStorm } from './world/stormView.js';
 
@@ -66,7 +68,7 @@ installPs1(); // patch mesh shaders for the PS1 filter (off: CONFIG.render.ps1),
 installStaticMatrices(); // objects that don't move aren't recomputed every frame
 
 const DEBUG = location.hash === '#' + CONFIG.debug.allowHash;
-const WV = CONFIG.waves, RUN = CONFIG.run;
+const WV = CONFIG.waves, RUN = CONFIG.run, DR = CONFIG.draft;
 const R = CONFIG.render, CAM = CONFIG.camera, H = CONFIG.hub, P = CONFIG.player, A = CONFIG.arena, W = CONFIG.weapon, M = CONFIG.melee, N = CONFIG.enemies, S = CONFIG.storm, LT = CONFIG.loot, TP = CONFIG.teleport, SPL = CONFIG.splash, MUS = CONFIG.audio.music;
 
 // the game's own mouse cursor, everywhere on the page: an arrow, and a hand over what can be worked
@@ -165,6 +167,10 @@ const dropFrom = (at) => { if (gemView) dropGem(loot, at.x, at.z, LT, A, lootRng
 // has begun to go off } - null while the fight is on. tvBack: s the ship's picture still takes to come on after it.
 // hitFx: a blow just taken, 1 dying away to 0 (the screen's jolt). blood: his blood on the screen (built in boot()).
 let waves = createWaves(), ending = null, tvBack = 0, hitFx = 0, blood = null;
+// THE UPGRADE CARDS AFTER A WAVE (src/game/draft.js; drawn by src/world/draftView.js - null if the card's or the
+// crate's model did not load: then no cards come). draftIn: s until the crate comes (-1: none is due). While the
+// draft is up the fight stands still. baseGun: the gun's damage as the run began (the cards taken add to it).
+let draft = createDraft(), draftView = null, draftIn = -1, baseGun = W.damage;
 const DYING = { ...CAM, distance: CAM.death.distance, follow: CAM.death.rate }; // (the camera going in on him as he dies)
 // the aim: the yaw the player should face (null: where it goes), and what gave it last - the mouse
 // (it faces the point under the cursor) or the right stick (it faces along the stick, and keeps
@@ -385,7 +391,8 @@ function showModes() { $('start').hidden = false; splash.show('mode'); }
 function startRun(mode, arrive = false) {
   runMode = mode;
   const mods = modsOf(CONFIG, profile?.skills);
-  Wrun = { ...W, damage: W.damage * (1 + (mods.gun || 0)) };
+  baseGun = W.damage * (1 + (mods.gun || 0));
+  Wrun = { ...W, damage: baseGun };
   Mrun = { ...M, damage: M.damage * (1 + (mods.melee || 0)) };
   newRun();
   if (profile) { profile.games++; writeProfile(false); } // (he is leaving the ship: no floppy over the planet)
@@ -508,12 +515,14 @@ flow.onChange((to) => {
   $('start').hidden = to !== 'ready';
   if (to === 'ready') { splash.show('menu'); splash.fade(1); entering = null; enterDark.style.opacity = '0'; screenFx.tv(0); screenFx.lids(0); canvas.style.cursor = ''; }
   if (to !== 'hub' && !overShip) { hub.hide(); travelScreen.hide(); subtitle.clear(); line = null; hubView?.shake(0, 0, 0); hub.root.style.transform = ''; }
+  if (to === 'hub' || to === 'ready') { draft = createDraft(); draftIn = -1; } // (a run left with the cards up: they go with it)
   menus.showPause(to === 'paused', overShip);
   $('hud').hidden = !(to === 'playing' || (to === 'paused' && !overShip));
 });
 function newRun() {
   sfx.musicStage(1); // (every battle's music starts bare: its stage is the wave's number)
   waves = createWaves(runMode); ending = null; hitFx = 0; waveBar.hide(); blood?.clear();
+  draft = createDraft(); draftIn = -1; canvas.style.cursor = ''; // (what the cards gave was for the last run)
   player = createPlayer(P); cam = newCamera(); aim.by = null; aim.yaw = null;
   combat = createCombat(); enemies = createEnemies(N); rng = createRng(N.seed);
   tally.shots = tally.swings = tally.hits = tally.kills = tally.bites = 0;
@@ -525,14 +534,18 @@ function newRun() {
 // last enemy is dead; the Story is won
 function onWave(e) {
   if (e.what === 'wave') { waveBar.wave(e.n); sfx.play('wave'); sfx.musicStage(e.n); }
-  else if (e.what === 'cleared') { waveBar.done(); sfx.play('cleared'); }
+  else if (e.what === 'cleared') {
+    waveBar.done(); sfx.play('cleared');
+    // (the cards come after every wave that is followed by another; the tests' games only when they ask: window.__draft)
+    if (draftView && waves.state !== 'won' && (!DEBUG || window.__draft)) draftIn = DR.after;
+  }
   else if (e.what === 'won') { waveBar.done(CONFIG.wave.won); ending = { what: 'won', t: 0, off: false }; }
 }
 // A blow lands on him (the designer, 2026-12-03: no health bar - "the screen getting damaged like a broken crt
 // monitor and some blue blood stains on it the more the character gets hurt"): more blood on the glass, the screen
 // jolts and stays more broken; the last one kills him
 function hurtHim(dmg) {
-  const what = hurtPlayer(player, dmg, P);
+  const what = hurtPlayer(player, dmg * draftMods(draft.taken, DR).hurt, P); // (the cards taken this run take their share off)
   if (!what) return;
   tally.bites++; hitFx = 1; blood?.splat(harmOf(player, P));
   sfx.play(what === 'dead' ? 'death' : 'hurt');
@@ -674,6 +687,7 @@ const head = new THREE.Vector3();
 // itself is posed P.view.stop.fps times a second and held between - one switch for all of it (T). held(t): a
 // clock stepped to those poses. NOT held: where he and the enemies stand, and every camera (a held place under a
 // smooth camera stutters) - except the splash's fly-in to the ship, held since V0.0.0.52 (the designer: "too smooth").
+const NO_DRAFT = { state: 'none' };
 const stopNow = () => playerView?.stopMotion?.() ?? true;
 const held = (t) => (stopNow() ? Math.floor(t * P.view.stop.fps + 1e-4) / P.view.stop.fps : t);
 // The ARRIVAL: the picture comes back on over the planet, the green beam strikes where he will stand and brings
@@ -699,6 +713,36 @@ function drawArrival(dt) {
   teleportFx?.update(t, player.x, ground.heightAt(player.x, player.z), player.z, camera);
   if (!playerView?.beam || roomOn) return;
   if (intro || t >= 0) { const b = teleportFx.body(held(intro ? beamT : t)); playerView.beam(b.wide, b.tall, b.glow, GREEN); } else playerView.beam(1, 1, 0);
+}
+
+// THE UPGRADE CARDS (src/game/draft.js): the crate comes DR.after s after a wave's last death; while it is up the
+// fight stands still and the mouse, the keys or the controller choose one of its three cards. Returns true while
+// the fight must wait.
+function updateDraft(dt) {
+  if (!draftView) return false;
+  if (draft.state === 'none') {
+    if (draftIn < 0 || ending || player.dead >= 0) { draftIn = -1; return false; }
+    draftIn -= dt;
+    if (draftIn > 0) return false;
+    draftIn = -1; openDraft(draft, DR); sfx.play('crate');
+  }
+  if (input.was('pause')) { pausedFrom = 'playing'; flow.go('paused'); sfx.play('pause'); return true; }
+  // the mouse points (only when it moves: the keys' choice stays otherwise); A / D and the arrows turn; a click on
+  // a card, or E / Enter / the controller's button on the one in focus, takes it
+  const under = input.cursor.inside ? draftView.hitAt(input.cursor.x, input.cursor.y) : -1;
+  if (input.cursor.moved && draftDo(draft, 'point', under) && under >= 0) sfx.play('hover');
+  for (const [act, dir] of [['prev', -1], ['next', 1]]) if (input.was(act)) sfx.play(draftDo(draft, 'turn', dir) ? 'hover' : 'deny');
+  const clicked = input.pressed.has('Mouse0');
+  if (clicked ? under >= 0 && draftDo(draft, 'pick', under) : (input.was('use') || input.was('pick')) && draftDo(draft, 'pick')) {
+    sfx.play('card');
+    Wrun = { ...Wrun, damage: baseGun * (1 + draftMods(draft.taken, DR).gun) }; // (what it gives counts from now on)
+  }
+  canvas.style.cursor = draft.state === 'choose' && draft.focus >= 0 && draft.focus === under ? 'var(--cursor-hand)' : '';
+  for (const e of stepDraft(draft, dt, DR)) {
+    if (e.what === 'ready') sfx.play('cards');
+    else if (e.what === 'done') canvas.style.cursor = '';
+  }
+  return draft.state !== 'none';
 }
 
 // ------------------------------------------------------------------ the frame
@@ -740,6 +784,7 @@ function update(dt) {
   if (input.was('stopMotion') && playerView?.stopMotion) { playerView.stopMotion(!playerView.stopMotion()); sfx.play('ui'); }
   if (flow.state === 'hub') updateShip(dt);
   else if (flow.state === 'playing' && updateIntro(dt)) { /* the arrival: nothing is his to move yet, and nothing comes */ }
+  else if (flow.state === 'playing' && updateDraft(dt)) { /* the cards after a wave: the fight stands still until one is chosen */ }
   else if (flow.state === 'playing') {
     const alive = !(player.dead >= 0); // (dead: nothing is his to do any more - the run's end plays)
     if (!ending && input.was('pause')) { pausedFrom = 'playing'; flow.go('paused'); sfx.play('pause'); }
@@ -782,7 +827,9 @@ function update(dt) {
   showNow();
   updateEnter(dt);
   floppy.update(dt);
-  const vdt = flow.state === 'playing' || flow.state === 'hub' ? dt : 0;
+  const cardsUp = draft.state !== 'none'; // (the cards are up: the battle's picture stands still behind them)
+  const vdt = (flow.state === 'playing' && !cardsUp) || flow.state === 'hub' ? dt : 0;
+  draftView?.update(roomOn || spaceOn ? NO_DRAFT : draft, flow.state === 'playing' ? dt : 0, stopNow() ? P.view.stop.fps : 0);
   drawArrival(vdt);
   playerView?.update(player, roomOn ? null : combat, vdt, roomOn ? hubY : ground.heightAt(player.x, player.z));
   if (roomOn) { hubView.update(dt, player.x !== roomAt[0] || player.z !== roomAt[1]); roomAt[0] = player.x; roomAt[1] = player.z; drawShip(vdt); }
@@ -801,7 +848,7 @@ function update(dt) {
   waveBar.update(waveShare(waves, enemies), vdt, stopOn ? P.view.stop.fps : 0);
   hitFx = Math.max(0, hitFx - vdt / R.looks.harm.hit);
   looks.setHarm(roomOn || spaceOn ? 0 : player.dead >= 0 ? R.looks.harm.dead : harmOf(player, P), roomOn || spaceOn ? 0 : hitFx, N.seed % 97);
-  sfx.wind(flow.state === 'playing' ? storm.k * gust * S.sound : 0);
+  sfx.wind(flow.state === 'playing' && !cardsUp ? storm.k * gust * S.sound : 0);
   placeCamera();
   input.endFrame();
 }
@@ -816,6 +863,7 @@ function resize() {
   stormView?.setSize(w, h);
   hubView?.setSize(w, h);
   splashView?.setSize(w, h);
+  draftView?.setSize(w, h);
   if (CAM.still) cam = newCamera(); // (the whole map in the picture, for this window's shape)
   if (slid) { slid = false; camera.clearViewOffset(); slidePicture(); } // (the hub's slid picture, for the new size)
   placeCamera();
@@ -887,6 +935,14 @@ async function boot() {
   teleportFx = buildTeleportFx(TP); // (the beam that brings him down: made now, nothing of it until then)
   for (const t of teleportFx.textures) renderer.initTexture(t);
   scene.add(teleportFx.group);
+  // the upgrade cards and their crate: a scene of its own, drawn over the battle's by a pass right after the world's
+  if (model('card') && model('crate')) {
+    draftView = buildDraft(model('card'), model('crate'), DR);
+    draftView.setSize(window.innerWidth, window.innerHeight);
+    for (const t of draftView.textures) renderer.initTexture(t);
+    composer.insertPass(draftView.pass, 1);
+    draftView.update({ state: 'choose', t: 0, cards: DR.offer, focus: 1, picked: -1 }, 0, 0); // (up, one card lit: compiled and drawn below, behind the cover)
+  }
   blood = buildScreenBlood(CONFIG.blood); // (his blood on the screen: its picture made now, empty)
   renderer.initTexture(blood.texture);
   looks.setBlood(blood.texture);
@@ -905,7 +961,9 @@ async function boot() {
   castShadows(scene);
   renderer.setRenderTarget(composer.readBuffer);
   try { await (renderer.compileAsync ? renderer.compileAsync(scene, camera) : renderer.compile(scene, camera)); } catch { /* they compile on first draw instead */ }
+  if (draftView) { try { renderer.compile(draftView.behind, draftView.camera); await (renderer.compileAsync ? renderer.compileAsync(draftView.scene, draftView.camera) : renderer.compile(draftView.scene, draftView.camera)); } catch { /* on first draw instead */ } }
   composer.render(); // (and drawn once: some programs are only finished on first use)
+  draftView?.update(draft, 0, 0); // (the crate away again)
   // the hub's room the same way, with Roblin standing in it: its lamps make shaders of their own for it and for him
   if (hubView) {
     castShadows(hubView.scene);
@@ -981,6 +1039,7 @@ if (DEBUG) {
     get harm() { return { hp: player.hp, k: harmOf(player, P), shown: looks.harm(), stains: blood.state.stains, dead: player.dead }; },
     get ending() { return ending ? { ...ending } : null; }, get tvBack() { return tvBack; }, get rocksBehind() { return arena.behind; },
     get intro() { return intro ? { ...intro } : null; }, get beam() { return { t: beamT, ...teleportFx.state, scale: playerView.group.scale.toArray() }; },
+    get draft() { return { ...draft, taken: { ...draft.taken }, due: draftIn, mods: draftMods(draft.taken, DR), view: draftView && { ...draftView.state, cards: draftView.cards.map((_, i) => draftView.onPage(i)) } }; },
     get loot() { return { got: loot.got, list: loot.list.map((g) => ({ ...g })), view: gemView?.state ?? null }; },
     get holes() { return enemies.holes.map((h) => ({ ...h })); }, get bursts() { return burstFx.state; },
     planetOnPage(i) { return shipView.planetOnPage(i, window.innerWidth, window.innerHeight); }, get slidPicture() { return slid || (roomOn && hubView.slid); },
@@ -1016,6 +1075,7 @@ if (DEBUG) {
       clear() { enemies.list.length = 0; },
       kill(id) { const e = enemies.list.find((q) => q.id === id); if (e && e.dead < 0) { e.hp = 0; e.dead = 0; } }, // (it dies now)
       gem(x, z) { dropFrom({ x, z }); }, // (a gem thrown from there)
+      cards() { draftIn = 0.001; }, // (the crate with its cards comes now)
       enemy(x, z, hp = N.hp) { const e = { id: enemies.id++, x, z, yaw: 0, hp, flash: 0, vx: 0, vz: 0, dead: -1, phase: 0, rise: 0, under: false, atk: -1, wait: 0 }; enemies.list.push(e); return e.id; },
       hurt(n = 1) { player.safe = 0; hurtHim(n); }, // (a blow on him now, whatever his safe moment)
       // wave n begins now: what is there is gone, the rest before it is over

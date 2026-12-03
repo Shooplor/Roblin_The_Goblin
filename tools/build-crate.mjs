@@ -15,6 +15,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { execFileSync } from 'node:child_process';
 import { Palette, Part, saveSoft, blob, capsule, tubeAlong } from './lib/soft.mjs';
 import { vnoise } from './lib/lowpoly.mjs';
 import { clamp, sstep, mix, steel, inGob } from './lib/scrap.mjs';
@@ -165,6 +166,9 @@ const tris = saveSoft({ name: 'crate', script: 'build-crate.mjs', materials, pal
   { name: 'crate_lid', parent: 'crate', at: LID_AT, parts: [lid] }, { name: 'crate_light', parent: 'crate_lid', at: [0, 0, 0], parts: [light] },
   { name: 'crate_latch', parent: 'crate', at: LATCH_AT, parts: [latch] },
   ...SLOTS.map((z, k) => ({ name: 'slot_' + k, parent: 'crate', at: [0, RACK + 0.7, z], rot: [0, Math.PI, 0], parts: [] }))], clips: CLIPS });
+
+// (for the game the painted picture is shrunk to a 1280 px JPEG beside the model: the single-file build has little room left)
+if (GAME) { const png = path.join(outDir, 'crate_texture.png'); execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', png, '-vf', 'scale=1280:1280:flags=area', '-q:v', '3', path.join(outDir, 'crate_texture.jpg')]); fs.rmSync(png); }
 
 // ------------------------------------------------------------------ the study's views (with the real card: build it first)
 if (!GAME) {
