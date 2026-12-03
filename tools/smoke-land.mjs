@@ -69,6 +69,12 @@ const big = land.craters.slice().sort((a, b) => b.r - a.r)[0];
 // ---- what is there
 check(rocks.length >= 5 && ribs.length >= 1 && land.craters.length >= 10, `the land has its rocks, rib cages and holes (${rocks.length}, ${ribs.length}, ${land.craters.length})`);
 for (const kind of ['rock0', 'stone0', 'pebble0', 'bone', 'rib', 'skull', 'spine', 'cage', 'arm', 'bigRibs']) check(land.drawn[kind] > 0, `drawn: ${kind} (${land.drawn[kind]})`);
+// ---- the painted ground (CONFIG.arena.paint, src/world/landPaint.js): the pebbles and loose bones are in the ground's picture, not drawn themselves
+{ const p = land.painted, names = await G(() => { const n = []; window.__game.scene.getObjectByName('arena').traverse((o) => { if (o.isMesh) n.push(o.name); }); return n; });
+  check(!!p && p.size >= 2048, `the ground is painted (a picture ${p?.size} px wide over ${p ? p.half * 2 : 0} m, ${p?.faces.join(' + ')} faces)`);
+  check(p && p.brightest > 60 && p.brightest < 250, `the picture holds its brightest place (${p?.brightest} of 255)`);
+  check(names.includes('ground') && names.includes('groundFar') && !names.some((n) => /^(pebble|bone$|rib$)/.test(n)), `the pebbles and loose bones are not drawn themselves (${names.length} things on the map)`);
+  check(names.includes('rock0') && names.includes('skull') && names.includes('cage') && names.includes('bigRibs'), 'what stands up is still real: rocks, skulls, rib cages'); }
 { const [lo, hi] = await G(() => { let lo = 9, hi = -9; for (let x = -15; x <= 15; x += 0.5) for (let z = -15; z <= 15; z += 0.5) { const h = window.__game.heightAt(x, z); lo = Math.min(lo, h); hi = Math.max(hi, h); } return [lo, hi]; });
   check(hi - lo > 0.3 && hi < 0.6 && lo > -0.7, `the ground is uneven, gently (from ${lo.toFixed(2)} to ${hi.toFixed(2)} m)`); }
 

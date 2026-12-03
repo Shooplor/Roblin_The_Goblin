@@ -39,7 +39,7 @@ function dustTexture(seed) {
 
 // where the ground's mesh has its lines: `cell` metres apart out to `fine` metres from the middle (where
 // the craters must hold their shape), then wider and wider out to `half`
-function gridLines(half, fine, cell) {
+export function gridLines(half, fine, cell) {
   const out = [];
   let x = 0, step = cell;
   while (x < half) { out.push(x); if (x >= fine) step = Math.min(step * 1.35, 5); x += step; }
@@ -49,17 +49,11 @@ function gridLines(half, fine, cell) {
 
 const smooth = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 
-// A: CONFIG.arena; G: the ground (createGround in src/game/ground.js)
-// sun: [x, y, z] where the main light stands (CONFIG.render.sun.from)
-export function buildArena(A, G, sun = [0, 1, 1]) {
-  const group = new THREE.Group();
-  group.name = 'arena';
-  const [sx, sz] = A.size, R = A.rocks, L = A.land, S = A.scatter, C = A.colors, rng = createRng(R.seed);
-  const col = (hex) => new THREE.Color(hex);
-
-  // ---------------------------------------------------------------- the ground (named 'ground': it takes shadows, casts none)
+// The ground's shape and colours on the grid of lines xs, zs (metres): its corners at the ground's heights, coloured
+// corner by corner; uv: the dust's grain, going round every A.tile metres.
+export function landGeometry(A, G, sun, xs, zs) {
+  const L = A.land, C = A.colors, col = (hex) => new THREE.Color(hex);
   {
-    const xs = gridLines(sx / 2 + A.ground, sx / 2 + L.fine, L.cell), zs = gridLines(sz / 2 + A.ground, sz / 2 + L.fine, L.cell);
     const nx = xs.length, nz = zs.length, pos = new Float32Array(nx * nz * 3), uv = new Float32Array(nx * nz * 2), colors = new Float32Array(nx * nz * 3);
     const sl = Math.hypot(sun[0], sun[2]) || 1, sunX = sun[0] / sl, sunZ = sun[2] / sl, D = L.cell;
     const base = col(C.floor), pale = col(C.floorPale), dark = col(C.floorDark), scorch = col(C.scorch), c = new THREE.Color();
@@ -98,10 +92,25 @@ export function buildArena(A, G, sun = [0, 1, 1]) {
     g.setAttribute('color', new THREE.BufferAttribute(colors, 3));
     g.setIndex(new THREE.BufferAttribute(index, 1));
     g.computeVertexNormals();
-    const floor = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: 0xffffff, map: dustTexture(R.seed + 1), vertexColors: true }));
-    floor.name = 'ground';
-    group.add(floor);
+    return g;
   }
+}
+
+// A: CONFIG.arena; G: the ground (createGround in src/game/ground.js)
+// sun: [x, y, z] where the main light stands (CONFIG.render.sun.from)
+export function buildArena(A, G, sun = [0, 1, 1]) {
+  const group = new THREE.Group();
+  group.name = 'arena';
+  const [sx, sz] = A.size, R = A.rocks, L = A.land, S = A.scatter, C = A.colors, rng = createRng(R.seed);
+  const col = (hex) => new THREE.Color(hex);
+
+  // ---------------------------------------------------------------- the ground (named 'ground': it takes shadows, casts none)
+  // (to be painted - A.paint, src/world/landPaint.js - it is fine as far out as the painting reaches)
+  const fineTo = A.paint?.on ? Math.max(sx, sz) / 2 + S.reach + A.paint.reach : 0;
+  const dust = new THREE.MeshLambertMaterial({ color: 0xffffff, map: dustTexture(R.seed + 1), vertexColors: true });
+  const floor = new THREE.Mesh(landGeometry(A, G, sun, gridLines(sx / 2 + A.ground, Math.max(sx / 2 + L.fine, fineTo), L.cell), gridLines(sz / 2 + A.ground, Math.max(sz / 2 + L.fine, fineTo), L.cell)), dust);
+  floor.name = 'ground';
+  group.add(floor);
 
   // ---------------------------------------------------------------- what lies and stands on it
   // every kind is one draw: its copies are collected here, then made in one go
@@ -216,5 +225,5 @@ export function buildArena(A, G, sun = [0, 1, 1]) {
     group.add(mesh);
     count[kind] = list.length;
   }
-  return { group, count };
+  return { group, count, floor, dust, sun };
 }

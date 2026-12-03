@@ -4,7 +4,7 @@
 export const CONFIG = {
   title: 'Roblin the Goblin', // working name, from the folder (the designer names the game)
   // the version: bumped with every build (0.0.0.N); shown on the start panel and in the pause menu
-  meta: { version: '0.0.0.37' },
+  meta: { version: '0.0.0.38' },
 
   // ---------------------------------------------------------------- the picture
   render: {
@@ -77,6 +77,15 @@ export const CONFIG = {
   // colors: the ground (floor), its drifts of pale dust and of darker ground, the scorched bowl of a
   // crater; rocks from dark to light; bones from clean to stained.
   arena: { size: [32, 32], tile: 5, ground: 40,
+    // THE PAINTED GROUND (the designer, 2026-12-03: "can't we just have one big static 2D render of the 3D scenery";
+    // src/world/landPaint.js): at boot the ground and the small things lying on it are drawn once from straight
+    // above, lit and with their shadows, into one picture, and from then on the ground is that picture on a
+    // coarser mesh - the things themselves are no longer drawn. on: false = everything real, as before.
+    // size: the picture's side (pixels); reach: metres past the scatter's reach it covers (beyond: the old ground);
+    // cell: metres between the painted ground's lines; kinds: what is painted into it (the beginnings of the
+    // names in src/world/arena.js - only what lies flat and small: what stands up stays real); shadow: the side
+    // of the shadows' picture while it is painted; room: how much brighter than white the picture can hold.
+    paint: { on: true, size: 4096, reach: 3, cell: 0.3, kinds: ['pebble', 'bone', 'rib'], shadow: 4096, room: 2 },
     colors: { floor: 0xb5553a, floorPale: 0xd08a5c, floorDark: 0x86382a, scorch: 0x4a2620, rock: 0x8a3f2c, rockDark: 0x5e2a20, bone: 0xe6d9b8, boneDark: 0xa8845e },
     rocks: { n: 190, size: [1.2, 3.8], band: 7, seed: 4 },
     // THE LAND (the designer, 2026-12-02: uneven ground, rocks, holes, bones; every number here is the

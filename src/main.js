@@ -36,6 +36,7 @@ import { installBackButton } from './ui/backButton.js';
 import { fullscreenOnFirstClick } from './ui/fullscreen.js';
 import { Sfx } from './audio/sfx.js';
 import { buildArena } from './world/arena.js';
+import { paintLand } from './world/landPaint.js';
 import { buildPlayer } from './world/playerView.js';
 import { buildRoblin } from './world/roblinView.js';
 import { buildHub } from './world/hubView.js';
@@ -111,7 +112,7 @@ function castShadows(root) {
     if (!o.isMesh || o.userData.shadowSet) return;
     o.userData.shadowSet = true;
     const m = o.material, solid = m && !Array.isArray(m) && !m.transparent && (m.isMeshLambertMaterial || m.isMeshStandardMaterial || m.isMeshPhongMaterial);
-    if (o.name === 'ground') o.receiveShadow = true;
+    if (/^ground/.test(o.name)) o.receiveShadow = true;
     else if (solid) { o.castShadow = true; o.receiveShadow = true; }
   });
 }
@@ -697,6 +698,8 @@ async function boot() {
   await step(0.4);
   arena = buildArena(A, ground, R.sun.from);
   scene.add(arena.group);
+  // (the ground with its pebbles and loose bones painted into one picture, the things themselves gone: src/world/landPaint.js)
+  if (A.paint?.on) arena.painted = paintLand(renderer, arena, A, ground, [hemi, sun, fill], SH);
   // (Roblin's model; the stand-in of blocks only if it did not load)
   playerView = model('roblin') ? buildRoblin(model('roblin'), P, W, M, H.cup) : buildPlayer(P.coat, M, W);
   scene.add(playerView.group);
@@ -711,7 +714,7 @@ async function boot() {
   // the holes the enemies break out of: the ground is drawn first of all and the pits right after it (they are
   // seen THROUGH it: src/fx/burstFx.js), then everything else
   // (the pebbles with the ground: one lying where a hole opens is then not seen hanging over the pit)
-  arena.group.traverse((o) => { if (o.name === 'ground' || /^pebble/.test(o.name)) o.renderOrder = -2; });
+  arena.group.traverse((o) => { if (/^ground/.test(o.name) || /^pebble/.test(o.name)) o.renderOrder = -2; });
   burstFx = buildBurstFx(N, ground.heightAt, grainTexture(A.land?.seed ?? 7), R.sun.from);
   renderer.initTexture(burstFx.sheet);
   scene.add(burstFx.group);
@@ -816,7 +819,7 @@ if (DEBUG) {
     get programs() { return renderer.info.programs?.length ?? -1; },
     // a point on the floor, in page pixels
     groundOnPage(x, z) { return toPage(new THREE.Vector3(x, ground.heightAt(x, z), z).project(camera)); },
-    get land() { return { solids: ground.solids.map((s) => ({ ...s })), craters: ground.craters.map((c) => ({ ...c })), drawn: arena.count }; },
+    get land() { return { solids: ground.solids.map((s) => ({ ...s })), craters: ground.craters.map((c) => ({ ...c })), drawn: arena.count, painted: arena.painted ?? null }; },
     heightAt: (x, z) => ground.heightAt(x, z),
     pointOnPage(x, y, z) { return toPage(new THREE.Vector3(x, y, z).project(viewCamera())); },
     debug: {

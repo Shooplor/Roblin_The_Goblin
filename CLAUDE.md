@@ -106,7 +106,7 @@ src/
                     gait (walk / run), grid (who is near), paths (A* round obstacles)
   render/           model loader, static-matrix speed-up, a skinned figure baked into one object (oneSkin.js), many figures in one draw (crowd: not used yet),
                     the PS1 shader (off), the look over the picture (looks.js: Scorched on film, darker edges with the colours apart)
-  world/            what is drawn: the splash's ship in space (splashView.js, spaceView.js, the wreckage drifting past: wreckView.js), the hub's room (hubView.js; its lamps: hubLights.data.js, written by its builder; what the walkable ship adds - prompts, steam, planets, the window, the door's light: shipView.js), the map (arena.js; its rocks' and bones' shapes: props.js), Roblin (roblinView.js; playerView.js is the stand-in
+  world/            what is drawn: the ground painted into one picture at boot (landPaint.js); the splash's ship in space (splashView.js, spaceView.js, the wreckage drifting past: wreckView.js), the hub's room (hubView.js; its lamps: hubLights.data.js, written by its builder; what the walkable ship adds - prompts, steam, planets, the window, the door's light: shipView.js), the map (arena.js; its rocks' and bones' shapes: props.js), Roblin (roblinView.js; playerView.js is the stand-in
                     of blocks, used only if his model does not load), the enemies, shots and swing
                     (fightView.js)
   fx/               the gun's shot (shotFx.js: flash, bolt, trail, where it lands); the cut's crescent of wind (slashFx.js); the holes the enemies break out of (burstFx.js); the teleport's beam (teleportFx.js); particles, decals and the
@@ -246,6 +246,25 @@ prototypes/<name>/  throwaway experiments, each with a README
   commit and push.
 
 ## Decisions
+
+- 2026-12-03, V0.0.0.38 (the designer: "can't we just have one big static 2D render of the 3D scenery and then lower the
+  quality"; "we will do the scenery now so that we get that out of the way"): **THE GROUND IS PAINTED**
+  (`src/world/landPaint.js`, `CONFIG.arena.paint`). Once at boot the ground and the small flat things on it - the
+  1300 pebbles, the loose bones and ribs - are drawn from straight above, lit and with their shadows, into ONE
+  picture (4096 px over 48 m); from then on the ground is that picture on a coarser mesh (a line every 0.3 m, the same
+  heights) and those things are not drawn at all. **No file:** the land is made by code from a seed, so its picture
+  is made by the game too (nothing added to the build). **What stands up stays real** - rocks, stones, skulls, rib
+  cages, arms: he walks behind them - and so does the ground past the picture's edge (`groundFar`, behind the
+  belt of rocks). The painted ground is an ordinary lit surface looking straight up, its picture divided by the
+  light such a surface gets: it shows what was painted and still takes the real shadows (him, the enemies, the
+  rocks) and dims with the sun in a storm. Compared view by view with the real thing (`tests/screens/landpaint`):
+  the same at the game's distance; from much nearer than the game goes, pebbles and bones are flatter. **Measured
+  (a battle without enemies): 76 -> 67 draws, 1.30 -> 0.97 million triangles a frame**; about 85 MB on the graphics
+  card. `paint.on: false` brings everything real back. Every number is the programmer's. What is left in a frame:
+  Roblin 198,000 triangles drawn twice (the biggest thing by far: a lighter him for his shadow, or for the game,
+  is the next cheap win), the rocks 63,000, the rib cages 51,000. Known: the painted shadows of pebbles do not
+  fade in a storm; a hole's pit covers what was painted there; in the land's own tests the names `pebble*`,
+  `bone`, `rib` are no longer in the scene (their counts still are: `land.drawn`).
 
 - 2026-12-03, after V0.0.0.37, no build of its own (the designer: "You will be our game optimizator ... check if our
   game still looks at 3D models as separate 47+ objects per model and make them like pre-baked so that it sees always
