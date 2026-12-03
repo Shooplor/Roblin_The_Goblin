@@ -247,6 +247,17 @@ prototypes/<name>/  throwaway experiments, each with a README
 
 ## Decisions
 
+- 2026-12-03, V0.0.0.33 (the designer's order for the splash: "then some lights"; "yea go ahead"): **the ship on the splash
+  has her lights** (`src/world/splashView.js`, `CONFIG.splash.lights`; all in her own model's measures, all made at
+  boot): her lamps, screens and lit slots shine by themselves and bloom (the builder's 'plain' material - its
+  glowing colours - drawn 1.9 times brighter); **the cockpit is lit from inside** (a warm point light: the window is
+  a bright spot from far off and the camera flies into light); the lamp over the window lights the hull round it;
+  **the engines burn** - a disc of fire in each hollow, a plume trailing 9 m behind, a soft halo round the nozzle
+  (flat pictures painted in code, added to the light), one orange light on her stern, wavering in 12 poses a
+  second. Every number is the programmer's. Known: from the splash's view only one engine's fire shows (the other
+  is behind her); 3.2 times brighter the teal screens washed out to white. Next in the designer's order: stars
+  travelling in the background, then blurred wreckage passing in the foreground.
+
 - 2026-12-03, V0.0.0.32 (the designer, with the ship's concept `output/environment-concepts/roblin-ship-exterior-v1.png`
   and step by step on its studies: "this ship will be viewed only on the splash screen, and there will be a button
   like enter ship, and then the camera will rapidly zoom in ... through the cockpit"; "The space in the background

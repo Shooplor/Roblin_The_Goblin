@@ -4,7 +4,7 @@
 export const CONFIG = {
   title: 'Roblin the Goblin', // working name, from the folder (the designer names the game)
   // the version: bumped with every build (0.0.0.N); shown on the start panel and in the pause menu
-  meta: { version: '0.0.0.32' },
+  meta: { version: '0.0.0.33' },
 
   // ---------------------------------------------------------------- the picture
   render: {
@@ -472,6 +472,19 @@ export const CONFIG = {
     ship: { yaw: -0.5, pitch: 0.03, mid: [0, 4.6, -1] },
     camera: { pos: [0, 5, 120], look: [0, 4.2, 0], fov: 30, near: 0.1, far: 2000 },
     float: { rise: 0.3, riseEvery: 9, roll: 0.022, rollEvery: 13, nod: 0.014, nodEvery: 11, turn: 0.02, turnEvery: 17 },
+    // HER LIGHTS (the designer, 2026-12-03: "then some lights"; all in HER OWN model's measures). glow: how much
+    // brighter than their colour her lamps, screens and lit slots are drawn (they bloom). cockpit: the light
+    // inside it [x, y, z], its colour, strength and reach (m) - the window is a warm spot from far off and the
+    // camera flies into light. nose: the lamp over the window lighting the hull round it. engines: where each
+    // one's fire is (the hollow at its back), its radius, its colours (core: the white-hot middle), how bright
+    // (it blooms), plume: how long the fire trails behind (m), halo: how wide the soft glow round the nozzle is (m), light: what it throws on her stern [colour,
+    // strength, reach], flicker: how much the fire wavers, and how many times a second.
+    lights: {
+      glow: 1.9,
+      cockpit: { at: [0, 6.3, 4.7], colour: 0xffc88a, intensity: 26, reach: 8 },
+      nose: { at: [0, 8.1, 7.6], colour: 0xffb050, intensity: 14, reach: 7 },
+      engines: { at: [[3.55, 4.25, -8.55], [-3.55, 4.25, -8.55]], radius: 1.12, colour: 0xff9238, core: 0xfff0c8, bright: 3.2, plume: 9, halo: 7, light: [0xff7a30, 60, 16], flicker: 0.14, flickerFps: 12 },
+    },
     enter: { time: 5.2, power: 1.7, menuOut: 0.7, darkFrom: 15, darkBy: 4.5, hold: 0.6, open: 4.0, into: [0.95, 5.35, 4.3], at: [1.2, 5.15, 3.6] },
   },
   // THE AUTOSAVE'S SIGN (the designer, 2026-12-03; src/ui/floppy.js): a 3D floppy disc in the lower right corner,
