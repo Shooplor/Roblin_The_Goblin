@@ -4,7 +4,7 @@
 export const CONFIG = {
   title: 'Roblin the Goblin', // working name, from the folder (the designer names the game)
   // the version: bumped with every build (0.0.0.N); shown on the start panel and in the pause menu
-  meta: { version: '0.0.0.56' },
+  meta: { version: '0.0.0.57' },
 
   // ---------------------------------------------------------------- the picture
   render: {
@@ -506,6 +506,10 @@ export const CONFIG = {
     // second; speed: rounds a second of its riding; bob: page units up and down; tilt: rad it rocks; rockPts: the
     // points' row more while there is one to spend; pop: a level gained - its square grows by `size` for `time` s.
     plate: { world: true, px: 2, at: [40, 36], fps: 12, speed: 0.35, bob: 1.6, tilt: 0.006, rockPts: 0.012, pop: { size: 0.12, time: 0.5 } },
+    // THE UPGRADES' BOX IN THE PICTURE (src/world/upgradesView.js; the designer, 2026-12-03: "the stop motion and crt and
+    // shader effects do not apply on it ... fix it"): world - drawn in the room (false: the HTML box is seen); px, fps,
+    // speed, bob, tilt - as the plate's (its riding a hair, page units and rad).
+    upgradesBox: { world: true, px: 2, fps: 12, speed: 0.3, bob: 1.4, tilt: 0.004 },
     // THE COFFEE in his hand in place of the pistol (the designer: "a cup of coffee that is hot with a 2D steam
     // animation"). cup: its size (m) and colours; hold: where his left wrist is held, from his left shoulder - m
     // to his left, up, ahead; elbow: which way the elbow points (left, up, ahead); inHand: where the cup's

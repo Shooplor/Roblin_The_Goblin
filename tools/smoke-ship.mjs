@@ -130,6 +130,8 @@ check((await walkTo(-3.0, 1.2)) < 0.4 && (await walkTo(-4.2, -0.9)) < 0.4, 'he w
   await shot('prompt-upgrades');
   await page.keyboard.press('e'); await sleep(250);
   check((await ship()).state === 'upgrades' && (await G(() => window.__game.upgradesOn)) && (await sounds()).includes('use'), 'E: the upgrades are up (and heard)');
+if (CONFIG.hub.upgradesBox.world) { await sleep(200); const ub = await G(() => window.__game.upgradesBox), op = await page.evaluate(() => getComputedStyle(document.querySelector('.hub-sec.ups')).opacity);
+  check(ub?.shown && ub.painted > 0 && op === '0', `the upgrades' box is drawn in the picture, the HTML one unseen (${JSON.stringify({ ...ub, key: undefined })}, opacity ${op})`); }
   check((await G(() => window.__game.teaching)) === null && ((await page.isVisible('.hub-plate')) || (await G(() => window.__game.plate))?.shown) && (await G(() => window.__game.profile)).taught?.use, 'E used: the keys are gone for good, his plate is up');
   await G(() => window.__game.debug.giveXp(400)); await sleep(200);
   await page.keyboard.down('a'); await sleep(300); await page.keyboard.up('a');

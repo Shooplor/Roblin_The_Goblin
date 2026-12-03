@@ -35,6 +35,20 @@ function cut(c, x, y, w, h, pts, fill) {
 }
 const spaced = (c, s) => { if ('letterSpacing' in c) c.letterSpacing = s; };
 
+// A sprite hung before the camera so that it lies on the page with its middle at (px, py) and is wPx x hPx big
+// (pixels of a page pageW x pageH): put on the ray through that point just past the near plane - a sprite of a fixed
+// size on the page is as big at any depth - its size measured on the camera's own projection. (Also the upgrades'
+// box: src/world/upgradesView.js.)
+const ray = new THREE.Vector3(), fwd = new THREE.Vector3();
+export function hangOnPage(sp, cam, px, py, wPx, hPx, pageW, pageH) {
+  cam.updateMatrixWorld();
+  fwd.set(0, 0, -1).applyQuaternion(cam.quaternion);
+  ray.set((px / pageW) * 2 - 1, 1 - (py / pageH) * 2, 0.5).unproject(cam).sub(cam.position).normalize();
+  sp.position.copy(cam.position).addScaledVector(ray, (cam.near * 2) / ray.dot(fwd));
+  const sy = ((hPx / pageH) * 2) / cam.projectionMatrix.elements[5];
+  sp.scale.set(sy * (wPx / hPx), sy, 1);
+}
+
 // P: CONFIG.hub.plate; cam: the room's camera; group: where it hangs (the ship's added parts)
 export function buildPlate(group, cam, P) {
   const S = P.px; // canvas pixels a page unit
@@ -97,9 +111,6 @@ export function buildPlate(group, cam, P) {
   paint();
   document.fonts?.load?.('400 60px "Goblin One"').then(paint).catch(() => {});
 
-  // ---- hanging it before the camera: a page point (px) -> the ray from the camera through it
-  const a = new THREE.Vector3(), b = new THREE.Vector3();
-  const rayAt = (out, nx, ny) => { out.set(nx, ny, 0.5).unproject(cam).sub(cam.position).normalize(); return out; };
   let t = 0, pop = 0;
   return {
     sprites: Object.values(rows).map((r) => r.sp),
@@ -115,8 +126,6 @@ export function buildPlate(group, cam, P) {
       t += dt; pop = Math.max(0, pop - dt);
       const th = stop ? Math.floor(t * P.fps) / P.fps : t, TAU = Math.PI * 2;
       const u = Math.min(w / 2000, h / 1125); // (the page's unit, as --u)
-      cam.updateMatrixWorld();
-      const fwd = b.set(0, 0, -1).applyQuaternion(cam.quaternion);
       let i = 0;
       for (const [id, r] of Object.entries(rows)) {
         const R = r.R, ph = i++ * 2.1;
@@ -125,12 +134,7 @@ export function buildPlate(group, cam, P) {
           + (id === 'pts' && nums.points ? P.rockPts * Math.sin(th * TAU * 0.6) : 0);
         const popK = id === 'who' && pop > 0 ? 1 + P.pop.size * Math.sin((1 - pop / P.pop.time) * Math.PI) : 1;
         const px = P.at[0] * u + R.x * u, py = P.at[1] * u + (R.y + bob) * u;
-        rayAt(a, (px / w) * 2 - 1, 1 - (py / h) * 2);
-        const d = (cam.near * 2) / a.dot(fwd); // (just past the camera's near plane, at its depth on that ray; a sprite of a fixed size on the page is as big at any depth)
-        r.sp.position.copy(cam.position).addScaledVector(a, d);
-        // its size: R.h page units of the picture's height, measured on the camera's own projection
-        const ndcH = (R.h * u / h) * 2, sy = ndcH / cam.projectionMatrix.elements[5];
-        r.sp.scale.set(sy * (R.w / R.h) * popK, sy * popK, 1);
+        hangOnPage(r.sp, cam, px, py, R.w * u * popK, R.h * u * popK, w, h);
         r.sp.material.rotation = rock;
       }
     },

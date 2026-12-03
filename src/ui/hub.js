@@ -161,5 +161,5 @@ export class Hub {
     U.append(grid, el('p', 'note', 'One skill point a level. Kept for good.'), back);
   }
   // a bought upgrade flashes
-  flash(id) { const e = document.getElementById(id); if (!e) return; e.classList.remove('flash'); void e.offsetWidth; e.classList.add('flash'); }
+  flash(id) { this.flashed = { id, at: performance.now() }; const e = document.getElementById(id); if (!e) return; e.classList.remove('flash'); void e.offsetWidth; e.classList.add('flash'); }
 }

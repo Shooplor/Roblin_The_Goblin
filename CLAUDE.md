@@ -262,6 +262,19 @@ prototypes/<name>/  throwaway experiments, each with a README
 
 ## Decisions
 
+- 2026-12-03, V0.0.0.57 (the designer, on the upgrades' box: "This is drawn on top of everything and the stop motion and
+  crt and shader effects do not apply on it ... fix it"): **THE UPGRADES' BOX IS DRAWN IN THE SHIP'S PICTURE, UNDER THE
+  LOOK**, as the plate is (V0.0.0.51 below): `src/world/upgradesView.js`, `CONFIG.hub.upgradesBox`. The black and yellow
+  sheets, UPGRADES on its tab, the red Q, the cards (to buy, owned, not yet; the goblin heads swelling on the ones to buy;
+  OWNED; the amber flash of one just bought) and the card's box under it are painted into two canvases and hung as
+  sprites before the room's camera; read and painted 12 times a second at most, only when something changed; both ride
+  and rock a hair. **The HTML box stays, unseen (opacity 0): it still takes the mouse and lays everything out** - the
+  painting reads each part's place and state from it, so `.hub-sec.ups` / `.hub-tip` in `src/styles.css` and the
+  painting must change together. The page-hanging is shared (`hangOnPage` in `src/world/plateView.js`). Every number
+  is the programmer's. Test: `tools/smoke-ship.mjs`. Known: the bright yellow and the red Q bloom a little where the
+  work lamp is behind them; the card's box's words are wrapped by the painting, so a long text may break differently
+  from the HTML's; a controller still cannot buy upgrades. Pictures 341, 342, GIF 343 (`tests/screens/upsworld/`).
+
 - 2026-12-03, V0.0.0.55 (published in the V0.0.0.56 build; the designer, with `output/card-concepts/art-direction-and-prompts-v1.txt`: "the upgrade cards
   that will come on the screen after every wave ... the art that will go inside the card, it should be very easy for
   us to replace it, but the 3D model of the card remains the same"; "in the game these cards should come out of some
