@@ -20,13 +20,11 @@ import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import { Palette, Part, saveSoft, blob, rotX, rotZ, mm } from './lib/soft.mjs';
 import { vnoise } from './lib/lowpoly.mjs';
+import { clamp, sstep, mix, steel, inGob } from './lib/scrap.mjs';
 
 const GAME = process.argv.includes('--game');
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const outDir = GAME ? path.join(root, 'assets', 'models') : path.join(root, 'tests', 'screens', 'card', 'model');
-const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
-const sstep = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
-const mix = (a, b, t) => a.map((x, k) => x + (b[k] - x) * t);
 
 // ------------------------------------------------------------------ the measures
 const HW = 0.5, HH = 0.7, R = 0.09;       // half the width, half the height, the corners' roundness
@@ -41,14 +39,6 @@ const artUv = (p) => [(p[0] - ART.x0) / (ART.x1 - ART.x0), (ART.y1 - p[1]) / (AR
 
 // ------------------------------------------------------------------ the painted picture (material `card`)
 const sdCard = (x, y) => { const qx = Math.abs(x) - (HW - R), qy = Math.abs(y) - (HH - R); return Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - R; };
-// painted steel: blue-grey, rusting from its edges, a few scratches (the art direction: wear on the perimeter only)
-function steel(x, y, edge) {
-  const n1 = vnoise(x * 9 + 3, y * 9), n2 = vnoise(x * 38 + 7, y * 38), n3 = vnoise(x * 130, y * 130);
-  let c = mix([88, 108, 130], [112, 134, 156], n1).map((v) => v - 14 * n3);
-  const r = sstep(0, 0.2, (1 - sstep(0, 0.014, edge)) * 0.55 + n2 * 0.62 + n1 * 0.22 - 0.74);
-  if (vnoise((x + y) * 170, (x - y) * 7) > 0.8) c = c.map((v) => v + 20);
-  return mix(c, mix([190, 100, 44], [108, 56, 34], n3 * 0.6 + n2 * 0.4), r);
-}
 const SCREWS = [[1, 1], [-1, 1], [-1, -1], [1, -1]].map(([sx, sy]) => [sx * (HW - R + (R - RIM / 2) * Math.SQRT1_2), sy * (HH - R + (R - RIM / 2) * Math.SQRT1_2)]);
 const SCREW_R = 0.016;
 const FRONT_SCREWS = SCREWS.slice(1); // (the top right corner's is under the tape, as in the concept)
@@ -57,15 +47,6 @@ function paintFront(u, v) {
   const x = u - 0.5, y = HH - v * 2 * HH, d = -sdCard(x, y);
   return shadeScrews(steel(x, y, Math.min(Math.abs(d), Math.abs(d - RIM))), x, y, FRONT_SCREWS);
 }
-// the goblin's head: the game's own (the skill point's: --gob in src/styles.css), its outline and its two eyes
-const bez = (a, b, c, d, n = 8) => Array.from({ length: n }, (_, k) => { const t = (k + 1) / n, s = 1 - t; return [0, 1].map((q) => s * s * s * a[q] + 3 * s * s * t * b[q] + 3 * s * t * t * c[q] + t * t * t * d[q]); });
-const GOB = [
-  [[16, 2.5], ...bez([16, 2.5], [12.5, 2.5], [9.8, 4.6], [9, 7.8]), [0.5, 3.5], [7.4, 14], ...bez([7.4, 14], [8.4, 17.6], [11.6, 20.6], [14.4, 23.2]), [16, 25], [17.6, 23.2], ...bez([17.6, 23.2], [20.4, 20.6], [23.6, 17.6], [24.6, 14]), [31.5, 3.5], [23, 7.8], ...bez([23, 7.8], [22.2, 4.6], [19.5, 2.5], [16, 2.5])],
-  [[10, 11.2], [14.8, 13], [14.2, 15.6], ...bez([14.2, 15.6], [12.2, 15.6], [10.4, 14], [10, 11.2])],
-  [[22, 11.2], [17.2, 13], [17.8, 15.6], ...bez([17.8, 15.6], [19.8, 15.6], [21.6, 14], [22, 11.2])],
-];
-const inPoly = (P, x, y) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) if ((P[i][1] > y) !== (P[j][1] > y) && x < ((P[j][0] - P[i][0]) * (y - P[i][1])) / (P[j][1] - P[i][1]) + P[i][0]) c = !c; return c; };
-const inGob = (gx, gy) => GOB.reduce((s, P) => s !== inPoly(P, gx, gy), false);
 const EMBLEM = { w: 0.66, y: 0.1 }; // the head's width on the back and its middle's height
 function paintBack(u, v) {
   const x = u - 0.5, y = HH - v * 2 * HH, d = -sdCard(x, y); // (u runs to the right of someone looking at the back)

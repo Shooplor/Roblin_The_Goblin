@@ -101,8 +101,6 @@ for (const v of cfg.views || [{}]) {
       bend(m.group, v.turn);
       for (const [n, p] of Object.entries(v.move || {})) by[n]?.position.set(p[0], p[1], p[2]); // (move { part: [x, y, z] }: slides a part)
       for (const n of v.hide || []) if (by[n]) { if (by[n].isMesh) by[n].geometry = new THREE.BufferGeometry(); else by[n].visible = false; } // (a hidden part keeps its children)
-      // tex { material's name: picture }: gives a material its picture (a card's illustration and print: the model brings none)
-      if (v.tex) { const done = {}; for (const [mn, p] of Object.entries(v.tex)) { const t = await new THREE.TextureLoader().loadAsync('/' + p); t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; done[mn] = t; } m.group.traverse((o) => { if (o.isMesh && done[o.material.name]) { o.material = o.material.clone(); o.material.map = done[o.material.name]; } }); }
       for (const a of v.attach || []) {
         const piece = (await load(a.glb)).getObjectByName(a.node);
         bend(piece, a.turn);
@@ -112,9 +110,13 @@ for (const v of cfg.views || [{}]) {
         if (a.mirror) mount.scale.x = -1;
         if (a.scale) mount.scale.multiplyScalar(a.scale); // (scale: the piece bigger or smaller)
         if (a.at) mount.position.set(...a.at); // (where on `to` it goes)
+        if (a.rot) mount.rotation.set(...a.rot); // (rot: turned there)
+        for (const n of a.hide || []) { const o = piece.getObjectByName(n); if (o) o.visible = false; } // (hide: parts of the piece)
         mount.add(piece);
         by[a.to].add(mount);
       }
+      // tex { material's name: picture }: gives a material its picture (a card's illustration and print: the model brings none)
+      if (v.tex) { const done = {}; for (const [mn, p] of Object.entries(v.tex)) { const t = await new THREE.TextureLoader().loadAsync('/' + p); t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; done[mn] = t; } m.group.traverse((o) => { if (o.isMesh && done[o.material.name]) { o.material = o.material.clone(); o.material.map = done[o.material.name]; } }); }
       m.group.position.set(...(v.offset || [0, 0, 0]));
     }
     holder.add(m.group);
