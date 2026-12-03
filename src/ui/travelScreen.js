@@ -11,6 +11,11 @@
 // page, cut to the glass as the camera sees it (place(): src/main.js projects src/ui/travelGlass.data.js) - with
 // A THICK BLUE EDGE along it, and now and then ITS PICTURE JUMPS SIDEWAYS (the glass and its edge stay). What is on it
 // is laid out on the mockup's picture (1000 x 563 units, the traced glass at half) and scaled onto the glass.
+// SINCE V0.0.0.60 THE MODES ARE ON IT TOO (the designer: "do this in the same style as the travel screen since this
+// is also part of the same screen"): a planet picked, its page swaps (the signal stutters) for two cards of cut
+// paper made digital - STORY and ENDLESS, crooked, riding and rocking, pixel goblin skulls for how hard, a pixel
+// padlock on Endless until the Story is won; A and D (or the cursor) bring one forward, E or a click takes it, the
+// red Q goes back to the planets (showModes()).
 // DOM only (src/styles.css: .tscr); its moving parts are posed 12 times a second (update(dt)), like everything.
 import { GLASS } from './travelGlass.data.js';
 const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
@@ -26,13 +31,37 @@ function noise2(x, y) { // (value noise that wraps round the planet every 8)
 }
 // the box round a list of points: [x0, y0, x1, y1]
 const boxOf = (pts) => pts.reduce((b, [x, y]) => [Math.min(b[0], x), Math.min(b[1], y), Math.max(b[2], x), Math.max(b[3], y)], [Infinity, Infinity, -Infinity, -Infinity]);
+// PIXEL PICTURES of the screen (one character a pixel; '.' nothing): a GOBLIN'S SKULL - long ears, slanted eyes,
+// teeth (the skill point's goblin head as bone: the programmer's) - and the padlock. Half of each is written, the
+// other half is its mirror
+const mirror = (rows) => rows.map((r) => r + [...r.slice(0, -1)].reverse().join(''));
+const SKULL = mirror(['#....####', '##..#####', '.########', '..#######', '...######', '...#oo###', '...##ooo#', '...######', '....##o##', '.....####', '.....#.#.']);
+const LOCK = mirror(['..####', '.##...', '.#....', '.#....', '######', '######', '#####k', '####kk', '#####k', '######']);
+// a pixel picture as a canvas, one pixel a pixel (shown blown up, pixelated): col - { '#': its colour, top: the
+// top row's, o / k: the holes' }, with a dark edge all round
+function pixPic(rows, col) {
+  const w = rows[0].length, h = rows.length, c = document.createElement('canvas');
+  c.width = w + 2; c.height = h + 2;
+  const g = c.getContext('2d'), on = (i, j) => (rows[j]?.[i] ?? '.') !== '.';
+  g.fillStyle = '#050a07';
+  for (let j = -1; j <= h; j++) for (let i = -1; i <= w; i++) if (!on(i, j) && (on(i - 1, j) || on(i + 1, j) || on(i, j - 1) || on(i, j + 1))) g.fillRect(i + 1, j + 1, 1, 1);
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+    const ch = rows[j][i]; if (ch === '.') continue;
+    g.fillStyle = ch === '#' ? (j === 0 || !on(i, j - 1) ? col.top : col['#']) : col.o; g.fillRect(i + 1, j + 1, 1, 1);
+  }
+  return c;
+}
+const SKULLS = { lit: { '#': '#ffd21f', top: '#fff3a0', o: '#0b0b0b' }, off: { '#': '#1f5a43', top: '#2c7a5c', o: '#08221a' } };
+const PADLOCK = { '#': '#9a9a8c', top: '#d8d8c8', o: '#0b0b0b' };
+
 const LAID = GLASS.map(([x, y]) => [x * UNIT, y * UNIT]), LAID_BOX = boxOf(LAID); // (the glass in the layout's units)
 
 export class TravelScreen {
   // into: the hub's own box; list: CONFIG.hub.travel.planets.list ({ name, text, at, pix }); K:
   // CONFIG.hub.travel.screen; h: { onPrev(), onNext(), onGo(), onQuit(), onHover() }
+  // h also: onFocus(i) (the cursor over a mode's card), onPick(i) (one taken: a click on it, or E - the one in focus)
   constructor(into, list, K, h) {
-    this.list = list; this.K = K; this.i = -1; this.pad = null; this.open = false;
+    this.list = list; this.K = K; this.i = -1; this.pad = null; this.open = false; this.page = ''; this.modesAt = '';
     this.mode = 'off'; // 'off' | 'on' | 'opening' | 'closing' | 'drop' (the signal is dropping)
     this.seq = null; this.n = 0; this.poseT = 0; this.turn = 0; this.next = K.drop.first; this.errT = 0; this.signal = 87;
     this.jolts = null; this.joltIn = K.jolt.first; this.shift = 0; this.placed = ''; this.map = { s: 1, x: 0, y: 0 };
@@ -42,7 +71,9 @@ export class TravelScreen {
     const fade = (this.fade = el('div', 'tfade')), stage = (this.stage = el('div', 'tstage')), inner = (this.inner = el('div', 'tin'));
     const btn = (cls, html, fn, id) => { const b = el('button', cls, html); b.type = 'button'; b.id = id; b.addEventListener('click', (e) => { e.currentTarget.blur(); fn(); }); b.addEventListener('pointerenter', () => h.onHover?.()); return b; };
     inner.append(el('div', 'tgrid'));
-    inner.append(el('div', 'thead px', 'NAV-COM // DESTINATION<span class="blink">_</span>'));
+    this.head = el('span');
+    const head = el('div', 'thead px'); head.append(this.head, el('span', 'blink', '_'));
+    inner.append(head);
     this.quit = btn('tkey tq px', '<b>Q</b><i>○</i>', () => h.onQuit(), 'travelQuit');
     this.sig = el('div', 'tsig', 'SIGNAL 87%');
     const pl = el('div', 'tpl');
@@ -67,7 +98,36 @@ export class TravelScreen {
     nav.append(this.prev, this.pips, this.nextB);
     this.err = el('div', 'terr px', '<div class="ex">!</div><div><div class="e1">Error 064</div><div class="e2">Scanner malfunctioning</div></div>');
     this.err.hidden = true;
-    inner.append(this.quit, this.sig, pl, this.lead, right, nav, this.err);
+    // (the planets' page, and the modes' page)
+    this.pgPlan = el('div', 'tpg plan'); this.pgPlan.append(pl, this.lead, right, nav, this.err);
+    this.pgModes = el('div', 'tpg modes');
+    this.cards = K.modes.list.map((M, n) => {
+      const b = el('button', 'mcard'); b.type = 'button'; b.id = 'mode-' + M.id; b.dataset.mode = M.id;
+      const s = el('div', 'mc-s'), inn = el('div', 'mc-in px'), pic = el('div', 'mc-pic px'), sk = el('div', 'mc-sk'), tx = el('div', 'mc-tx');
+      pic.append(Object.assign(pixPic(LOCK, PADLOCK), { className: 'mc-lock' }));
+      for (let k = 0; k < 3; k++) { const c = el('i', k < M.skulls ? 'lit' : ''); c.append(pixPic(SKULL, SKULLS.lit), pixPic(SKULL, SKULLS.off)); sk.append(c); }
+      inn.append(pic, sk, tx);
+      s.append(el('div', 'mc-hd', M.name), inn);
+      b.append(el('div', 'mc-back'), s);
+      // (the cursor over it brings it forward - once it has moved from where it stood as the page came up: a cursor left
+      // on E - Travel, where Endless comes up, takes nothing; the browser's own moves after a change do not count)
+      b.addEventListener('pointermove', (e) => {
+        if (this.page !== 'modes') return;
+        if (this.stood && Math.hypot(e.clientX - this.stood[0], e.clientY - this.stood[1]) < 4) return;
+        this.stood = null; h.onFocus?.(n);
+      });
+      b.addEventListener('click', (e) => { e.currentTarget.blur(); h.onPick?.(n); });
+      return { b, tx, M };
+    });
+    const mnav = el('div', 'tnav mnav');
+    this.mPrev = btn('tkey px', '<b>A</b><i>◀</i>', () => h.onPrev(), 'modePrev');
+    this.mPips = el('div', 'tpips', this.cards.map(() => '<i></i>').join(''));
+    this.mNext = btn('tkey px', '<b>D</b><i>▶</i>', () => h.onNext(), 'modeNext');
+    mnav.append(this.mPrev, this.mPips, this.mNext);
+    this.mGo = btn('tgo mgo', '<span class="k1 px"><b>E</b><i>□</i></span><span class="k2 px"></span>', () => h.onPick?.(), 'modeGo');
+    this.mGoTxt = this.mGo.querySelector('.k2');
+    this.pgModes.append(...this.cards.map((c) => c.b), mnav, this.mGo);
+    inner.append(this.quit, this.sig, this.pgPlan, this.pgModes);
     stage.append(inner);
     this.rim = el('canvas', 'trim');
     fade.append(el('div', 'ttint'), stage, this.rim, el('div', 'tlines'));
@@ -75,9 +135,11 @@ export class TravelScreen {
     root.append(fade, this.stat);
     into.append(root);
     this.g = this.canvas.getContext('2d'); this.sg = this.stat.getContext('2d');
+    this.cursor = [-1e4, -1e4]; this.stood = null;
+    window.addEventListener('pointermove', (e) => { this.cursor = [e.clientX, e.clientY]; }, true);
   }
   get on() { return this.mode !== 'off'; }
-  get state() { return { on: this.on, mode: this.mode, i: this.i, open: this.open, err: !this.err.hidden, signal: this.mode === 'drop' ? null : this.signal, pad: !!this.pad, shift: this.shift, scale: this.map.s }; } // (the tests)
+  get state() { return { on: this.on, mode: this.mode, page: this.page, i: this.i, open: this.open, err: !this.err.hidden, signal: this.mode === 'drop' ? null : this.signal, pad: !!this.pad, shift: this.shift, scale: this.map.s }; } // (the tests)
   // where it lies: glass - the traced glass's points as the camera sees them now (page px, in GLASS's order), on a
   // page w x h. The screen is the whole page cut to them; the layout is scaled onto them (its glass on theirs)
   place(glass, w, h) {
@@ -110,10 +172,10 @@ export class TravelScreen {
   }
   // planet i is shown; pad: a controller is in his hands (its signs on the keys); open: a course can be set for it
   show(i, pad, open) {
-    if (pad !== this.pad) { this.pad = pad; this.root.classList.toggle('pad', !!pad); }
-    if (this.mode === 'off') { this.root.hidden = false; this.run(this.K.seq.open, 'opening'); this.next = this.K.drop.first; this.joltIn = this.K.jolt.first; }
+    this.up(pad, 'plan');
     if (i === this.i && open === this.open) return;
     this.i = i; this.open = open; this.hideErr();
+    this.head.textContent = 'NAV-COM // DESTINATION';
     const P = this.list[i], N = this.list.length;
     this.root.classList.toggle('no', !open);
     this.name.textContent = P.name;
@@ -125,12 +187,36 @@ export class TravelScreen {
     [...this.pips.children].forEach((p, k) => p.classList.toggle('on', k === i));
     this.draw();
   }
+  // up, on page ('plan' | 'modes'): it opens if it is off; a page swapped while it is on makes the signal stutter
+  up(pad, page) {
+    if (pad !== this.pad) { this.pad = pad; this.root.classList.toggle('pad', !!pad); }
+    if (this.mode === 'off') { this.root.hidden = false; this.run(this.K.seq.open, 'opening'); this.next = this.K.drop.first; this.joltIn = this.K.jolt.first; }
+    else if (page !== this.page && this.page && this.mode !== 'closing') this.run(this.K.seq.short, 'drop');
+    if (page === this.page) return;
+    this.page = page; this.root.dataset.page = page; this.hideErr(); this.stood = [...this.cursor];
+    this.i = -1; this.modesAt = ''; // (whichever page comes, it is filled anew)
+  }
+  // THE MODES: at - the card in focus; open - can each be taken (Endless: once the Story is won); planet - its name
+  showModes(at, pad, open, planet) {
+    this.up(pad, 'modes');
+    const key = `${at}|${open.join()}|${planet}`;
+    if (key === this.modesAt) return;
+    this.modesAt = key;
+    this.head.textContent = `NAV-COM // ${planet} // MODE`;
+    this.cards.forEach(({ b, tx, M }, n) => {
+      b.classList.toggle('on', n === at); b.classList.toggle('locked', !open[n]);
+      tx.innerHTML = open[n] ? M.text : `<p class="lk">${M.locked}</p>`;
+    });
+    this.mPrev.classList.toggle('off', at === 0); this.mNext.classList.toggle('off', at === this.cards.length - 1);
+    [...this.mPips.children].forEach((p, k) => p.classList.toggle('on', k === at));
+    this.mGo.classList.toggle('locked', !open[at]); this.mGoTxt.textContent = open[at] ? 'Choose' : 'Locked';
+  }
   // gone at once (the ship is left); close(): the signal goes, then it is gone
-  hide() { this.root.hidden = true; this.mode = 'off'; this.i = -1; this.hideErr(); this.stat.style.opacity = 0; this.jolts = null; this.slide(0); }
+  hide() { this.root.hidden = true; this.mode = 'off'; this.i = -1; this.page = ''; this.modesAt = ''; this.hideErr(); this.stat.style.opacity = 0; this.jolts = null; this.slide(0); }
   close() { if (this.mode === 'off' || this.mode === 'closing') return; this.hideErr(); this.run(this.K.seq.close, 'closing'); }
-  // a key was used: it presses in (which: 'prev' | 'next' | 'go' | 'quit'); no: it could not be done - it shakes
+  // a key was used: it presses in (which: 'prev' | 'next' | 'go' | 'quit' | 'card': the mode in focus); no: it could not be done - it shakes
   press(which, no = false) {
-    const b = { prev: this.prev, next: this.nextB, go: this.go, quit: this.quit }[which]; if (!b) return;
+    const M = this.page === 'modes', b = { prev: M ? this.mPrev : this.prev, next: M ? this.mNext : this.nextB, go: M ? this.mGo : this.go, quit: this.quit, card: M && this.cards.find((c) => c.b.classList.contains('on'))?.b }[which]; if (!b) return;
     b.classList.remove('hit', 'no'); void b.offsetWidth; b.classList.add(no ? 'no' : 'hit');
   }
   // E on a planet that cannot be travelled to: the scanner fails (and the signal stutters)

@@ -41,7 +41,7 @@ export const SHIP_WAYS = {
 // over: the planet she is already over (kept in the save: he comes back to a ship that has not moved), -1 none;
 // mode: the mode picked there; free: whether she may travel on from it
 export function createShip(over = -1, mode = null, free = false) {
-  return { state: 'walk', t: 0, warp: -1, arrived: over >= 0, mode: over >= 0 ? mode : null, zoom: 0, swapped: false, planet: 0, over, to: -1, free };
+  return { state: 'walk', t: 0, warp: -1, arrived: over >= 0, mode: over >= 0 ? mode : null, zoom: 0, swapped: false, planet: 0, modeAt: 0, over, to: -1, free };
 }
 
 // May she travel now? Not yet over a planet - or over one whose wave 10 is won
@@ -55,7 +55,7 @@ function go(S, to) {
 
 // The player did something. what: 'use' (E, with the spot he is near: 'chair' | 'hammock' | 'bench' | 'door' | 'engine'),
 // 'back' (Esc, a Back button), 'turn' (A / D at the planets, with [which way: -1 | 1, how many planets there
-// are]: the next or the last one is shown; no further than the ends), 'planet' (the planet shown was picked -
+// are]: the next or the last one is shown; no further than the ends - at the modes the same, the mode in focus: modeAt), 'planet' (the planet shown was picked -
 // with false: it cannot be travelled to), 'mode' (with the mode). Returns true when it changed anything (false: not possible now - the caller plays the deny sound).
 export function shipDo(S, what, arg = null) {
   if (what === 'use') {
@@ -75,12 +75,12 @@ export function shipDo(S, what, arg = null) {
     return false;
   }
   if (what === 'turn') {
-    const to = S.planet + arg[0];
-    if (S.state !== 'planets' || to < 0 || to >= arg[1]) return false;
-    S.planet = to;
+    const at = S.state === 'modes' ? 'modeAt' : 'planet', to = S[at] + arg[0];
+    if ((S.state !== 'planets' && S.state !== 'modes') || to < 0 || to >= arg[1]) return false;
+    S[at] = to;
     return true;
   }
-  if (what === 'planet') return S.state === 'planets' && arg !== false && go(S, 'modes');
+  if (what === 'planet') return S.state === 'planets' && arg !== false && go(S, 'modes') && ((S.modeAt = 0), true); // (the modes: the Story in focus)
   if (what === 'mode') {
     if (S.state !== 'modes' || !go(S, 'fromWindow')) return false;
     S.mode = arg; S.warp = 0; S.arrived = false; S.to = S.planet; S.free = false; // (off she goes: the window shows the light-travel)

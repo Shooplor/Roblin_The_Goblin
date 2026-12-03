@@ -135,7 +135,7 @@ src/
   fx/               the gun's shot (shotFx.js: flash, bolt, trail, where it lands); the cut's crescent of wind (slashFx.js); the holes the enemies break out of (burstFx.js); his blue blood on the screen (screenBlood.js); the teleport's beam (teleportFx.js); particles, decals and the
                     earlier games' combat effects (not wired)
   input/            keyboard, mouse, controller -> abstract actions
-  ui/               the pixel cursor; the travel screen on the cockpit window (travelScreen.js; the glass it fills: travelGlass.data.js); the splash (one button: ENTER SHIP; its save slots are unreached for now), the autosave's floppy disc (floppy.js), the hub, the settings and pause menu, the
+  ui/               the pixel cursor; the travel screen on the cockpit window, the planets and then the modes (travelScreen.js; the glass it fills: travelGlass.data.js); the splash (one button: ENTER SHIP; its save slots are unreached for now), the autosave's floppy disc (floppy.js), the hub, the settings and pause menu, the
                     screen transition, the whole picture's effects (screenFx.js: the old TV off and on, the eyelids), the wave's bar that empties with the kills (waveBar.js), what Roblin says as subtitles (subtitle.js), the mouse's back button (the make of Gaia's Stand's: the base to restyle)
   audio/            sound (Web Audio API): the synthesised sounds, the wind, the music and which track plays where
 assets/             models, images, sounds, music (assets/music/*.ogg) - lowercase_with_underscores names
@@ -269,6 +269,25 @@ prototypes/<name>/  throwaway experiments, each with a README
   commit and push.
 
 ## Decisions
+
+- 2026-12-03, V0.0.0.60 (the designer, on the old CHOOSE MODE windows over the window: "do this in the same style as the
+  travel screen since this is also part of the same screen. The back should be Q again. The mode cards should be
+  selectable with A and D and the skeletons should be in our style. The cards should also be wacky and pixelated as
+  everything else that appears on the screen"): **THE MODES ARE A PAGE OF THE TRAVEL SCREEN.** A planet picked, the
+  screen stays and its page swaps (the signal stutters), its head NAV-COM // KARRA I // MODE: **two cards of the wacky
+  yellow made digital** - STORY and ENDLESS, crooked, a black sheet behind each, riding and rocking in poses; the one in
+  focus grows in three poses and gets a white edge, the other dims; **pixel goblin skulls** for how hard (1 and 3, lit
+  yellow, rocking; the skill point's goblin head as bone, long ears, slanted eyes); Endless grey with a pixel padlock
+  and "Unlocks once you beat Story mode." until the Story is won. **A / D** (the arrows, the controller's arrows, a
+  flick of the stick) or **the cursor moving over a card** bring it forward; **E** (Enter, Square, X), a click on it or
+  on E - Choose takes it - on locked Endless it shakes and says no; **the red Q** (Q, the circle) goes back to the
+  planets; Esc does nothing. Which card is in focus is a rule (`S.modeAt`, `'turn'` in `src/game/ship.js`; the Story
+  each time). **A controller can now choose the mode** (it used to go straight to the Story). The old windows
+  (`fillMode` in `src/ui/splash.js`) are left only for when the room's model does not load. The words are the old
+  windows' stand-ins, now in `CONFIG.hub.travel.screen.modes`; the goblin skull, the layout, the sizes and the
+  pictures' hatching are the programmer's. Known: the cards' pictures are still empty hatched frames (the designer's
+  to paint); the screen is HTML (the look's film is not over it); TEMPORARY L still locks / unlocks Endless there.
+  Pictures 354-356, GIF 357 (`tests/screens/modes-screen/`). Test: `tools/smoke-ship.mjs`, `tools/smoke-menus.mjs`.
 
 - 2026-12-03, V0.0.0.59 (the designer, on the battle's bar: "It should just be a simple bar that says Wave 1 in one row and
   that should be written to the inner part of the bar and the bar should empty as the enemies get killed and it should

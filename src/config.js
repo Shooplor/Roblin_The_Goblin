@@ -4,7 +4,7 @@
 export const CONFIG = {
   title: 'Roblin the Goblin', // working name, from the folder (the designer names the game)
   // the version: bumped with every build (0.0.0.N); shown on the start panel and in the pause menu
-  meta: { version: '0.0.0.59' },
+  meta: { version: '0.0.0.60' },
 
   // ---------------------------------------------------------------- the picture
   render: {
@@ -576,6 +576,17 @@ export const CONFIG = {
         drop: { first: 5, every: [3.5, 7.5], long: 0.4 }, slip: 12, signal: [70, 95],
         edge: { glow: [30, 'rgba(40, 90, 230, 0.28)', 12], band: [15, '#2a5fd8'], line: [5, '#6f9dff'] },
         jolt: { first: 1.2, every: [1.8, 5], size: [8, 24], back: 0.5 }, depthNudge: 10,
+        // modes: THE MODES ON THE SAME SCREEN (V0.0.0.60; the designer, 2026-12-03: "do this in the same style as the
+        // travel screen since this is also part of the same screen. The back should be Q again. The mode cards should
+        // be selectable with A and D and the skeletons should be in our style. The cards should also be wacky and
+        // pixelated") - after a planet is picked its page swaps for this one (the signal stutters as it does); one
+        // card in focus (A / D, the cursor), E or a click takes it, Q back to the planets. list: each mode - id, its
+        // card's name, skulls lit (how hard), its words (STAND-IN words, the programmer's, from docs/concept.md: the
+        // designer writes them; <b> is the screen's yellow), the words while locked. The layout is the programmer's.
+        modes: { list: [
+          { id: 'story', name: 'STORY', skulls: 1, text: 'Roblin stands alone on the red planet. They come from every side, wave after wave. Survive <b>10 waves</b> to beat the Story and unlock Endless.' },
+          { id: 'endless', name: 'ENDLESS', skulls: 3, text: 'No last wave. They keep coming, and there are more of them each time. Survive as many waves as you can.', locked: 'Unlocks once you beat Story mode.' },
+        ] },
         seq: { open: [0.1, 0.5, 0.2, 0.8, 1], close: [0.7, 0.3, 0.5, 0.1, 0], short: [0.5, 0.8, 0.2, 0.9, 1], long: [0.6, 0.25, 0.7, 0.1, 0, 0, 0, 0.3, 0.05, 0.6, 1] } } },
     // WHAT ROBLIN SAYS (the designer's words, 2026-12-03; the designer records the voices - each line's name here is
     // its sound's name to come). A subtitle: text; time - s it stands; after - s before it comes. coffee: over his

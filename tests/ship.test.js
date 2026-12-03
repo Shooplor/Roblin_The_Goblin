@@ -89,6 +89,18 @@ test('ship_planets_oneAtATime_turnedWithAandD_onlyAnOpenOneCanBePicked', () => {
   assert.equal(S.planet, 0, 'the chair again: the first planet again');
 });
 
+test('ship_modes_turnedWithAandD_theStoryFirst_noFurtherThanTheEnds', () => {
+  const S = createShip();
+  shipDo(S, 'use', 'chair'); run(S, T.in + 0.05);
+  shipDo(S, 'planet');
+  assert.equal(S.state, 'modes'); assert.equal(S.modeAt, 0);
+  assert.equal(shipDo(S, 'turn', [-1, 2]), false, 'no further than the first');
+  assert.ok(shipDo(S, 'turn', [1, 2])); assert.equal(S.modeAt, 1); assert.equal(S.planet, 0, 'the planet stays');
+  assert.equal(shipDo(S, 'turn', [1, 2]), false, 'no further than the last');
+  shipDo(S, 'back'); shipDo(S, 'planet');
+  assert.equal(S.modeAt, 0, 'back to the planets and in again: the Story again');
+});
+
 test('ship_planets_backWithNothingPicked_theCameraGoesBack_andSheHasNotTravelled', () => {
   const S = createShip();
   shipDo(S, 'use', 'chair'); run(S, T.in + 0.05);

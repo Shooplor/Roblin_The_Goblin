@@ -424,6 +424,49 @@ body.noUi .hub { visibility: hidden; }
 .tscr .terr .ex + div { padding: 5px 13px 6px 10px; color: #fff; }
 .tscr .terr .e1 { font-family: 'Goblin One', serif; font-size: 15px; line-height: 1.2; }
 .tscr .terr .e2 { font-size: 10px; letter-spacing: 1px; margin-top: 2px; color: #ffe3df; }
+/* THE MODES ON THE SAME SCREEN (V0.0.0.60; src/ui/travelScreen.js showModes()): the planets' page and the modes'
+   page; two cards of yellow cut paper made digital - crooked, a black sheet cut crooked behind each, riding and
+   rocking in poses; the one in focus comes forward (grows in three poses, a white edge), the other dims; pixel goblin
+   skulls lit yellow for how hard; grey with a pixel padlock while locked. Every size is the programmer's */
+.tscr .tpg { position: absolute; inset: 0; }
+.tscr[data-page="plan"] .tpg.modes, .tscr[data-page="modes"] .tpg.plan { display: none; }
+.tscr .mcard { position: absolute; top: 184px; width: 214px; height: 214px; background: none; color: inherit; text-align: left; transform: rotate(var(--r)) scale(0.93); filter: brightness(0.5) saturate(0.6); transition: transform 0.25s steps(3, end), filter 0.17s steps(2, end); }
+.tscr #mode-story { left: 272px; --r: -1.8deg; }
+.tscr #mode-endless { left: 514px; --r: 1.5deg; }
+.tscr .mcard.on { z-index: 2; transform: rotate(calc(var(--r) * 1.6)) scale(1.05); filter: drop-shadow(3px 0 0 #fff) drop-shadow(-3px 0 0 #fff) drop-shadow(0 3px 0 #fff) drop-shadow(0 -3px 0 #fff); }
+.tscr .mcard:focus-visible { outline: none; }
+.tscr .mc-back { position: absolute; inset: 0; background: #050505; clip-path: polygon(0 3%, 52% 0, 100% 4%, 98% 100%, 44% 97%, 2% 100%); transform: translate(7px, 8px); animation: mcBack 2.1s infinite; }
+.tscr .mc-s { position: absolute; inset: 0; display: flex; flex-direction: column; padding: 5px 8px 9px 7px; background: #ffd21f; clip-path: polygon(1% 2%, 40% 0, 99% 1%, 100% 97%, 55% 100%, 0 98%); animation: mcRide 1.9s infinite; }
+.tscr #mode-endless .mc-s { animation-duration: 2.3s; animation-delay: -0.8s; }
+.tscr .mcard.on .mc-s { animation-duration: 0.95s; }
+.tscr .mc-hd { padding: 3px 4px 5px; font-family: 'Goblin One', serif; font-size: 17px; line-height: 1; letter-spacing: 1px; color: #1a1a1a; }
+.tscr .mc-in { flex: 1; position: relative; padding: 6px 7px 0; background: #06130d; }
+.tscr .mc-pic { height: 74px; display: flex; align-items: center; justify-content: center; background: repeating-linear-gradient(135deg, #0d2c20 0 6px, #071a12 6px 12px); }
+.tscr .mc-lock { display: none; width: 52px; height: 48px; image-rendering: pixelated; }
+.tscr .mc-sk { position: relative; margin-top: -13px; display: flex; justify-content: center; gap: 7px; }
+.tscr .mc-sk i { display: block; width: 38px; height: 26px; }
+.tscr .mc-sk canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
+.tscr .mc-sk i canvas + canvas, .tscr .mc-sk i:not(.lit) canvas:first-child { display: none; }
+.tscr .mc-sk i:not(.lit) canvas + canvas { display: block; }
+.tscr .mc-sk i.lit { animation: mcSkull 0.75s steps(1) infinite; }
+.tscr .mc-sk i.lit:nth-child(2) { animation-delay: -0.25s; }
+.tscr .mc-sk i.lit:nth-child(3) { animation-delay: -0.5s; }
+.tscr .mc-tx { margin-top: 5px; font-size: 8px; line-height: 1.5; color: #d8ffe6; }
+.tscr .mc-tx b { font-weight: normal; color: #ffd21f; }
+.tscr .mc-tx .lk { margin: 16px 0 0; text-align: center; color: #8fa89b; }
+.tscr .mcard.locked .mc-s { background: #6b6b60; }
+.tscr .mcard.locked .mc-lock { display: block; }
+.tscr .mcard.locked .mc-sk i canvas:first-child { display: none; }
+.tscr .mcard.locked .mc-sk i canvas + canvas { display: block; }
+.tscr .mcard.locked .mc-sk i { animation: none; }
+.tscr .mcard.hit .mc-s, .tscr .mcard.no .mc-s { animation: none; }
+.tscr .mnav { left: 296px; width: 160px; top: 424px; }
+.tscr .mgo { position: absolute; left: 528px; top: 420px; margin-top: 0; }
+.tscr .mgo.locked .k1 { background: #6b6b60; }
+.tscr .mgo.locked .k2 { color: #9a9a8c; }
+@keyframes mcRide { 0%, 100% { transform: translateY(1px) rotate(-0.5deg); animation-timing-function: steps(11); } 50% { transform: translateY(-3px) rotate(0.6deg); animation-timing-function: steps(11); } }
+@keyframes mcBack { 0%, 100% { transform: translate(7px, 8px) rotate(0.7deg); animation-timing-function: steps(12); } 50% { transform: translate(9px, 6px) rotate(-0.5deg); animation-timing-function: steps(12); } }
+@keyframes mcSkull { 0% { transform: rotate(-6deg); } 33% { transform: rotate(5deg) translateY(-2px); } 66% { transform: rotate(-2deg) translateY(1px); } }
 /* (while the planets are chosen the hub's plate is away: the screen is the whole picture) */
 .hub-side.away { visibility: hidden; }
 

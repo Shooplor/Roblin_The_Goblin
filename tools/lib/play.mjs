@@ -20,21 +20,22 @@ export async function openUpgrades(page) {
   await page.keyboard.press('e');
   await page.waitForFunction(() => window.__game.upgradesOn, null, { timeout: 5000 });
 }
-// the first planet's E - Travel clicked on the travel screen (the planets are up): the modes' windows
+// the first planet's E - Travel clicked on the travel screen (the planets are up): its page swaps for the modes
 export async function pickPlanet(page) {
   await page.waitForFunction(() => window.__game.ship.state === 'planets' && window.__game.ship.screen.mode === 'on' && window.__game.ship.planet === 0, null, { timeout: 5000 });
   await page.click('#planetGo');
-  await page.waitForSelector('#btnStart', { state: 'visible', timeout: 5000 });
+  await page.waitForFunction(() => window.__game.ship.state === 'modes' && window.__game.ship.screen.page === 'modes', null, { timeout: 5000 });
+  await page.waitForSelector('#mode-story', { state: 'visible', timeout: 5000 });
 }
-// the chair's travel up to the modes' windows
+// the chair's travel up to the modes
 export async function openModes(page) {
   await game(page, () => window.__game.debug.shipPut(0, -3.7)); await page.waitForTimeout(150);
   await page.keyboard.press('e');
   await pickPlanet(page);
 }
-// a mode picked (the modes' windows are up), she travels, he goes to the door: the battle, its arrival over
+// a mode's card clicked (the modes are up), she travels, he goes to the door: the battle, its arrival over
 export async function travelAndTeleport(page, mode = 'story') {
-  await page.click(mode === 'endless' ? '#btnEndless' : '#btnStart');
+  await page.click(mode === 'endless' ? '#mode-endless' : '#mode-story');
   await page.waitForFunction(() => window.__game.ship.arrived && window.__game.ship.state === 'walk', null, { timeout: 12000 });
   await game(page, () => window.__game.debug.shipPut(-2.5, 3.3)); await page.waitForTimeout(150);
   await page.keyboard.press('e');

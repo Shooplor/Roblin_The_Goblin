@@ -343,12 +343,33 @@ function goPlanet() {
   // ("Error 064 - Scanner malfunctioning", and he says: "Gotta fix that darn scanner first.")
   if (!open) { travelScreen.scan(); sfx.play('deny'); line = { id: 'scan', t: H.travel.screen.scan }; return; }
   if (!shipDo(ship, 'planet', open)) { sfx.play('deny'); return; }
-  travelScreen.hide(); // (the modes' windows come up in its place)
-  sfx.play('success');
-  // (a controller cannot work the modes' windows: its travel is the Story's)
-  if (byPad) { if (shipDo(ship, 'mode', 'story')) sfx.play('warp'); } else showModes();
+  sfx.play('success'); // (the screen's page swaps for the modes: updateShip)
 }
-const travelScreen = new TravelScreen(hub.root, PLANETS, H.travel.screen, { onPrev: () => turnPlanet(-1), onNext: () => turnPlanet(1), onGo: goPlanet, onQuit: quitPlanets, onHover: () => sfx.play('hover') });
+// THE MODES on the same screen (V0.0.0.60): one card in focus, turned with A / D (or the cursor over it); E, a click
+// on it or on E - Choose takes it - Endless only once the Story is won (else it shakes and says no); Q back to the
+// planets. A controller works it too (its arrows, Square / X, the circle)
+const MODES = H.travel.screen.modes.list;
+const modeOpen = () => MODES.map((m) => m.id !== 'endless' || endlessOpen());
+function turnMode(dir) {
+  const ok = ship.state === 'modes' && shipDo(ship, 'turn', [dir, MODES.length]);
+  sfx.play(ok ? 'ui' : 'deny'); travelScreen.press(dir < 0 ? 'prev' : 'next', !ok);
+}
+function focusMode(i) { if (ship.state === 'modes' && i !== ship.modeAt && shipDo(ship, 'turn', [i - ship.modeAt, MODES.length])) sfx.play('hover'); }
+function pickMode(i = ship.modeAt) {
+  if (ship.state !== 'modes') return;
+  if (i !== ship.modeAt) focusMode(i);
+  if (!modeOpen()[i]) { travelScreen.press('card', true); travelScreen.press('go', true); sfx.play('deny'); return; }
+  if (!shipDo(ship, 'mode', MODES[i].id)) { sfx.play('deny'); return; }
+  travelScreen.press('card'); travelScreen.press('go'); travelScreen.close(); sfx.play('warp'); // (off she goes: the light-travel)
+}
+function modesBack() { if (ship.state === 'modes' && shipDo(ship, 'back')) { travelScreen.press('quit'); sfx.play('ui'); } }
+const travelScreen = new TravelScreen(hub.root, PLANETS, H.travel.screen, {
+  onPrev: () => (ship.state === 'modes' ? turnMode(-1) : turnPlanet(-1)), onNext: () => (ship.state === 'modes' ? turnMode(1) : turnPlanet(1)),
+  onGo: goPlanet, onQuit: () => (ship.state === 'modes' ? modesBack() : quitPlanets()), onHover: () => sfx.play('hover'),
+  onFocus: focusMode, onPick: pickMode,
+});
+// (TEMPORARY, for testing: CONFIG.splash.unlockKey on the modes locks or unlocks Endless, as on the old windows)
+document.addEventListener('keydown', (e) => { if (e.code === CONFIG.splash.unlockKey && !e.repeat && flow.state === 'hub' && ship?.state === 'modes') splash.h.onUnlock(); });
 // where the window's glass is on the page (the travel screen fills it to its edges): the glass traced on the view at
 // the window (src/ui/travelGlass.data.js), each point put once in the room where what it traces is - the frame, the
 // lamp at the top, a side screen, the console (a ray from the camera at the window, in the traced picture's shape,
@@ -654,7 +675,16 @@ function updateShip(dt) {
       else if (dir) turnPlanet(dir);
       else if (input.was('use') || input.pressed.has('Pad0') || input.pressed.has('Enter')) goPlanet();
     }
-    // ('modes': the splash's windows are up and take the clicks and Esc themselves - onMode / onModeBack)
+    else if (was === 'modes') {
+      // the modes, on the same screen: A / D (the arrows, a flick of the left stick) the card in focus; E / Square /
+      // X / Enter takes it; Q / the circle back to the planets
+      const ax = input.pads[0]?.axes[0] || 0, flick = Math.abs(ax) > 0.6 ? Math.sign(ax) : 0;
+      const dir = (input.was('next') ? 1 : 0) - (input.was('prev') ? 1 : 0) || (flick !== stickFlick ? flick : 0);
+      stickFlick = flick;
+      if (input.pressed.has('KeyQ') || input.pressed.has('Pad1')) modesBack();
+      else if (dir) turnMode(dir);
+      else if (input.was('use') || input.pressed.has('Pad0') || input.pressed.has('Enter')) pickMode();
+    }
   }
   for (const e of stepShip(ship, dt, H.travel, H.sleep, TP)) {
     if (e.what === 'arrived') { sfx.play('arrive'); if (profile) { profile.over = ship.over; profile.mode = ship.mode; ship.free = (profile.won || []).includes(ship.over); writeProfile(); } } // (she stays there: kept; back over a won one she may go on)
@@ -663,7 +693,9 @@ function updateShip(dt) {
   }
   if (ship.state !== 'walk') nearSpot = null;
   // the travel screen: up while the planets are chosen (its signal going as Q closes it), the hub's plate away meanwhile
-  if (ship.state === 'planets') { travelScreen.place(glassOnPage(), window.innerWidth, window.innerHeight); travelScreen.show(ship.planet, byPad, planetOpen(ship.planet)); }
+  if (ship.state === 'planets' || ship.state === 'modes') travelScreen.place(glassOnPage(), window.innerWidth, window.innerHeight);
+  if (ship.state === 'planets') travelScreen.show(ship.planet, byPad, planetOpen(ship.planet));
+  else if (ship.state === 'modes') travelScreen.showModes(ship.modeAt, byPad, modeOpen(), PLANETS[ship.planet].name);
   else if (ship.state !== 'fromWindow') travelScreen.hide();
   travelScreen.update(dt, stopNow() ? P.view.stop.fps : 0);
   hub.side.classList.toggle('away', ship.state === 'planets' || ship.state === 'modes' || travelScreen.on);

@@ -105,17 +105,17 @@ await shot('hub-bought');
 await page.keyboard.press('Escape'); await sleep(200);
 check(!(await G(() => window.__game.upgradesOn)) && (await state()) === 'hub', 'Esc puts the upgrades away');
 await openModes(page); await sleep(200);
-check(await page.isVisible('#btnStart') && await page.isVisible('#btnEndless'), 'the chair and the red planet: the two modes');
-check(await page.locator('#btnEndless.locked').count() === 1, 'Endless is locked');
+check(await page.isVisible('#mode-story') && await page.isVisible('#mode-endless'), 'the chair and the red planet: the two modes');
+check(await page.locator('#mode-endless.locked').count() === 1, 'Endless is locked');
 await shot('modes');
-{ const n = (await sounds()).length; await page.click('#btnEndless', { force: true }); await sleep(150); check(await heard('deny', n) && (await state()) === 'hub', 'a click on it: no'); }
+{ const n = (await sounds()).length; await page.click('#mode-endless', { force: true }); await sleep(150); check(await heard('deny', n) && (await state()) === 'hub' && (await G(() => window.__game.ship.state)) === 'modes', 'a click on it: no'); }
 await key(CONFIG.splash.unlockKey); await sleep(150);
-check(await page.locator('#btnEndless.locked').count() === 0, 'the testing key opens it');
+check(await page.locator('#mode-endless.locked').count() === 0, 'the testing key opens it');
 await shot('modes-open');
 await key(CONFIG.splash.unlockKey); await sleep(150);
-check(await page.locator('#btnEndless.locked').count() === 1, 'and locks it again');
-await page.click('#modeBack'); await sleep(150);
-check(!(await page.isVisible('#btnStart')) && (await G(() => window.__game.ship.state)) === 'planets', 'Back: the planets again');
+check(await page.locator('#mode-endless.locked').count() === 1, 'and locks it again');
+await page.keyboard.press('q'); await sleep(250);
+check((await G(() => window.__game.ship.state)) === 'planets', 'Q: the planets again');
 await pickPlanet(page);
 await travelAndTeleport(page); await sleep(300);
 check((await state()) === 'playing' && !(await page.isVisible('#start')) && !(await page.isVisible('#hubUi')), 'Story: the battle, the menus away');
