@@ -27,12 +27,21 @@ await new Promise((r) => server.listen(0, r));
 const three = { ship: { yaw: -0.8, pitch: 0.04 }, cam: { pos: [0, 7.5, 33], look: [0, 0, 0], fov: 30 } };
 const right = { ship: { yaw: -1.0, pitch: 0.04, at: [10.5, -6, -10] }, cam: { pos: [0, 6, 36], look: [0, 0, 0], fov: 30 } };
 const nose = { ship: { yaw: -0.22, pitch: 0.02 }, cam: { pos: [0, 4.5, 27], look: [0, 0.3, 0], fov: 30 } };
+// the splash as the designer described it (2026-12-03): the title, the ship far off under it, one button under the ship
+const far = { ship: { yaw: -0.5, pitch: 0.03 }, cam: { pos: [0, 5, 120], look: [0, 4.2, 0], fov: 30 }, title: 'one' };
 const STILLS = [
+  [229, 'the splash: the ship far off, one button', { ...far }],
+  [231, 'the fly-in, on the way', { ...far, zoom: 0.8 }],
+  [232, 'the fly-in, coming through the window', { ...far, zoom: 1.22 }],
   [222, 'the ship in space', { ...three }],
   [223, 'with the red planet below', { ...three, planet: true }],
   [224, 'the ship to the right, a MOCK of the menu over it', { ...right, title: true }],
   [225, 'the same with the planet', { ...right, planet: true, title: true }],
   [226, 'nose on: where the fly-in would begin', { ...nose, planet: true }],
+];
+const FLY = [ // [number, name, view, how many times slower]
+  [233, 'ENTER SHIP: the fly-in and the fade', { ...far }, 1],
+  [234, 'the same, 4 times slower', { ...far }, 4],
 ];
 const GIFS = [
   [227, 'floating', { ...three }, 20],
@@ -65,6 +74,18 @@ if (gifs) for (const [num, name, view, secs] of GIFS) {
   await page.close();
   const out = path.join(outDir, `splash_${num}_float.gif`);
   execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-framerate', String(FPS), '-i', path.join(dir, '%04d.png'), '-vf', 'split[a][b];[a]palettegen=max_colors=128[p];[b][p]paletteuse=dither=bayer:bayer_scale=4', out]);
+  fs.rmSync(dir, { recursive: true }); console.log('gif', out);
+}
+// the fly-in: a second of the splash standing, the press, the flight, the dark, the interior
+if (gifs) for (const [num, name, view, slow] of FLY) {
+  if (only && !only.includes(num)) continue;
+  const page = await open({ w: 800, h: 450, label: `${num} ${name}`, t: 0, ...view });
+  const dir = path.join(outDir, 'frames' + num); fs.mkdirSync(dir, { recursive: true });
+  const FPS = 25, before = slow > 1 ? 0.4 : 1.2, len = 1.3 + 0.24 + 0.06 + 0.35 + 0.9, n = Math.round((before + len * slow) * FPS);
+  for (let k = 0; k < n; k++) { const t = k / FPS, z = t < before ? null : (t - before) / slow; await page.evaluate(([a, b]) => window.__setTime(a, b), [3 + Math.min(t, before) + (z || 0), z]); await page.screenshot({ path: path.join(dir, String(k).padStart(4, '0') + '.png') }); }
+  await page.close();
+  const out = path.join(outDir, `splash_${num}_fly.gif`);
+  execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-framerate', String(FPS), '-i', path.join(dir, '%04d.png'), '-vf', 'split[a][b];[a]palettegen=max_colors=160[p];[b][p]paletteuse=dither=bayer:bayer_scale=4', out]);
   fs.rmSync(dir, { recursive: true }); console.log('gif', out);
 }
 await browser.close(); server.close();

@@ -1,6 +1,7 @@
 <!doctype html>
 <!-- A STUDY of the splash's picture: Roblin's ship floating in space (driven by tools/render-splash.mjs).
-     ?cfg={ w, h, label, t, ship: { at, yaw, pitch }, cam: { pos, look, fov }, planet: true|false, title: true|false }
+     ?cfg={ w, h, label, t, ship: { at, yaw, pitch }, cam: { pos, look, fov }, planet: true|false, title: true|false | 'one' (the title
+     and only ENTER SHIP under the ship), zoom: seconds since ENTER SHIP was pressed (the fly-in, the fade, the interior) }
      The ship: the study model tests/screens/ship/model/ship.glb (tools/build-ship.mjs); space: src/world/spaceView.js.
      window.__setTime(t) shows it at t seconds (the ship's slow float); window.__ready when drawn. -->
 <meta charset="utf-8">
@@ -15,11 +16,14 @@
   #mock { position: absolute; inset: 0; display: none; font-family: 'Goblin One', serif; color: #efe9dc; text-align: center; }
   #mock .t1 { position: absolute; left: 0; width: 100%; top: 7%; font-size: 13.5vh; letter-spacing: 0.02em; text-shadow: 0 0.5vh 0 #2a1410; }
   #mock .t2 { position: absolute; left: 0; width: 100%; top: 25%; font-size: 6vh; letter-spacing: 0.06em; text-shadow: 0 0.35vh 0 #2a1410; }
+  #dark, #inside { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; pointer-events: none; } #dark { background: #000; }
   #mock .b { position: absolute; left: 50%; width: 22.5vw; margin-left: -11.25vw; height: 6.4vh; border: 2px solid #8a8a94; background: rgba(20, 16, 16, 0.85); font: 2.6vh/6.4vh Consolas, monospace; letter-spacing: 0.2em; }
 </style>
 <canvas id="c"></canvas>
 <div id="mock"><div class="t1">ROBLIN</div><div class="t2">THE GOBLIN</div>
-  <div class="b" style="top: 39%">ENTER SHIP</div><div class="b" style="top: 48%">NEW SURVIVAL</div><div class="b" style="top: 57%">SETTINGS</div><div class="b" style="top: 66%">LEAVE</div></div>
+  <div class="b many" style="top: 39%">ENTER SHIP</div><div class="b many" style="top: 48%">NEW SURVIVAL</div><div class="b many" style="top: 57%">SETTINGS</div><div class="b many" style="top: 66%">LEAVE</div>
+  <div class="b one" style="top: 76%; border-color: #e0a22c; color: #e0a22c">ENTER SHIP</div></div>
+<div id="dark"></div><img id="inside" src="/tests/screens/shipwalk/01-ship.png" alt=""><!-- (a screenshot of the ship's interior as the game shows it now: what the fade opens on) -->
 <div id="label"></div>
 <script type="importmap">
 { "imports": { "three": "/node_modules/three/build/three.module.js", "three/addons/": "/node_modules/three/examples/jsm/" } }
@@ -40,19 +44,27 @@ const W = cfg.w || 1280, H = cfg.h || 720;
 // ---- every number of the scene (the programmer's first guesses; CONFIG.splash.space / .ship when it goes into the game)
 const SUN = [0.55, 0.5, 0.67]; // where the sun's light comes from
 const SPACE = {
-  deep: 0x04050c, high: 0x0a0a1e, nebulaA: 0x4a2260, nebulaB: 0x1a4470, dust: 0x7a3420, band: [0.35, 0.9, -0.25], nebula: 0.9, stars: 1.5, twinkle: 0.35, sun: SUN,
+  deep: 0x020308, high: 0x05050e, nebulaA: 0x4a2260, nebulaB: 0x1a4470, dust: 0x7a3420, band: [0.35, 0.9, -0.25], nebula: 0.45, stars: 1.15, twinkle: 0.35, sun: SUN,
   planet: cfg.planet ? { at: [-70, -235, -220], radius: 130, dark: 0x4a1a10, mid: 0xa8421e, light: 0xe08a4a, air: 0xff7a40, spin: 0.004 } : null,
 };
 const LIGHT = { sun: [0xfff0dc, 2.8], sky: [0x5a5ab0, 0x2a1414, 0.55], rim: [0x7868d8, 1.1, [-0.7, 0.25, -0.65]], bounce: [0xff6a3a, 0.7, [-0.4, -0.8, -0.4]], env: 0.3, exposure: 1.05, bloom: { strength: 0.4, radius: 0.6, threshold: 0.8 } };
 // the float: it rises and sinks, rolls and nods a little, each on its own slow clock
 const FLOAT = { rise: 0.3, riseEvery: 9, roll: 0.022, rollEvery: 13, nod: 0.014, nodEvery: 11, turn: 0.02, turnEvery: 17 };
+// the fly-in (the designer, 2026-12-03: "once we click the button we have this fast zoom in ... towards the ship and
+// inside the cockpit ... a quick fade in, fade out transition effect that brings us to the interior"): time (s) the
+// camera takes from where it stands to inside the cockpit, power (how late it rushes: 1 at once, 2 slow at first; it
+// always slows as it comes in through the window, so the cockpit is seen for a moment), menuOut (s the title and
+// button take to go), darkLead (s before it arrives that the picture begins to go black), dark (s that takes), hold
+// (s it stays black), open (s the interior takes to come out of the black); into / at: where in the SHIP'S model the camera ends and looks
+const ZOOM = { time: 1.3, power: 1.7, menuOut: 0.18, darkLead: 0.06, dark: 0.3, hold: 0.06, open: 0.35, into: [0.95, 5.35, 4.3], at: [1.2, 5.15, 3.6] };
+// (the flight ends beside the pilot's chair, on the way to a screen on the back wall: straight on it ends inside the chair's headrest)
 const MID = [0, 4.6, -1]; // the ship's middle in its own model (it was built standing on the ground)
 
 const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true, preserveDrawingBuffer: true });
 renderer.setPixelRatio(1); renderer.setSize(W, H);
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = LIGHT.exposure;
 const scene = new THREE.Scene();
-const C = cfg.cam || {}, camera = new THREE.PerspectiveCamera(C.fov || 30, W / H, 0.5, 2000);
+const C = cfg.cam || {}, camera = new THREE.PerspectiveCamera(C.fov || 30, W / H, 0.1, 2000);
 camera.position.set(...(C.pos || [0, 8, 34])); camera.lookAt(...(C.look || [0, 0, 0]));
 
 const space = buildSpace(SPACE); scene.add(space.sky); if (space.planet) scene.add(space.planet);
@@ -76,13 +88,27 @@ composer.addPass(new UnrealBloomPass(new THREE.Vector2(W, H), LIGHT.bloom.streng
 composer.addPass(new OutputPass());
 
 const base = float.position.clone(), TAU = Math.PI * 2;
-function draw(t) {
+const P0 = camera.position.clone(), L0 = new THREE.Vector3(...(C.look || [0, 0, 0])), into = new THREE.Vector3(), at = new THREE.Vector3(), look = new THREE.Vector3();
+const mock = document.getElementById('mock'), dark = document.getElementById('dark'), inside = document.getElementById('inside');
+const sm = (x) => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
+// z: seconds since ENTER SHIP was pressed (null: not pressed)
+function fly(z) {
+  if (z == null) { camera.position.copy(P0); camera.lookAt(L0); mock.style.opacity = 1; dark.style.opacity = 0; inside.style.opacity = 0; return; }
+  const u = Math.min(1, z / ZOOM.time), e = sm(u ** ZOOM.power), d0 = ZOOM.time - ZOOM.darkLead, d1 = d0 + ZOOM.dark, o0 = d1 + ZOOM.hold;
+  ship.updateWorldMatrix(true, false); ship.localToWorld(into.set(...ZOOM.into)); ship.localToWorld(at.set(...ZOOM.at));
+  camera.position.lerpVectors(P0, into, e); look.lerpVectors(L0, at, sm(u * 2.5)); camera.lookAt(look);
+  mock.style.opacity = 1 - Math.min(1, z / ZOOM.menuOut);
+  dark.style.opacity = z < o0 ? sm((z - d0) / ZOOM.dark) : 1 - sm((z - o0) / ZOOM.open);
+  inside.style.opacity = z >= d1 ? 1 : 0;
+}
+function draw(t, z = cfg.zoom ?? null) {
   float.position.y = base.y + FLOAT.rise * Math.sin((t / FLOAT.riseEvery) * TAU);
   float.rotation.set(FLOAT.nod * Math.sin((t / FLOAT.nodEvery) * TAU + 1), FLOAT.turn * Math.sin((t / FLOAT.turnEvery) * TAU + 2), FLOAT.roll * Math.sin((t / FLOAT.rollEvery) * TAU));
+  float.updateWorldMatrix(true, true); fly(z);
   space.update(t);
   composer.render();
 }
-if (cfg.title) document.getElementById('mock').style.display = 'block';
+if (cfg.title) { mock.style.display = 'block'; for (const b of mock.querySelectorAll(cfg.title === 'one' ? '.many' : '.one')) b.style.display = 'none'; }
 document.getElementById('label').textContent = cfg.label || '';
 await document.fonts.ready.catch(() => {});
 draw(cfg.t || 0);
