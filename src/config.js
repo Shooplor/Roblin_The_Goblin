@@ -479,7 +479,9 @@ export const CONFIG = {
     // over: m over his feet the subtitle hangs.
     lines: { over: 2.1,
       coffee: { text: 'Mmmm...coffee.', time: 3.0, after: [0.5, 2.0] },
-      travel: { text: 'Yawhhnnn, misfit profits here we come', time: 3.6, after: 0.15 } },
+      travel: { text: 'Yawhhnnn, misfit profits here we come', time: 3.6, after: 0.15 },
+      // stay: E at the chair while the planet she is over is not won yet (over his head, at once)
+      stay: { text: "Naah, I'm already where the money is.", time: 3.0 } },
     // THE FIRST TIME IN THE SHIP (the designer, 2026-12-03: "in the upper left we should just see those wacky yellow
     // rectangles telling the player to: W S A D - to move, E - to interact. Because the player has never been in the
     // hub before"): they stand in the plate's place; each goes when he has done it (moved: walked this many metres;

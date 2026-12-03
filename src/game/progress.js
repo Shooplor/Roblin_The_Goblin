@@ -3,6 +3,8 @@
 // Pure: no DOM; the numbers and the upgrades themselves are in CONFIG.progress.
 //
 // A profile: { version, level, xp, points, skills: [ids], storyWon, games, at (when last written, ms),
+// over (the planet the ship is over: undefined - she has not travelled), mode (the mode picked there), won ([the
+// planets whose wave 10 is won]),
 // thumb (a small picture for its slot's card, or null) }.
 
 export const PROFILE_VERSION = 1;

@@ -144,7 +144,7 @@ check((await walkTo(-3.0, 1.2)) < 0.4 && (await walkTo(-4.2, -0.9)) < 0.4, 'he w
 // ---- the hammock: E - SLEEP
 check((await walkTo(-3.0, 1.2)) < 0.4 && (await walkTo(2.6, 2.5)) < 0.4 && (await walkTo(4.45, 2.4, 0.2)) < 0.45, 'he walks to his hammock, between the crates');
 { const s = await ship();
-  check(s.near === 'hammock' && s.view.prompt === 'hammock', 'near the hammock: its prompt');
+  check(s.near === 'hammock' && s.view.prompt === 'hammock', `near the hammock: its prompt (${s.near}, ${s.view.prompt}, ${(await pos()).x.toFixed(2)} ${(await pos()).z.toFixed(2)})`);
   await shot('prompt-sleep');
   await page.keyboard.press('e');
   await sleep(H.sleep.close * 1000 * 0.75);
@@ -274,11 +274,19 @@ check((await walkTo(0, -1.6, 0.25)) < 0.5 && (await walkTo(-2.5, 3.3)) < 0.4, 'h
   await sleep(1200); await shot('battle');
   check((await G(() => window.__game.programs)) === programs, 'no shader made by the teleport or the battle\'s beginning'); }
 
-// ---- back in the ship: Esc pauses (no run to give up there), and she must travel again
+// ---- back in the ship: Esc pauses (no run to give up there); she is still over the planet - the door works, and
+// the chair: "Naah, I'm already where the money is." (until its wave 10 is won)
 await page.keyboard.press('Escape'); await sleep(200);
 await page.click('#btnAbandonRun'); await sleep(100); await page.click('#btnAbandonRun'); await sleep(700);
 { const s = await ship();
-  check((await state()) === 'hub' && s.state === 'walk' && !s.arrived && s.holding === 'cup', 'Return to hub: the ship, the cup, and she has not travelled'); 
+  check((await state()) === 'hub' && s.state === 'walk' && s.arrived && s.over === 0 && s.holding === 'cup', 'Return to hub: the ship, the cup, and she is still over the red planet');
+  await G(() => window.__game.debug.shipPut(0, -3.7)); await sleep(250);
+  await page.keyboard.press('e'); await sleep(300);
+  check((await ship()).state === 'walk' && (await G(() => window.__game.subtitle))?.id === 'stay', 'E at the chair: he will not go - "Naah, I\'m already where the money is."');
+  await shot('chair-stay');
+  { const p = await G(() => window.__game.planetOpen); check(p && p[0] && !p[1], 'the second planet is not open yet'); }
+  await G(() => window.__game.debug.planetWon(0)); // (as winning wave 10 on it does: tools/smoke-waves.mjs)
+  { const p = await G(() => window.__game.planetOpen); check(p[1] && !p[2] && (await ship()).free, 'its wave 10 won: the second planet opens, she may travel on'); }
   await page.keyboard.press('Escape'); await sleep(250);
   check((await state()) === 'paused' && (await page.isVisible('#btnResume')) && !(await page.isVisible('#btnAbandonRun')) && (await G(() => window.__game.room)).on, 'Esc in the ship: the pause menu over the room, without "Return to hub"');
   await shot('paused-in-ship');
@@ -304,8 +312,9 @@ await G(() => window.__game.debug.shipPut(-4.2, -0.2));
   await sleep(200); await button(15); await sleep(350);
   check((await ship()).planet === 1 && await page.evaluate(() => document.querySelector('.planets').classList.contains('pad')), 'the right arrow: the next planet; the keys shown are its own');
   await shot('planet-pad');
+  await button(15); await sleep(350); // (the second is open now: the third is the locked one)
   await button(2); check((await ship()).state === 'planets', 'Square on a locked one: no');
-  await button(14); await sleep(350);
+  await button(14); await sleep(350); await button(14); await sleep(350);
   check((await ship()).planet === 0, 'the left arrow: back');
   await button(0);
   check((await ship()).mode === 'story' && (await ship()).warp >= 0 && ['modes', 'fromWindow', 'walk'].includes((await ship()).state) && !(await page.isVisible('#btnStart')), 'X: the red planet, the Story - off she goes');

@@ -209,6 +209,8 @@ export function buildShip(hub, H) {
     used() { pUsed = H.prompt.used; },
     // a greyed-out planet was clicked: it shakes its head
     deny(i) { if (planets[i]) planets[i].shake = 0.35; },
+    // planet i can (or cannot) be travelled to: in its colours, or grey (a number given to its shader: none is made)
+    opened(i, yes) { if (planets[i]) planets[i].mat.uniforms.grey.value = yes ? 0 : TP.grey; },
     // where a planet is on the page and how big: [x, y, r] px (w, h: the page's size)
     planetOnPage(i, w, h) {
       const p = planets[i].m;

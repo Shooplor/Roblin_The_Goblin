@@ -18,7 +18,10 @@
 //   tvOff      -> (the battle: src/main.js starts it when the screen is dark; the room is left)
 // Beside the state: S.warp (s of light-travel so far, -1: none), S.arrived (the ship is over the planet: the
 // door's light flashes and the door works), S.mode (the mode picked for the battle), S.zoom (0 the room's own
-// view .. 1 at the window).
+// view .. 1 at the window), S.over (the planet she is over, -1: none yet; S.to: the one she is travelling to),
+// S.free (she may travel on: the planet she is over is won - the designer, 2026-12-03: after the first travel
+// "the character should say 'Naah, I'm already where the money is.'"; "After wave 10 on planet 1 we will make him
+// be able to travel to planet 2").
 //   T: CONFIG.hub.travel { in, out (s the camera takes), warp (s of light-travel) }, Z: CONFIG.hub.sleep
 //   { close, dark, open (s) }, V: CONFIG.teleport { off, dark (s) }
 
@@ -35,9 +38,14 @@ export const SHIP_WAYS = {
   tvOff: [],
 };
 
-export function createShip() {
-  return { state: 'walk', t: 0, warp: -1, arrived: false, mode: null, zoom: 0, swapped: false, planet: 0 };
+// over: the planet she is already over (kept in the save: he comes back to a ship that has not moved), -1 none;
+// mode: the mode picked there; free: whether she may travel on from it
+export function createShip(over = -1, mode = null, free = false) {
+  return { state: 'walk', t: 0, warp: -1, arrived: over >= 0, mode: over >= 0 ? mode : null, zoom: 0, swapped: false, planet: 0, over, to: -1, free };
 }
+
+// May she travel now? Not yet over a planet - or over one whose wave 10 is won
+export const mayTravel = (S) => !S.arrived || S.free;
 
 function go(S, to) {
   if (!SHIP_WAYS[S.state].includes(to)) return false;
@@ -56,7 +64,7 @@ export function shipDo(S, what, arg = null) {
     if (arg === 'bench') return go(S, 'upgrades');
     if (arg === 'engine') return go(S, 'settings');
     if (arg === 'hammock') return go(S, 'sleep');
-    if (arg === 'chair') return spotOpen(S, 'chair') && go(S, 'toWindow') && ((S.planet = 0), true);
+    if (arg === 'chair') return spotOpen(S, 'chair') && mayTravel(S) && go(S, 'toWindow') && ((S.planet = 0), true); // (false where she may not: he says so - src/main.js)
     if (arg === 'door') return S.arrived && go(S, 'tvOff') && ((S.swapped = false), true);
     return false;
   }
@@ -75,7 +83,7 @@ export function shipDo(S, what, arg = null) {
   if (what === 'planet') return S.state === 'planets' && arg !== false && go(S, 'modes');
   if (what === 'mode') {
     if (S.state !== 'modes' || !go(S, 'fromWindow')) return false;
-    S.mode = arg; S.warp = 0; S.arrived = false; // (off she goes: the window shows the light-travel)
+    S.mode = arg; S.warp = 0; S.arrived = false; S.to = S.planet; S.free = false; // (off she goes: the window shows the light-travel)
     return true;
   }
   return false;
@@ -93,7 +101,7 @@ export function stepShip(S, dt, T, Z, V) {
   S.t += dt;
   if (S.warp >= 0 && !S.arrived) {
     S.warp += dt;
-    if (S.warp >= T.warp) { S.arrived = true; events.push({ what: 'arrived' }); }
+    if (S.warp >= T.warp) { S.arrived = true; S.over = S.to; events.push({ what: 'arrived' }); }
   }
   if (S.state === 'toWindow') { S.zoom = ease(Math.min(1, S.t / T.in)); if (S.t >= T.in) { go(S, 'planets'); events.push({ what: 'atWindow' }); } }
   else if (S.state === 'planets' || S.state === 'modes') S.zoom = 1;

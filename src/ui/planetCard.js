@@ -29,10 +29,11 @@ export class PlanetCard {
   }
   get on() { return !this.root.hidden; }
   // planet i is shown; pad: a controller is in his hands (the keys' signs are its own)
-  show(i, pad) {
+  // open: whether a course can be set for it (as the list says, unless the game knows better: a won planet opens the next)
+  show(i, pad, open = this.list[i].open) {
     if (pad !== this.pad) { this.pad = pad; this.root.classList.toggle('pad', !!pad); }
     if (i === this.i && this.on) return;
-    const P = this.list[i], first = this.i < 0 || !this.on;
+    const P = { ...this.list[i], open }, first = this.i < 0 || !this.on;
     this.i = i; this.root.hidden = false;
     this.name.textContent = P.name; this.text.textContent = P.text;
     this.go.hidden = !P.open; this.lock.hidden = !!P.open;

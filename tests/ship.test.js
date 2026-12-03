@@ -3,7 +3,7 @@
 // leaving holes.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { SHIP_STATES, SHIP_WAYS, createShip, shipDo, stepShip, spotOpen, spotNear, lidsAt, keepOffWalls, shipHeight } from '../src/game/ship.js';
+import { SHIP_STATES, SHIP_WAYS, createShip, shipDo, stepShip, mayTravel, spotOpen, spotNear, lidsAt, keepOffWalls, shipHeight } from '../src/game/ship.js';
 import { createEnemies, stepEnemies, spawnEnemy, burstSpot, hurtEnemy, hittable } from '../src/game/enemies.js';
 import { createCombat, stepCombat } from '../src/game/combat.js';
 import { createPlayer } from '../src/game/player.js';
@@ -219,4 +219,28 @@ test('settings_EAtTheEngine_theyAreUpAndBackPutsThemAway', () => {
   assert.equal(shipDo(S, 'use', 'engine'), false, 'E does nothing more while they are up');
   assert.ok(shipDo(S, 'back'));
   assert.equal(S.state, 'walk');
+});
+
+test('ship_afterTheFirstTravel_sheStaysOverHerPlanet_theChairSaysNo_untilItIsWon', () => {
+  // the first travel: to planet 0; she is over it from then on
+  const S = createShip();
+  assert.ok(mayTravel(S), 'never travelled: she may');
+  shipDo(S, 'use', 'chair'); run(S, T.in + 0.05); shipDo(S, 'planet'); shipDo(S, 'mode', 'story');
+  run(S, T.warp + 0.1);
+  assert.ok(S.arrived); assert.equal(S.over, 0);
+  assert.equal(mayTravel(S), false);
+  assert.equal(shipDo(S, 'use', 'chair'), false, 'E at the chair: no (he says so)');
+  assert.equal(S.state, 'walk');
+  assert.ok(shipDo(S, 'use', 'door'), 'the door still works');
+  // he comes back to the ship (a death): she has not moved, the door works at once, the chair still says no
+  const B2 = createShip(0, 'story', false);
+  assert.ok(B2.arrived && B2.over === 0 && B2.mode === 'story' && spotOpen(B2, 'door'));
+  assert.equal(shipDo(B2, 'use', 'chair'), false);
+  // planet 0 won: she may travel on - to planet 1
+  const W = createShip(0, 'story', true);
+  assert.ok(shipDo(W, 'use', 'chair')); run(W, T.in + 0.05);
+  assert.ok(shipDo(W, 'turn', [1, 4])); shipDo(W, 'planet'); shipDo(W, 'mode', 'story');
+  assert.equal(W.free, false, 'off to a new planet: not won there');
+  run(W, T.warp + 0.1);
+  assert.equal(W.over, 1); assert.equal(shipDo(W, 'use', 'chair'), false);
 });

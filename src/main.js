@@ -24,7 +24,7 @@ import { createCombat, stepCombat } from './game/combat.js';
 import { createEnemies, stepEnemies } from './game/enemies.js';
 import { createLoot, dropGem, stepLoot } from './game/loot.js';
 import { flyAt } from './game/enter.js';
-import { createShip, shipDo, stepShip, spotOpen, spotNear, lidsAt, keepOffWalls, shipHeight } from './game/ship.js';
+import { createShip, shipDo, stepShip, mayTravel, spotOpen, spotNear, lidsAt, keepOffWalls, shipHeight } from './game/ship.js';
 import { createRng } from './core/rng.js';
 import { createGround, keepOff } from './game/ground.js';
 import { Input } from './input/input.js';
@@ -314,13 +314,15 @@ const hub = new Hub({
 // The planets at the window, one at a time (src/ui/planetCard.js: the shown one's name and words, A / D, E):
 // turned to the last or the next; the shown one picked - if a course can be set for it
 const PLANETS = H.travel.planets.list;
+// can a course be set for planet i? The open ones - and the next after each planet whose wave 10 is won (profile.won)
+const planetOpen = (i) => !!PLANETS[i]?.open || (profile?.won || []).includes(i - 1);
 function turnPlanet(dir) {
   const ok = ship.state === 'planets' && shipDo(ship, 'turn', [dir, PLANETS.length]);
   sfx.play(ok ? 'ui' : 'deny'); planetCard.press(dir < 0 ? 'prev' : 'next', !ok);
 }
 function goPlanet() {
   if (ship.state !== 'planets') return;
-  const open = PLANETS[ship.planet].open;
+  const open = planetOpen(ship.planet);
   planetCard.press('go', !open);
   if (!shipDo(ship, 'planet', open)) { shipView.deny(ship.planet); sfx.play('deny'); return; }
   sfx.play('success');
@@ -331,7 +333,10 @@ const planetCard = new PlanetCard(hub.root, PLANETS, { onPrev: () => turnPlanet(
 // The hub: Roblin in his ship, a cup of coffee in his hand; his plate over it
 function goHub() {
   newRun();
-  ship = createShip(); nearSpot = null; hotPlanet = -1; screenFx.tv(0); screenFx.lids(0);
+  // (she is where he left her: over the planet she last travelled to - free to go on once its wave 10 is won)
+  ship = createShip(profile?.over ?? -1, profile?.mode ?? null, (profile?.won || []).includes(profile?.over));
+  PLANETS.forEach((_, i) => shipView?.opened(i, planetOpen(i)));
+  nearSpot = null; hotPlanet = -1; screenFx.tv(0); screenFx.lids(0);
   if (hubView) { player.x = H.stand[0]; player.z = H.stand[1]; player.yaw = player.legYaw = H.face; hubY = shipHeight(player.x, player.z, H.walk.steps); hubView.zoom(0); }
   // ("Mmmm...coffee." as the ship's inside comes up - later when it comes up from under the splash's black)
   subtitle.clear(); line = hubView ? { id: 'coffee', t: H.lines.coffee.after[entering ? 1 : 0] } : null; walked = 0;
@@ -514,7 +519,10 @@ function endRun() {
   if (profile) {
     gainFrom = { level: profile.level, xp: profile.xp, points: profile.points };
     addXp(CONFIG, profile, tally.kills * CONFIG.progress.xp.kill + waves.cleared * CONFIG.progress.xp.wave);
-    if (won) profile.storyWon = true; // (Endless is open from now on)
+    if (won) {
+      profile.storyWon = true; // (Endless is open from now on)
+      if (profile.over >= 0 && !(profile.won ||= []).includes(profile.over)) profile.won.push(profile.over); // (this planet is won: the next opens, she may travel on)
+    }
     profile.gems = (profile.gems || 0) + loot.got; loot.got = 0; // (the gems taken are kept, as in leaveRun)
   }
   goHub();
@@ -555,7 +563,8 @@ function updateShip(dt) {
         else if (near === 'chair') sfx.play('travel');
         else if (near === 'door') { sfx.play('tvOff'); hub.hide(); }
         else if (near === 'engine') menus.settingsFromShip(); // (the settings' place in the ship)
-      } else if (!near) sfx.play('deny');
+      } else if (near === 'chair' && !mayTravel(ship)) { shipView.used(); line = null; sayNow('stay'); } // ("Naah, I'm already where the money is.")
+      else if (!near) sfx.play('deny');
     } else if (input.was('pause')) { pausedFrom = 'hub'; flow.go('paused'); sfx.play('pause'); return; }
   } else {
     movePlayer(player, 0, 0, null, dt, PH, ROOM, HAXES); // (he comes to a stand)
@@ -576,14 +585,14 @@ function updateShip(dt) {
     // ('modes': the splash's windows are up and take the clicks and Esc themselves - onMode / onModeBack)
   }
   for (const e of stepShip(ship, dt, H.travel, H.sleep, TP)) {
-    if (e.what === 'arrived') sfx.play('arrive');
+    if (e.what === 'arrived') { sfx.play('arrive'); if (profile) { profile.over = ship.over; profile.mode = ship.mode; ship.free = (profile.won || []).includes(ship.over); writeProfile(); } } // (she stays there: kept; back over a won one she may go on)
     else if (e.what === 'atWindow') line = { id: 'travel', t: H.lines.travel.after };
     else if (e.what === 'dark') { startRun(ship.mode || 'story', true); return; } // (under the dark: the planet)
   }
   if (ship.state !== 'planets') hotPlanet = -1;
   if (ship.state !== 'walk') nearSpot = null;
   canvas.style.cursor = hotPlanet >= 0 ? 'var(--cursor-hand, pointer)' : '';
-  if (ship.state === 'planets') planetCard.show(ship.planet, byPad); else planetCard.hide();
+  if (ship.state === 'planets') planetCard.show(ship.planet, byPad, planetOpen(ship.planet)); else planetCard.hide();
   hub.upgrades(ship.state === 'upgrades');
   hub.teach(taught && { move: !taught.move, use: !taught.use }, byPad);
   hubView.zoom(ship.zoom);
@@ -613,7 +622,7 @@ function drawShip(dt) {
   hubView.shake(sx, sy, roomNow.warp * K.roll * Math.sin(ph * 0.81 + 4));
   hub.root.style.transform = a ? `translate(${(-sx * hgt).toFixed(1)}px, ${(sy * hgt).toFixed(1)}px)` : '';
   // the subtitle: over his head - or, at the window (he is out of the picture there), low in the middle
-  if (subtitle.state.id === 'coffee') { head.set(player.x, hubY + H.lines.over, player.z).project(hubView.camera); subtitle.at(((head.x + 1) / 2) * window.innerWidth, ((1 - head.y) / 2) * hgt); }
+  if (subtitle.state.id === 'coffee' || subtitle.state.id === 'stay') { head.set(player.x, hubY + H.lines.over, player.z).project(hubView.camera); subtitle.at(((head.x + 1) / 2) * window.innerWidth, ((1 - head.y) / 2) * hgt); }
   else if (subtitle.state.id) subtitle.at(window.innerWidth / 2, hgt * 0.93);
 }
 const head = new THREE.Vector3();
@@ -910,7 +919,7 @@ if (DEBUG) {
     // the ship: what it is doing, the spot he is near, what the room's added parts show, the screen's effects,
     // the arrival, the holes
     get ship() { return { ...ship, near: nearSpot, pad: byPad, hot: hotPlanet, y: hubY, holding: playerView.holding?.() ?? null, view: shipView?.state ?? null }; },
-    get screenFx() { return screenFx.state; }, get subtitle() { return subtitle.state; }, get teaching() { return hub.teaching; },
+    get screenFx() { return screenFx.state; }, get subtitle() { return subtitle.state; }, get planetOpen() { return PLANETS.map((_, i) => planetOpen(i)); }, get teaching() { return hub.teaching; },
     // the splash: is the ship in space what is drawn, where the camera is on its way in, how black the picture is; the autosave's floppy
     get splash() { return { on: spaceOn, shown, entering: entering && { ...entering }, dark: Number(enterDark.style.opacity || 0), menu: Number(splash.main.style.opacity || 1), title: { ...splash.signal.state }, view: splashView && { ...splashView.state, dist: splashView.dist } }; },
     get floppy() { return floppy.state; }, get musicFar() { return sfx.musicFarK ?? 0; },
@@ -963,7 +972,9 @@ if (DEBUG) {
       battle(mode = 'story') { startRun(mode); },
       // the ship: he is stood at (x, z); she has travelled already (the door works)
       shipPut(x, z) { player.x = x; player.z = z; hubY = shipHeight(x, z, H.walk.steps); },
-      shipArrive(mode = 'story') { ship.mode = mode; ship.warp = H.travel.warp; ship.arrived = true; },
+      shipArrive(mode = 'story') { ship.mode = mode; ship.warp = H.travel.warp; ship.arrived = true; ship.over = ship.to = 0; },
+      // planet i's wave 10 is won (as the Story's win does it): the next opens; she may travel on if she is over it
+      planetWon(i = 0) { if (!profile) return; if (!(profile.won ||= []).includes(i)) profile.won.push(i); if (ship.over === i) ship.free = true; PLANETS.forEach((_, j) => shipView?.opened(j, planetOpen(j))); },
     },
   };
 }
