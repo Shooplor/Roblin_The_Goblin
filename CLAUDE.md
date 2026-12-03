@@ -110,14 +110,14 @@ src/
   config.js         ALL tuning numbers (camera, player, floor, colours, timings)
   core/             math, seeded RNG, timeline (scripted sequences), pixel font
   game/             game logic and state (no DOM, no rendering): flow, the ship he walks through (ship.js), the camera, the player
-                    (its two halves), combat (the gun, the melee swing), enemies (their coming, walking and biting), waves (waves.js: how many come when), loot (the gems they drop), ground
+                    (its two halves), combat (the gun, the melee swing), enemies (their coming, walking and biting), waves (waves.js: how many come when), loot (the gems they drop), draft (draft.js: the upgrade cards after a wave), ground
                     (heights, what stands in the way),
                     gait (walk / run), grid (who is near), paths (A* round obstacles)
   render/           model loader, static-matrix speed-up, a skinned figure baked into one object (oneSkin.js), a figure of rigid parts and its clips baked into one object
                     drawn many times in one draw (horde.js: the enemies), the old game's crowd.js (not used),
                     the PS1 shader (off), the look over the picture (looks.js: Scorched on film, darker edges with the colours apart)
   world/            what is drawn: the ground painted into one picture at boot (landPaint.js); the splash's ship in space (splashView.js, spaceView.js, the wreckage drifting past: wreckView.js), the hub's room (hubView.js; its lamps: hubLights.data.js, written by its builder; what the walkable ship adds - prompts, steam, planets, the window, the door's light: shipView.js), the map (arena.js; its rocks' and bones' shapes: props.js), Roblin (roblinView.js; playerView.js is the stand-in
-                    of blocks, used only if his model does not load), the gems they drop and their light paths (gemView.js), the Gem Gnawers (gnawerView.js; fightView.js is the
+                    of blocks, used only if his model does not load), the gems they drop and their light paths (gemView.js), the crate and the upgrade cards after a wave (draftView.js), the Gem Gnawers (gnawerView.js; fightView.js is the
                     stand-in enemies, used only if their model does not load)
   fx/               the gun's shot (shotFx.js: flash, bolt, trail, where it lands); the cut's crescent of wind (slashFx.js); the holes the enemies break out of (burstFx.js); his blue blood on the screen (screenBlood.js); the teleport's beam (teleportFx.js); particles, decals and the
                     earlier games' combat effects (not wired)
@@ -256,6 +256,39 @@ prototypes/<name>/  throwaway experiments, each with a README
   commit and push.
 
 ## Decisions
+
+- 2026-12-03, V0.0.0.55 (the designer, with `output/card-concepts/art-direction-and-prompts-v1.txt`: "the upgrade cards
+  that will come on the screen after every wave ... the art that will go inside the card, it should be very easy for
+  us to replace it, but the 3D model of the card remains the same"; "in the game these cards should come out of some
+  box which is 3D modeled in the same setting"; the card's shape and clips and the crate's shape and opening approved
+  as studies; then "Yes, placeholders"): **AFTER EVERY WAVE A SCRAP CRATE OPENS AND THREE UPGRADE CARDS FLY OUT OF
+  IT; ONE IS CHOSEN AND LASTS FOR THIS RUN.**
+  (1) **The models:** `tools/build-card.mjs --game` -> `assets/models/card.glb` (one model for every card) and
+  `tools/build-crate.mjs --game` -> `crate.glb`, their painted pictures beside them as 1024 / 1280 px JPEGs (parts
+  and clips: `assets/models/README.md`).
+  (2) **A card's art is replaced without touching the model:** its illustration is one picture file, 4:3
+  (`assets/cards/<name>.jpg`, named in `CONFIG.models.card.textures`); its title, words, category and tag are text
+  in `CONFIG.draft.cards`, painted onto the card's face by the game (`paintPrint` in `src/world/draftView.js`).
+  (3) **The rules** are `src/game/draft.js` (pure, `tests/draft.test.js`): none -> opening -> choose -> picked ->
+  away -> none. `CONFIG.draft.after` (1 s) after a wave's last death the crate comes; **the fight stands still**
+  while it is up (no time limit); the mouse lifts the card it is over, A / D / the arrows / the controller's arrows
+  turn from card to card, **a click on a card, or E / Enter / the controller's X or Square on the one in focus,
+  takes it**; Esc still pauses. Not after the Story's last wave.
+  (4) **Drawn** by `src/world/draftView.js`: a scene of its own with its own camera and lights, drawn over the
+  battle's picture by a pass right after the world's (under the bloom and the look), a dark sheet behind it; the
+  crate's `release` clip carries the cards (they hang on its `slot_0..2`), then each card plays `focus` / `hover` /
+  `choose` / `drop`; all on the held clock (12 poses), the camera smooth. Made at boot, drawn once behind the cover:
+  no shader in play. Three synthesised sounds (`crate`, `cards`, `card`).
+  **PLACEHOLDERS, the programmer's, NOT the designer's:** the three cards are the concept's and **the same three
+  every wave** - **HOT SHOT** +20% gun damage and **CHITIN GUARD** 15% less damage taken work and add up when taken
+  again; **SCRAP DASH DOES NOTHING YET** (the dash needs its own design: button, distance, what it does to enemies);
+  their illustrations are cut out of the concept picture; that the fight stands still, the 1 s, no time limit, that
+  nothing can be skipped, every number in `CONFIG.draft`, the lettering (Black Ops One, Trebuchet), the lights.
+  Test: `tools/smoke-draft.mjs` (the tests' other games get no cards unless `window.__draft`). Pictures 342-345,
+  GIF 346 (`tests/screens/draft/`). Known / not built: no heading over the cards ("CHOOSE AN UPGRADE" in the
+  concept), no amber sparks; the crate simply comes up from below; the machete gets nothing from HOT SHOT; the
+  wave's bar (HTML) stays bright over the dimmed picture; the heat's shimmer of the look goes over the cards too;
+  a controller's stick does not turn the cards (its arrows do); not tried on a controller by hand.
 
 - 2026-12-03, V0.0.0.52 (the designer: "The zoom in of the camera going towards the ship is not with stop motion it is
   too smooth. Talking about after clicking the enter ship button"): **THE FLY-IN'S CAMERA IS IN STOP-MOTION** - where

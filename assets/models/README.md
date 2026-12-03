@@ -110,6 +110,27 @@ brighter than its corners. Seeded: the same five every build. The game makes one
 about its middle (`src/world/gemView.js`). The study's pictures: `node tools/build-gem.mjs` then
 `node tools/render-study.mjs gem 1 --gif`.
 
+## card.glb - the upgrade card (`tools/build-card.mjs --game`; in the game since V0.0.0.55)
+
+The designer's direction: `output/card-concepts/art-direction-and-prompts-v1.txt`. ONE model for every card: 1 wide,
+1.4 high, its middle at the origin, its front to +z. Root `card`; under it `card_back`, `card_frame`, `card_print`,
+`card_art`, `card_badge`, `card_tag`, `card_glow` (the amber edge, shown in focus), `card_check` (the tick, its joint
+at the bottom's middle). Materials: `card` (the painted steel, back and tape: `card_texture.jpg`), `print` (ONE
+picture over the whole front - title, words, the badge's and the tag's colours; u = x + 0.5, v = (0.7 - y) / 1.4;
+the game paints it on a canvas from `CONFIG.draft.cards`), `art` (the illustration's window, 4:3, its own 0..1
+picture: `assets/cards/<name>.jpg`), `glow`. Clips: `deal` 0.6 s (not used by the game: the crate deals them),
+`focus` 0.25 s (at 0 s: the card at rest, glow and tick away), `hover` 1.6 s (a loop, from focus's end), `choose`
+0.5 s, `drop` 0.45 s. The glow and the tick are hidden by a scale of 0.001 inside the clips; at rest both show.
+
+## crate.glb - the scrap crate the cards come out of (`tools/build-crate.mjs --game`; in the game since V0.0.0.55)
+
+The designer's concept: `output/card-concepts/scrap-card-crate-v2-emblem.png`. 2.2 wide, 1.6 deep, 1.75 high (in
+card widths), standing on y = 0, its front to +z. Root `crate`; `crate_body`, `crate_lid` (its joint is the hinge),
+`crate_light` (on the lid, material `glow`), `crate_latch`, and three empty joints `slot_0`, `slot_1`, `slot_2` - **a
+card is hung on each** (the game: `src/world/draftView.js`). Materials `crate` (`crate_texture.jpg`), `glow`. One
+clip, `release` 1.75 s: the latch falls, the lid swings back, the slots rise out one after the other and fan into
+a row (x -1.3 / 0 / 1.3, y 3.2, z 0.75), turning the cards' faces to the front.
+
 ## Made in code, not in a file (V0.0.0.30)
 
 Small things the walkable ship needed, built at boot (no `.glb`, no builder to run):
