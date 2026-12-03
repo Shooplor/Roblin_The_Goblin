@@ -326,9 +326,22 @@ G('ramp', (p) => {
   p.place(a, rotX(TILT), HINGE);
 }, { at: HINGE });
 
-// ---- the four legs, each on its hinge at the hull
+// ---- the four legs, each on its hinge at the hull. FOLDED (the designer, 2026-12-03: "Fold the legs" - the ship
+// floats in space): each lies flat along the belly, pointing to the ship's middle, its pad's sole out, over a dark
+// well plate (--legs-down: standing on them, as in the concept)
+const FOLDED = !process.argv.includes('--legs-down');
 for (const [name, s, z] of [['leg_fl', 1, 3.6], ['leg_fr', -1, 3.6], ['leg_bl', 1, -3.5], ['leg_br', -1, -3.5]]) {
   const hip = lift(SZ(2.5 * s, z), -0.15);
+  if (FOLDED) { G(name, (p) => {
+    const d = z > 0 ? -1 : 1, A = 2.74 * s, knee = H(A, z + d * 1.25, 0.34), ankle = H(A, z + d * 2.15, 0.32), ft = SZ(A, z + d * 2.75);
+    const well = (u, v) => SZ(A + lerp(-0.2, 0.2, u), z + d * lerp(0.3, 3.6, v)); plate(p, well, 0.08, C.dark, { nu: 6, nv: 10 });
+    box(p, hip, [0.62, 0.5, 0.66], C.dark, { e: 0.3 });
+    beam(p, hip, knee, 0.3, 0.3, C.plate, 0.3);
+    { const M = mount(knee); box(p, knee, [0.44, 0.36, 0.48], C.rib, { e: 0.35, M }); cyl(p, add(knee, mv(M, [-0.56, 0, 0])), 0.2, 1.12, C.dark, { M: mm(M, rotZ(-PI / 2)), nu: 12 }); }
+    beam(p, knee, ankle, 0.24, 0.26, C.plate2, 0.3);
+    { const M = mm(mount(ft), rotX(PI)), c = lift(ft, 0.52); box(p, lift(ft, 0.3), [0.5, 0.2, 0.6], C.plate, { e: 0.35, M }); const fv = p.count, fi = p.idx.length; lathe(p, c, [[0, 0], [0.92, 0], [0.98, 0.06], [0.72, 0.36], [0.6, 0.4], [0, 0.4]], C.rib, { nu: 4, zs: 1.12, M: mm(M, rotY(PI / 4)) }); p.faceOut(fv, fi, lift(ft, 0.32)); }
+    for (const v of [0.45, 0.75]) { const q = SZ(A, z + d * lerp(0.3, 3.6, v) - d * 0.2), M = mount(q); box(p, lift(q, 0.3), [0.5, 0.36, 0.09], C.dark, { e: 0.3, M }); } // the clamps that hold it up
+  }, { at: hip }); continue; }
   G(name, (p) => {
     const knee = [hip[0] + 0.75 * s, 1.35, z + 0.1], ankle = [knee[0] + 0.1 * s, 0.5, z];
     box(p, hip, [0.62, 0.5, 0.66], C.dark, { e: 0.3 });
@@ -361,10 +374,10 @@ if (!GAME) {
     '21_rear': { w: 1400, h: 900, views: [['2 the rear, the ramp closed', PI - 0.62, far({ dist: 40, pitch: 0.3, offset: [0, 0, 3.5] })]] },
     '22_sides': { w: 900, h: 600, views: [['3 front', 0, far({ dist: 34, pitch: 0.05 })], ['4 back', PI, far({ dist: 34, pitch: 0.05 })]] },
     '23_sides': { w: 900, h: 600, views: [['5 left side (pod, cargo)', -PI / 2, far({ dist: 44, pitch: 0.03, offset: [0, 0, 3] })], ['6 right side', PI / 2, far({ dist: 44, pitch: 0.03, offset: [0, 0, 3] })]] },
-    '24_above': { w: 900, h: 700, views: [['7 from above', 0, far({ pitch: 1.35, dist: 50, offset: [0, 0, 3] })], ['8 from below, front', -0.5, far({ pitch: -0.4, dist: 38 })]] },
+    '24_above': { w: 900, h: 700, views: [['7 from above', 0, far({ pitch: 1.35, dist: 50, offset: [0, 0, 3] })], ['8 from below: the folded legs', -0.5, far({ pitch: -0.4, dist: 38 })]] },
     '25_close': { w: 800, h: 640, views: [['9 the window and the cockpit', -0.25, at(0, 4.9, 6, { dist: 15, pitch: 0.1 })], ['10 the nose', 0.45, at(0, 3.4, 6, { dist: 17, pitch: 0.05 })], ['11 pod and cargo', -1.15, at(4.2, 3.7, 0.5, { dist: 15 })]] },
     '26_close': { w: 800, h: 640, views: [['12 the roof', -0.6, at(0, 7, 0, { dist: 17, pitch: 0.6, order: 'XYZ' })], ['13 an engine', PI - 1.0, at(3.5, 4, -6.5, { dist: 15, pitch: 0.2 })], ['14 the ramp closed over the door', PI + 0.3, at(0, 3, -8.5, { dist: 17, pitch: 0.2 })]] },
-    '27_window': { w: 1000, h: 700, views: [['15 flying in: at the window', 0, at(0, 5.1, 6.6, { dist: 9, pitch: 0.04 })], ['16 a front leg', -0.9, at(3.4, 1.5, 3.6, { dist: 11, pitch: 0.1 })]] },
+    '27_window': { w: 1000, h: 700, views: [['15 flying in: at the window', 0, at(0, 5.1, 6.6, { dist: 9, pitch: 0.04 })], ['16 a folded front leg', -0.9, at(2.6, 2.2, 2.2, { dist: 12, pitch: -0.3 })]] },
     turn: { w: 900, h: 640, nums: [17, 18], more: [far({ dist: 42, pitch: 0.2, offset: [0, 0, 3] }), far({ dist: 46, pitch: 0.7, offset: [0, 0, 3] })], labels: ['turning', 'turning, from above'] },
   };
   fs.writeFileSync(path.join(outDir, 'views.json'), JSON.stringify(views, null, 1));
