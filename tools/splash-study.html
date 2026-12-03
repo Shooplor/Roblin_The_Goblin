@@ -1,0 +1,92 @@
+<!doctype html>
+<!-- A STUDY of the splash's picture: Roblin's ship floating in space (driven by tools/render-splash.mjs).
+     ?cfg={ w, h, label, t, ship: { at, yaw, pitch }, cam: { pos, look, fov }, planet: true|false, title: true|false }
+     The ship: the study model tests/screens/ship/model/ship.glb (tools/build-ship.mjs); space: src/world/spaceView.js.
+     window.__setTime(t) shows it at t seconds (the ship's slow float); window.__ready when drawn. -->
+<meta charset="utf-8">
+<title>Splash study</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Goblin+One&display=block" rel="stylesheet">
+<style>
+  body { margin: 0; background: #000; color: #e8e4da; font: 15px/1.2 Consolas, monospace; overflow: hidden; }
+  canvas { display: block; }
+  #label { position: absolute; left: 12px; bottom: 10px; letter-spacing: 0.14em; text-transform: uppercase; text-shadow: 0 0 4px #000, 0 0 4px #000; }
+  /* a MOCK of the splash's title and buttons, only to judge where the ship can be: not the game's own menu */
+  #mock { position: absolute; inset: 0; display: none; font-family: 'Goblin One', serif; color: #efe9dc; text-align: center; }
+  #mock .t1 { position: absolute; left: 0; width: 100%; top: 7%; font-size: 13.5vh; letter-spacing: 0.02em; text-shadow: 0 0.5vh 0 #2a1410; }
+  #mock .t2 { position: absolute; left: 0; width: 100%; top: 25%; font-size: 6vh; letter-spacing: 0.06em; text-shadow: 0 0.35vh 0 #2a1410; }
+  #mock .b { position: absolute; left: 50%; width: 22.5vw; margin-left: -11.25vw; height: 6.4vh; border: 2px solid #8a8a94; background: rgba(20, 16, 16, 0.85); font: 2.6vh/6.4vh Consolas, monospace; letter-spacing: 0.2em; }
+</style>
+<canvas id="c"></canvas>
+<div id="mock"><div class="t1">ROBLIN</div><div class="t2">THE GOBLIN</div>
+  <div class="b" style="top: 39%">ENTER SHIP</div><div class="b" style="top: 48%">NEW SURVIVAL</div><div class="b" style="top: 57%">SETTINGS</div><div class="b" style="top: 66%">LEAVE</div></div>
+<div id="label"></div>
+<script type="importmap">
+{ "imports": { "three": "/node_modules/three/build/three.module.js", "three/addons/": "/node_modules/three/examples/jsm/" } }
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { buildSpace } from '/src/world/spaceView.js';
+
+const cfg = JSON.parse(new URLSearchParams(location.search).get('cfg') || '{}');
+const W = cfg.w || 1280, H = cfg.h || 720;
+
+// ---- every number of the scene (the programmer's first guesses; CONFIG.splash.space / .ship when it goes into the game)
+const SUN = [0.55, 0.5, 0.67]; // where the sun's light comes from
+const SPACE = {
+  deep: 0x04050c, high: 0x0a0a1e, nebulaA: 0x4a2260, nebulaB: 0x1a4470, dust: 0x7a3420, band: [0.35, 0.9, -0.25], nebula: 0.9, stars: 1.5, twinkle: 0.35, sun: SUN,
+  planet: cfg.planet ? { at: [-70, -235, -220], radius: 130, dark: 0x4a1a10, mid: 0xa8421e, light: 0xe08a4a, air: 0xff7a40, spin: 0.004 } : null,
+};
+const LIGHT = { sun: [0xfff0dc, 2.8], sky: [0x5a5ab0, 0x2a1414, 0.55], rim: [0x7868d8, 1.1, [-0.7, 0.25, -0.65]], bounce: [0xff6a3a, 0.7, [-0.4, -0.8, -0.4]], env: 0.3, exposure: 1.05, bloom: { strength: 0.4, radius: 0.6, threshold: 0.8 } };
+// the float: it rises and sinks, rolls and nods a little, each on its own slow clock
+const FLOAT = { rise: 0.3, riseEvery: 9, roll: 0.022, rollEvery: 13, nod: 0.014, nodEvery: 11, turn: 0.02, turnEvery: 17 };
+const MID = [0, 4.6, -1]; // the ship's middle in its own model (it was built standing on the ground)
+
+const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(1); renderer.setSize(W, H);
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = LIGHT.exposure;
+const scene = new THREE.Scene();
+const C = cfg.cam || {}, camera = new THREE.PerspectiveCamera(C.fov || 30, W / H, 0.5, 2000);
+camera.position.set(...(C.pos || [0, 8, 34])); camera.lookAt(...(C.look || [0, 0, 0]));
+
+const space = buildSpace(SPACE); scene.add(space.sky); if (space.planet) scene.add(space.planet);
+scene.add(new THREE.HemisphereLight(LIGHT.sky[0], LIGHT.sky[1], LIGHT.sky[2]));
+const sun = new THREE.DirectionalLight(LIGHT.sun[0], LIGHT.sun[1]); sun.position.set(...SUN); scene.add(sun);
+const rim = new THREE.DirectionalLight(LIGHT.rim[0], LIGHT.rim[1]); rim.position.set(...LIGHT.rim[2]); scene.add(rim);
+if (cfg.planet) { const b = new THREE.DirectionalLight(LIGHT.bounce[0], LIGHT.bounce[1]); b.position.set(...LIGHT.bounce[2]); scene.add(b); } // the planet's red light from below
+scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture; // (the metal needs something to mirror)
+
+// the ship: `float` moves, `pose` is how it lies in the picture, the model hangs in it by its middle
+const float = new THREE.Group(), pose = new THREE.Group(); scene.add(float); float.add(pose);
+const S = cfg.ship || {};
+float.position.set(...(S.at || [0, 0, 0])); pose.rotation.set(S.pitch || 0, S.yaw || 0, 0, 'YXZ');
+const ship = (await new GLTFLoader().loadAsync('/tests/screens/ship/model/ship.glb')).scene;
+ship.position.set(-MID[0], -MID[1], -MID[2]); pose.add(ship);
+ship.traverse((o) => { if (o.name === 'figure') o.visible = false; if (o.isMesh) o.material.envMapIntensity = LIGHT.env; });
+
+const composer = new EffectComposer(renderer); composer.setPixelRatio(1); composer.setSize(W, H);
+composer.addPass(new RenderPass(scene, camera));
+composer.addPass(new UnrealBloomPass(new THREE.Vector2(W, H), LIGHT.bloom.strength, LIGHT.bloom.radius, LIGHT.bloom.threshold));
+composer.addPass(new OutputPass());
+
+const base = float.position.clone(), TAU = Math.PI * 2;
+function draw(t) {
+  float.position.y = base.y + FLOAT.rise * Math.sin((t / FLOAT.riseEvery) * TAU);
+  float.rotation.set(FLOAT.nod * Math.sin((t / FLOAT.nodEvery) * TAU + 1), FLOAT.turn * Math.sin((t / FLOAT.turnEvery) * TAU + 2), FLOAT.roll * Math.sin((t / FLOAT.rollEvery) * TAU));
+  space.update(t);
+  composer.render();
+}
+if (cfg.title) document.getElementById('mock').style.display = 'block';
+document.getElementById('label').textContent = cfg.label || '';
+await document.fonts.ready.catch(() => {});
+draw(cfg.t || 0);
+window.__setTime = draw;
+if (cfg.play) { const t0 = performance.now(); const loop = () => { draw((performance.now() - t0) / 1000); requestAnimationFrame(loop); }; loop(); } // (?cfg={"play":true}: to watch it)
+window.__ready = true;
+</script>
