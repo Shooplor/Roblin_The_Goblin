@@ -4,7 +4,7 @@
 export const CONFIG = {
   title: 'Roblin the Goblin', // working name, from the folder (the designer names the game)
   // the version: bumped with every build (0.0.0.N); shown on the start panel and in the pause menu
-  meta: { version: '0.0.0.36' },
+  meta: { version: '0.0.0.37' },
 
   // ---------------------------------------------------------------- the picture
   render: {
@@ -515,7 +515,7 @@ export const CONFIG = {
     // glitch: how many poses it lasts [from, to], shift: how far a band jumps (px at a 2000 px wide screen); loss:
     // share - how many of the happenings are the signal going (the rest are glitches), poses it lasts, dim: how
     // much of the name is left while it flickers [least, most], static: how strong the static is then.
-    title: { fps: 12, intro: 1.9, rewrite: 0.6, lead: 16, writing: 0.95, static: 0.1, every: [4, 9], glitch: { poses: [2, 4], shift: 26 }, loss: { share: 0.35, poses: [5, 9], dim: [0.25, 0.85], static: 0.7 } },
+    title: { fps: 12, intro: 1.9, rewrite: 0.6, lead: 16, writing: 0.95, static: 0.1, every: [2.2, 5], glitch: { poses: [2, 5], shift: 26 }, loss: { share: 0.42, poses: [5, 9], dim: [0.25, 0.85], static: 0.7 } },
     enter: { time: 5.2, power: 1.7, menuOut: 0.7, darkFrom: 15, darkBy: 4.5, hold: 0.6, open: 4.0, into: [0.95, 5.35, 4.3], at: [1.2, 5.15, 3.6] },
   },
   // THE AUTOSAVE'S SIGN (the designer, 2026-12-03; src/ui/floppy.js): a 3D floppy disc in the lower right corner,

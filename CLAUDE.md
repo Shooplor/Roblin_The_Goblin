@@ -259,6 +259,8 @@ prototypes/<name>/  throwaway experiments, each with a README
   programmer's. `node tools/render-splash-gif.mjs <n> <name> <s> <fps> --title` films it in real time. Known:
   it goes by the wall clock, not the game's; under a glitch the letters stay where they are and the band is a
   second copy over them.
+  **V0.0.0.37 (the designer: "A bit more cut-offs and glitches would do it good"):** something happens every
+  2.2-5 s (was 4-9), the signal goes in 0.42 of them (was 0.35), a glitch lasts 2-5 poses (was 2-4).
 
 - 2026-12-03, V0.0.0.35 (the designer's order for the splash: "some silhouettes that are blurred in the foreground
   passing by, some destroyed satellites"; "Yes, wreckage next"): **wreckage drifts past in the splash's foreground**
