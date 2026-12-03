@@ -75,6 +75,31 @@ standing on the ground: x to her left, y up, her nose to +z; her middle is about
 - The fly-in's end is given in HER OWN model's measures (`CONFIG.splash.enter.into / at`): **change the cockpit,
   check them** (straight on, the camera ends inside the pilot's headrest).
 
+## gnawer.glb - the Gem Gnawer, the first enemy (`tools/build-gnawer.mjs --game`; in the game since V0.0.0.41)
+
+The designer's concept: `output/enemy-concepts/gem-gnawer-organic-v2.png`. A bug of **rigid, flat-faced parts**
+(sharp edges, against Roblin's smoothness): **2,272 triangles, 40 parts on 41 joints**, one picture
+(`gnawer_texture.png`, 512 px: a speckle tile for the shell, the belly's own painting in its lower half). Colour
+is per corner. Faces +Z, left is +X, stands on y = 0; about 1.4 m from hooks to tail and 0.5 m high as built
+(the game draws it at `CONFIG.enemies.view.scale`).
+
+- **Materials:** `chitin` (everything hard), `belly` (the one smooth part; it glows - in the game the glow is
+  added by `src/render/horde.js`, the file's own is off with `--game`).
+- **Joints:** `gnawer` (root) > `body` > `abdomen` (the belly, `shell_3..5`), `shell_1`, `shell_2`,
+  `head` (> `jaw_l`, `jaw_r`, `feeler_l_1` > `feeler_l_2`, `feeler_r_1` > `feeler_r_2`, `feeler2_l`,
+  `feeler2_r`), `claw_l_1` > `_2` > `_3` and `claw_r_...`, `leg_l1_1` > `_2` > `_3` ... `leg_r3_...`
+  (three legs a side). Every part is one mesh on its joint; no rest turns.
+- **Clips** (24 poses a second with `--game`): `walk` (0.36 s, a loop; one round covers 0.6 m), `attack`
+  (0.75 s, the blow at 0.34 s, feet planted), `death` (1.1 s: thrown onto its back, the legs curl), `emerge`
+  (0.9 s: hooks first, hauls itself out, ends standing; its body crosses the ground up to 0.56 m from the middle).
+  Every limb is solved to its tip; the builder prints the lowest point and the biggest joint turn per clip.
+- **In the game it is NOT drawn from its parts:** `bakeHorde` (`src/render/horde.js`) puts the 40 parts into
+  one mesh and every clip into a table of poses at boot; all copies are one draw (`src/world/gnawerView.js`).
+  **Renaming a clip breaks the game** (`walk`, `attack`, `death`, `emerge` are asked for by name); the
+  parts' names do not matter to it, their number and order are read from the file.
+- The study: `node tools/build-gnawer.mjs`, `SHOTS=g1_turn,g2_close,g3_game node tools/render-study.mjs gnawer 1
+  --gif`, `node tools/render-study.mjs gnawer 1 --clips`.
+
 ## Made in code, not in a file (V0.0.0.30)
 
 Small things the walkable ship needed, built at boot (no `.glb`, no builder to run):

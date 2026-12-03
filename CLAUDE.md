@@ -104,11 +104,12 @@ src/
                     (its two halves), combat (the gun, the melee swing), enemies (stand-ins), ground
                     (heights, what stands in the way),
                     gait (walk / run), grid (who is near), paths (A* round obstacles)
-  render/           model loader, static-matrix speed-up, a skinned figure baked into one object (oneSkin.js), many figures in one draw (crowd: not used yet),
+  render/           model loader, static-matrix speed-up, a skinned figure baked into one object (oneSkin.js), a figure of rigid parts and its clips baked into one object
+                    drawn many times in one draw (horde.js: the enemies), the old game's crowd.js (not used),
                     the PS1 shader (off), the look over the picture (looks.js: Scorched on film, darker edges with the colours apart)
   world/            what is drawn: the ground painted into one picture at boot (landPaint.js); the splash's ship in space (splashView.js, spaceView.js, the wreckage drifting past: wreckView.js), the hub's room (hubView.js; its lamps: hubLights.data.js, written by its builder; what the walkable ship adds - prompts, steam, planets, the window, the door's light: shipView.js), the map (arena.js; its rocks' and bones' shapes: props.js), Roblin (roblinView.js; playerView.js is the stand-in
-                    of blocks, used only if his model does not load), the enemies, shots and swing
-                    (fightView.js)
+                    of blocks, used only if his model does not load), the Gem Gnawers (gnawerView.js; fightView.js is the
+                    stand-in enemies, used only if their model does not load)
   fx/               the gun's shot (shotFx.js: flash, bolt, trail, where it lands); the cut's crescent of wind (slashFx.js); the holes the enemies break out of (burstFx.js); the teleport's beam (teleportFx.js); particles, decals and the
                     earlier games' combat effects (not wired)
   input/            keyboard, mouse, controller -> abstract actions
@@ -246,6 +247,34 @@ prototypes/<name>/  throwaway experiments, each with a README
   commit and push.
 
 ## Decisions
+
+- 2026-12-03, V0.0.0.41 (the designer, with the concept `output/enemy-concepts/gem-gnawer-organic-v2.png`: "much much
+  lighter than our main character ... a bit more sharper edges so that we really distinguish the smoothness of our
+  character compared to these aliens"; the shape and the four clips approved as studies; then "Approved, optimize",
+  after "baked as one object also since we can have TONS of these on screen at one time"): **THE GEM GNAWER IS THE
+  ENEMY, AND A HORDE OF THEM IS ONE DRAW.** The model: `tools/build-gnawer.mjs --game` -> `assets/models/gnawer.glb`
+  (2,272 triangles against Roblin's 197,770; 40 rigid flat-faced parts, 41 joints; clips walk, attack, death,
+  emerge: `assets/models/README.md`). **The bake** (`bakeHorde` in `src/render/horde.js`, once at boot): the 40
+  parts become ONE mesh, each corner knowing its part; every clip is played through and each part's place at each
+  pose written into a small float texture (24 poses a second); every Gnawer on screen is an instance - a
+  matrix and four numbers (its pose's row, its hit flash, its glow) - and the graphics card poses the corners. No
+  mixer, no joints, nothing per part on the processor. Its shadow is the same one mesh with the same posing.
+  `src/world/gnawerView.js` picks each one's clip from the rules' state (`src/game/enemies.js`, unchanged in what
+  it decides): coming out of its hole = `emerge`, walking = `walk`, dead = `death` then lying, then sinking away;
+  held in stop-motion at Roblin's 12 poses a second (T switches it with his). **Measured (this PC, 1024 x 768, a
+  battle): 64 draws with none, 64 draws with 400; 2.10 million triangles a frame with 300, 2.55 with 400; 60 frames
+  a second with 300 and with 400** (the screen's limit: how far under it is not known). `CONFIG.enemies.view.most`
+  (400) is how many can be on screen. **The programmer's, NOT the designer's:** beside Roblin a Gnawer plays
+  `attack` over and over (`view.strike`) - **a picture only, it still cannot hurt him**; they keep the stand-ins'
+  2.6 m/s, so the walk is played 2.6 times faster than built (`enemies.steps` 4.33: about three poses a round at
+  12 a second - the built walk goes 1.67 m/s); coming out takes 0.9 s (`burst.time`, was 0.6: the clip's length);
+  a body lies 2.4 s and sinks in its last 0.5 (`enemies.fall`, `view.corpse`); the glow's strength. The stand-in
+  blocks (`src/world/fightView.js`) stay as the fallback if the model does not load. Test:
+  `tools/smoke-horde.mjs`. Known / not built: still 28 at once and no waves (the rules); no harm to Roblin; the
+  hole's mouth (0.8 m) is narrower than the Gnawer coming out of it in places; the rules push every enemy off
+  every other (fine at 400, too slow for thousands: `src/game/grid.js` is there for it); the triangle count grows
+  with the horde (a far, lighter Gnawer is the next step if a weaker PC needs it); no sound of their own; the
+  frame time on a weaker PC is not measured.
 
 - 2026-12-03, V0.0.0.40 (the designer: "Lighter Roblin first"): **Roblin's shadows are drawn from a LIGHT COPY of
   him** (`bakeSkin` in `src/render/oneSkin.js`, `CONFIG.player.view.shadowCell`). Every shadow drew all 197,770 of

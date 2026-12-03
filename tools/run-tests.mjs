@@ -11,7 +11,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const ALL = ['smoke', 'smoke-flicker', 'smoke-pad', 'smoke-combat', 'smoke-roblin', 'smoke-land', 'smoke-storm', 'smoke-looks', 'smoke-fullscreen', 'smoke-menus', 'smoke-music', 'smoke-hub', 'smoke-ship', 'smoke-burst', 'smoke-splash']; // (add each new browser test here)
+const ALL = ['smoke', 'smoke-flicker', 'smoke-pad', 'smoke-combat', 'smoke-roblin', 'smoke-land', 'smoke-storm', 'smoke-looks', 'smoke-fullscreen', 'smoke-menus', 'smoke-music', 'smoke-hub', 'smoke-ship', 'smoke-burst', 'smoke-splash', 'smoke-horde']; // (add each new browser test here)
 const args = process.argv.slice(2);
 const ji = args.indexOf('--jobs');
 const jobs = ji >= 0 ? Math.max(1, Number(args.splice(ji, 2)[1]) || 1) : 1;

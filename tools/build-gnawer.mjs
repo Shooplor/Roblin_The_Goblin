@@ -233,7 +233,7 @@ for (const sx of [1, -1]) LEGS.forEach(([H, K, A, T], n) => {
 });
 
 // ------------------------------------------------------------------ the pictures
-const S = 1024, pal = new Palette(S);
+const S = GAME ? 512 : 1024, pal = new Palette(S); // (the game's picture is half the study's each way: a quarter of its bytes, the same at the game's distance)
 { // top half: speckles and pits, one and a half repeats each way; it multiplies the corners' colours
   const pn = (x, y, N) => { const ix = Math.floor(x), iy = Math.floor(y), fx = x - ix, fy = y - iy, h = (a, b) => h3(((a % N) + N) % N, ((b % N) + N) % N, N); const sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy); return lerp(lerp(h(ix, iy), h(ix + 1, iy), sx), lerp(h(ix, iy + 1), h(ix + 1, iy + 1), sx), sy); };
   const pits = Array.from({ length: 46 }, (_, k) => [h3(k, 1, 7), h3(k, 2, 7), 0.006 + 0.016 * h3(k, 3, 7) ** 2, h3(k, 4, 7)]);
@@ -366,7 +366,7 @@ const emerge = pose((t) => {
     rot: { head: rx(kf([[0, 0.2], [0.28, -0.3], [0.6, 0.15], [0.9, 0]], t)), abdomen: rx(kf([[0, 0], [0.55, 0.1], [0.74, -0.04], [0.9, 0]], t)), ...shells((k) => kf([[0, 0], [0.2 + k * 0.05, 0.3], [0.62 + k * 0.02, 0.1], [0.74, 0.16], [0.9, 0]], t)),
       ...sides((s, k) => ({ ['jaw_' + s]: ry(k * kf([[0, 0.1], [0.26, 0.65], [0.55, 0.5], [0.9, 0]], t)), ...feel(s, k, kf([[0, 0.6], [0.3, -0.4], [0.6, 0.3], [0.9, 0]], t), kf([[0, 0], [0.4, 0.3], [0.9, 0]], t), kf([[0, 0.5], [0.4, -0.3], [0.9, 0]], t)) })) } };
 });
-const clips = [{ name: 'walk', duration: WALK.T, loop: true, pose: walk }, { name: 'attack', duration: ATTACK.T, pose: attack }, { name: 'death', duration: DEATH.T, pose: death }, { name: 'emerge', duration: EMERGE.T, pose: emerge }].map((c) => ({ fps: 30, ...c }));
+const clips = [{ name: 'walk', duration: WALK.T, loop: true, pose: walk }, { name: 'attack', duration: ATTACK.T, pose: attack }, { name: 'death', duration: DEATH.T, pose: death }, { name: 'emerge', duration: EMERGE.T, pose: emerge }].map((c) => ({ fps: GAME ? 24 : 30, ...c })); // (the game bakes them at 24 poses a second and shows 12: src/render/horde.js)
 // measured, every build: the lowest point of each clip (nothing under the floor but the emerging), the biggest turn of a joint in one frame (a snap), and how wide it is where it crosses the ground as it comes out (its hole)
 console.log(`walk: the feet go back at ${((WALK.stride / (WALK.duty * WALK.T)) * SCALE).toFixed(2)} m/s`);
 for (const c of clips) {

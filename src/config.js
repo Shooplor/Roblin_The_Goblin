@@ -4,7 +4,7 @@
 export const CONFIG = {
   title: 'Roblin the Goblin', // working name, from the folder (the designer names the game)
   // the version: bumped with every build (0.0.0.N); shown on the start panel and in the pause menu
-  meta: { version: '0.0.0.40' },
+  meta: { version: '0.0.0.41' },
 
   // ---------------------------------------------------------------- the picture
   render: {
@@ -229,12 +229,22 @@ export const CONFIG = {
   // the ring of thrown-up earth: out to this radius, this high; open: s the ground takes to break open;
   // clods: how many lumps are thrown out (they stay lying), their size [from, to] m, how far they fly [from, to]
   // m, up: m/s, fall: m/s2; dust: puffs, their size (m), life (s), how solid.
-  enemies: { burst: { time: 0.6, safe: 0.3, clear: 5, edge: 2, apart: 1.6, holes: 60, close: 1.2, deep: 1.75, hop: 0.22,
+  // AS DRAWN, GEM GNAWERS (the designer's concept, model and clips, 2026-12-03; src/world/gnawerView.js, all of them
+  // one draw: src/render/horde.js). burst.time is the 'emerge' clip's length; steps = speed / 0.6 m (what one round
+  // of its walk covers at its drawn size: the feet do not slide); fall = the 'death' clip (1.1 s) + lying + sinking.
+  // view: most - copies that can be drawn at once; bake - poses a second its clips are baked at (shown in
+  // stop-motion, player.view.stop.fps); scale - drawn this many times its built size; glow - how strongly the
+  // belly's picture is also its light; strike: at Roblin it plays its attack (A PICTURE: no harm yet) - near: m
+  // past its reach it begins, rest: s between two; corpse: dim - s its belly's light takes to go out, glow - what
+  // is left of it, sink / deep - the last s of 'fall' it goes into the ground, and how far (m).
+  // EVERY number here is the programmer's.
+  enemies: { view: { most: 400, bake: 24, scale: 1, glow: 0.6, strike: { near: 0.15, rest: 0.5 }, corpse: { dim: 0.9, glow: 0.12, sink: 0.5, deep: 0.8 } },
+    burst: { time: 0.9, safe: 0.3, clear: 5, edge: 2, apart: 1.6, holes: 60, close: 1.2, deep: 1.75, hop: 0.22,
       hole: 0.4, pit: 0.8, rim: [0.95, 0.13], open: 0.14,
       clods: { n: 7, size: [0.07, 0.17], far: [0.65, 1.6], up: [3.2, 5.4], fall: 15 },
       dust: { n: 5, size: 1.1, life: 0.6, alpha: 0.75, tint: 0xb98258 },
       colours: { lip: 0x4a2418, deep: 0x040202, earth: 0x7c3828, dry: 0xc0603f } },
-    max: 28, first: 1.5, every: 0.9, speed: 2.6, radius: 0.5, stop: 0.55, hp: 3, turn: 8, steps: 1.8, outside: 9, flash: 0.1, knockStop: 7, fall: 0.3, rounds: 4, skirt: 0.3, seed: 12, colors: { body: 0x6b4a78, head: 0xd8c8a0, flash: 0xffffff } },
+    max: 28, first: 1.5, every: 0.9, speed: 2.6, radius: 0.5, stop: 0.55, hp: 3, turn: 8, steps: 4.33, outside: 9, flash: 0.1, knockStop: 7, fall: 2.4, rounds: 4, skirt: 0.3, seed: 12, colors: { body: 0x6b4a78, head: 0xd8c8a0, flash: 0xffffff } },
 
   // ---------------------------------------------------------------- the sandstorms (src/game/storm.js, src/world/stormView.js)
   // The designer, 2026-12-02: storms that come in waves, partly hide the fight, mostly flavour; grains of
@@ -270,6 +280,8 @@ export const CONFIG = {
   // Each is built by a script in tools/ (assets/models/README.md).
   models: {
     roblin: { glb: 'assets/models/roblin.glb', texture: 'assets/models/roblin_cloth.png' },
+    // the Gem Gnawer, the first enemy (tools/build-gnawer.mjs --game): 40 rigid parts and four clips, baked into one object at boot
+    gnawer: { glb: 'assets/models/gnawer.glb', texture: 'assets/models/gnawer_texture.png' },
     // the hub's room (tools/build-hub.mjs --game): its sheet of colours and painted pictures, and beside it the cloth's
     // weave, the metal's grain, how rough the metal is, and what glows
     // Roblin's ship from outside, seen on the splash only (tools/build-ship.mjs --game)

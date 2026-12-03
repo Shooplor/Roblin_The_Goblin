@@ -125,7 +125,7 @@ check((await sounds()).includes('shot'), 'a shot has its sound');
   await sleep(900); await page.mouse.up();
   const t = await tally();
   check(t.kills === 1 && t.hits >= N.hp / W.damage, `the enemy in the line of fire is killed (${t.hits} hits, ${t.kills} kill)`);
-  await sleep(600);
+  await sleep(N.fall * 1000 + 300); // (the body lies for N.fall, then is gone)
   check((await G(() => window.__game.enemies)).length === 0, 'and gone once it has fallen');
   check((await sounds()).includes('kill') && (await sounds()).includes('hit'), 'a hit and a kill have their sounds');
 }

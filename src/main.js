@@ -52,6 +52,7 @@ import { PlanetCard } from './ui/planetCard.js';
 import { buildShotFx } from './fx/shotFx.js';
 import { buildSlashFx } from './fx/slashFx.js';
 import { buildFight } from './world/fightView.js';
+import { buildGnawers } from './world/gnawerView.js';
 import { createStorm, stepStorm, gustOf, callStorm } from './game/storm.js';
 import { buildStorm } from './world/stormView.js';
 
@@ -661,10 +662,10 @@ function update(dt) {
   drawArrival(vdt);
   playerView?.update(player, roomOn ? null : combat, vdt, roomOn ? hubY : ground.heightAt(player.x, player.z));
   if (roomOn) { hubView.update(dt, player.x !== roomAt[0] || player.z !== roomAt[1]); roomAt[0] = player.x; roomAt[1] = player.z; drawShip(vdt); }
-  fight?.update(enemies, combat, player, vdt);
+  const stopOn = playerView?.stopMotion?.() ?? true; // (the enemies, the shots and the sand are in stop-motion with him: the same switch)
+  fight?.update(enemies, combat, player, vdt, stopOn, P.view.stop.fps);
   if (slashT >= 0) slashT += vdt; // (the crescent goes by the time since the swing began: it outlives the swing)
   slashFx?.set(slashT >= 0 ? slashT / M.time : -1, player.x, ground.heightAt(player.x, player.z), player.z, player.yaw);
-  const stopOn = playerView?.stopMotion?.() ?? true; // (the shots and the sand are in stop-motion with him: the same switch)
   shotFx?.update(combat, vdt, mouthNow(), camera, W.fx.stop.on && stopOn);
   burstFx?.update(enemies, camera, vdt, stopOn, P.view.stop.fps); // (the holes they break out of, their earth and dust)
   // the storm: its sand over the picture, the sun dimmed by it, the wind heard (not in the menus)
@@ -731,7 +732,8 @@ async function boot() {
   // (Roblin's model; the stand-in of blocks only if it did not load)
   playerView = model('roblin') ? buildRoblin(model('roblin'), P, W, M, H.cup) : buildPlayer(P.coat, M, W);
   scene.add(playerView.group);
-  fight = buildFight(N, W, M, ground.heightAt); // (the enemies, the shots, the swing: all made now)
+  // (the enemies: Gem Gnawers, all of them one object; the stand-ins of blocks only if the model did not load)
+  fight = (model('gnawer') && buildGnawers(model('gnawer'), N, ground.heightAt)) || buildFight(N, W, M, ground.heightAt);
   scene.add(fight.group);
   shotFx = buildShotFx(W, ground.heightAt); // (the gun's shot: its flash, bolt, trail and where it lands - all made now)
   renderer.initTexture(shotFx.sheet);
@@ -867,6 +869,7 @@ if (DEBUG) {
       storm(on) { callStorm(storm, on); },
       stormHold(on) { hold.storm = on; },
       clear() { enemies.list.length = 0; },
+      kill(id) { const e = enemies.list.find((q) => q.id === id); if (e && e.dead < 0) { e.hp = 0; e.dead = 0; } }, // (it dies now)
       enemy(x, z, hp = N.hp) { const e = { id: enemies.id++, x, z, yaw: 0, hp, flash: 0, vx: 0, vz: 0, dead: -1, phase: 0, rise: 0, under: false }; enemies.list.push(e); return e.id; },
       // a battle at once, as the tests that are not about the ship need it (no travel, no arrival)
       battle(mode = 'story') { startRun(mode); },
