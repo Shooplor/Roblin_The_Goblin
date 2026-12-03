@@ -262,6 +262,22 @@ prototypes/<name>/  throwaway experiments, each with a README
 
 ## Decisions
 
+- 2026-12-03, in the builds since V0.0.0.57 (the designer, on V0.0.0.56's cards: "The upper wave bar should disappear when
+  this is happening and there should be a big font saying CHOOSE REWARD also affected by the stop motion and crt and
+  chromatic abberation effects. What should happen in this animation is that we see that chest and something bumps
+  from inside a few times warping the shape of the chest and then it explodes with light and then the cards popup
+  out, and all of that should happen much faster"; on GIF 351: "Approved, build it"): **THE CRATE IS KNOCKED FROM
+  INSIDE, BURSTS IN LIGHT AND THROWS THE CARDS OUT** (`src/world/draftView.js`, `CONFIG.draft.view.open / flash /
+  title`). Three knocks, harder each time - each swells the crate, throws it askew, makes it hop and cracks its lid
+  (code on the crate's root and on its `release` clip's time; the model is unchanged); then a flare with rays and
+  the whole picture bright for a moment, and the clip's cards part played in 0.41 s. **From the crate to cards that
+  can be picked: 1.09 s (was 2.05); it comes 0.6 s after the wave's last death (was 1).** **CHOOSE REWARD** stands
+  over the row, painted into a canvas and hung in the cards' own scene (so the look lies over it), landing with the
+  cards and rocking in poses. **The wave's bar is away while the cards are up.** Sounds `knock`, `crateBurst`
+  (stand-ins). The programmer's: every number, three knocks, the heading's look (Goblin One, the wave bar's yellow,
+  a black edge). Known: the warping is the whole crate swelling and leaning - its metal does not dent where it is
+  hit; a knock is about two poses at 12 a second. Pictures 347-350, GIF 351 (`tests/screens/draft/`).
+
 - 2026-12-03, V0.0.0.58 (the designer, on the travel screen in the game: "fit all of it in this oval space where the
   window is"; on pictures 328-331: "Make that bluish background to touch the edges of the window, the exact edges"; on
   332-333: "from time to time move the screen a bit to the right and left as a glitch and add a thick bluish stroke on
