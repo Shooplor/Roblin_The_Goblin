@@ -1,5 +1,10 @@
 # CLAUDE.md
-- 2026-12-03, V0.0.0.53 (the designer: "This loading is not in our UI/UX style. Make the bar wacky and fillable with our
+- 2026-12-03, V0.0.0.56 (the designer: "Loading bar should be just the loading bar without the percentage rectangle"):
+  **THE LOADING BAR HAS NO NUMBER** - only the crooked black strip filling with yellow and LOADING on it; the yellow
+  square with the % is gone, and the strip's thick left edge (where the square sat) too. Pictures 343-345
+  (`tests/screens/loading/`).
+
+- 2026-12-03, V0.0.0.53 (REPLACED in part by V0.0.0.56 above: no % square; the designer: "This loading is not in our UI/UX style. Make the bar wacky and fillable with our
   yellow color and our font"): **THE LOADING BAR IS IN THE WACKY YELLOW**, made as the wave's bar (`#loading` in
   `index.html`, `.ld-inner` in `src/styles.css`, filled by `step` in `boot()` in `src/main.js`): how far on a yellow
   square of cut paper ("40%"), a crooked black strip filling with yellow, LOADING on it in Goblin One - white on the

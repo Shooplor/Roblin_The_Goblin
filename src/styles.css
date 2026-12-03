@@ -40,14 +40,12 @@ body.noUi #hud { visibility: hidden; }
 /* loading */
 #loading { position: absolute; z-index: 20; inset: 0; display: grid; place-items: center; background: var(--void); transition: opacity 0.35s; }
 #loading.done { opacity: 0; pointer-events: none; }
-/* the bar is the wave bar's make (.wbar below): a yellow square with how far, a crooked black strip filling
+/* the bar is the wave bar's strip (.wbar below), without a square: a crooked black strip filling
    with yellow (--k, 0..1, set by boot() in src/main.js), the word over it twice - white, and black only where
    the yellow is - rocking in poses; each step knocks it (.hit). The letters wait for Goblin One (.lt). */
 .ld-inner { --u: min(calc(100vw / 2000), calc(100vh / 1125)); display: flex; align-items: center; font-family: 'Goblin One', 'Black Ops One', Georgia, serif; transform: rotate(-1deg); }
-.ld-inner:not(.lt) b, .ld-inner:not(.lt) .ld-n, .ld-inner:not(.lt) em { color: transparent !important; }
-.ld-n { position: relative; z-index: 1; display: flex; align-items: baseline; justify-content: center; width: calc(132 * var(--u)); height: calc(132 * var(--u)); box-sizing: border-box; padding-top: calc(42 * var(--u)); background: #f6e52e; color: #0b0a08; font-size: calc(20 * var(--u)); line-height: 1; clip-path: polygon(3% 6%, 97% 1%, 100% 95%, 5% 99%); animation: wkRock 1.9s infinite; }
-.ld-n b { font-weight: 400; font-size: calc(46 * var(--u)); }
-.ld-s { position: relative; width: calc(640 * var(--u)); height: calc(78 * var(--u)); margin-left: calc(-20 * var(--u)); box-sizing: border-box; background: #2b2922; border: calc(10 * var(--u)) solid #070707; border-left-width: calc(30 * var(--u)); clip-path: polygon(0 5%, 100% 0, 99% 100%, 1% 92%); animation: wbRock 2.5s infinite; }
+.ld-inner:not(.lt) em { color: transparent !important; }
+.ld-s { position: relative; width: calc(640 * var(--u)); height: calc(78 * var(--u)); box-sizing: border-box; background: #2b2922; border: calc(10 * var(--u)) solid #070707; clip-path: polygon(0 5%, 100% 0, 99% 100%, 1% 92%); animation: wbRock 2.5s infinite; }
 .ld-s i { position: absolute; left: 0; top: 0; bottom: 0; width: calc(var(--k) * 100%); background: #f6e52e; clip-path: polygon(0 0, 100% 0, calc(100% - 10 * var(--u)) 100%, 0 100%); }
 .ld-s em { position: absolute; inset: 0; display: grid; place-items: center; font-style: normal; font-size: calc(32 * var(--u)); letter-spacing: 0.12em; color: #fff; white-space: nowrap; }
 .ld-s em.on { color: #0b0a08; clip-path: inset(0 calc((1 - var(--k)) * 100%) 0 0); }

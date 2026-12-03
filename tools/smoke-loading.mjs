@@ -52,7 +52,7 @@ await page.goto(`http://localhost:${server.address().port}/#debug`);
 const held = pageArg === 'index.html';
 if (held) {
 // the first step: 10, the letters in once Goblin One is
-await page.waitForFunction(() => document.getElementById('ldNum')?.textContent === '10', null, { timeout: 15000 });
+await page.waitForFunction(() => document.getElementById('ldBar')?.style.getPropertyValue('--k') === '0.1', null, { timeout: 15000 });
 await page.waitForFunction(() => document.getElementById('ldBar').classList.contains('lt'), null, { timeout: 5000 });
 await page.waitForTimeout(400);
 const at = await G(() => { const b = document.getElementById('ldBar'), s = b.querySelector('.ld-s').getBoundingClientRect(), f = b.querySelector('.ld-s i').getBoundingClientRect(); return { k: getComputedStyle(b).getPropertyValue('--k').trim(), fill: f.width / s.width, font: getComputedStyle(b).fontFamily }; });
@@ -61,14 +61,14 @@ check(/Goblin One/.test(at.font), 'in Goblin One');
 await shot('loading-10');
 // (part way: the boot's later steps go by too fast to catch, so they are set here as the boot sets them)
 for (const k of [0.4, 0.7]) {
-  await G((k) => { const b = document.getElementById('ldBar'); b.style.setProperty('--k', k); document.getElementById('ldNum').textContent = Math.round(k * 100); }, k);
+  await G((k) => { const b = document.getElementById('ldBar'); b.style.setProperty('--k', k); }, k);
   await page.waitForTimeout(300);
   await shot('loading-' + Math.round(k * 100));
 }
 }
 hold = false; waiting.splice(0).forEach((f) => f());
 await page.waitForFunction(() => window.__game?.ready, null, { timeout: 120000 });
-check(await G(() => document.getElementById('ldNum').textContent === '100'), 'it reached 100');
+check(await G(() => document.getElementById('ldBar').style.getPropertyValue('--k') === '1'), 'it reached 100');
 await page.waitForTimeout(600);
 check(await G(() => document.getElementById('loading').hidden), 'the cover lifted');
 

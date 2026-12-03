@@ -899,7 +899,7 @@ async function boot() {
   const bar = $('ldBar');
   Promise.race([document.fonts?.load('40px "Goblin One"'), new Promise((r) => setTimeout(r, 1500))]).catch(() => {}).then(() => bar.classList.add('lt'));
   const step = async (k) => {
-    bar.style.setProperty('--k', k); $('ldNum').textContent = Math.round(k * 100);
+    bar.style.setProperty('--k', k);
     bar.classList.remove('hit'); void bar.offsetWidth; bar.classList.add('hit'); // (a knock at each step, as the wave bar's at a kill)
     await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
   };
