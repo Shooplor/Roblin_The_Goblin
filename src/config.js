@@ -4,7 +4,7 @@
 export const CONFIG = {
   title: 'Roblin the Goblin', // working name, from the folder (the designer names the game)
   // the version: bumped with every build (0.0.0.N); shown on the start panel and in the pause menu
-  meta: { version: '0.0.0.44' },
+  meta: { version: '0.0.0.45' },
 
   // ---------------------------------------------------------------- the picture
   render: {
@@ -307,7 +307,7 @@ export const CONFIG = {
   // AS DRAWN: scale - times its built size; hover: m it floats over the ground, bobbing bob m every bobTime s;
   // spin: rad/s it turns lying; tilt: rad it may lean; tumble: rad/s in the air; glow: how strongly its picture is
   // its own light; lit: how much of the sun's light it takes (1 = all: washed out); rough: its surface; land / pulse: s and how much it throbs as it lands; chest: m up it goes
-  // to as it comes to him; tint / bright: the colour and strength of the flat lights below.
+  // to as it comes to him; tint / bright: the colour and strength of the flat lights below; cover: how much they cover what is behind them rather than add to it (1 = all: green stays green on the red ground).
   // trail - THE LIGHT PATH behind a flying gem: len: s of its flight it reaches back, segs: pieces, wide: m,
   // alpha, hot: how white its middle is. under - the light on the ground under a lying gem: size (m), alpha,
   // lift: m over the ground. pop - the flash as it is taken: size (m), life (s), alpha. burst - THE BELLY BURSTING, in
@@ -316,8 +316,8 @@ export const CONFIG = {
   // [from, to] m, lasting last s; ground - the size (m) of its light on the ground.
   loot: { seed: 4107, chance: 1, kinds: 5, most: 300, from: 0.5, throw: [0.8, 1.9], high: 1.2, fly: 0.6, edge: 1, radius: 0.25, reach: 1.8, take: 0.5,
     pull: { start: 2.5, gain: 40, most: 16 },
-    view: { scale: 1, hover: 0.14, bob: 0.05, bobTime: 1.8, spin: 1.3, tilt: 0.3, tumble: 11, glow: 0.42, lit: 0.6, rough: 0.34, land: 0.25, pulse: 0.35, chest: 0.9, tint: 0xffb43c, bright: 1.6,
-      trail: { len: 0.3, segs: 8, wide: 0.22, alpha: 0.9, hot: 0.8 }, under: { size: 1.3, alpha: 0.3, lift: 0.05 }, pop: { size: 1.1, life: 0.2, alpha: 0.9 },
+    view: { scale: 1, hover: 0.14, bob: 0.05, bobTime: 1.8, spin: 1.3, tilt: 0.3, tumble: 11, glow: 0.42, lit: 0.6, rough: 0.34, land: 0.25, pulse: 0.35, chest: 0.9, tint: 0x10e070, bright: 0.8, cover: 1,
+      trail: { len: 0.3, segs: 8, wide: 0.22, alpha: 0.9, hot: 0.8 }, under: { size: 1.0, alpha: 0.55, lift: 0.05 }, pop: { size: 1.1, life: 0.2, alpha: 0.9 },
       burst: { up: 0.42, flash: 2.0, life: 0.3, ring: 1.9, drops: 12, speed: [1.6, 4.2], rise: [1.5, 4.5], fall: 13, size: [0.1, 0.22], last: [0.35, 0.7], ground: 2.4 } } },
 
   // ---------------------------------------------------------------- the sandstorms (src/game/storm.js, src/world/stormView.js)

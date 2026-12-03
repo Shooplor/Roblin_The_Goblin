@@ -248,6 +248,17 @@ prototypes/<name>/  throwaway experiments, each with a README
 
 ## Decisions
 
+- 2026-12-03, V0.0.0.45 (the designer, on V0.0.0.43: "The gems are not visible since their colors is too the same as with
+  the environment of the planet. Can you make the gems to be green for example? and their bellies to glow green
+  too?"): **THE GEMS AND THE GNAWERS' BELLIES ARE GREEN** (picture 286). The gems' strip of light
+  (`RAMP` in `tools/build-gem.mjs`) and the belly's painting (`tools/build-gnawer.mjs`) are repainted from amber
+  to green and both models rebuilt with `--game`; the concept's amber is no longer followed. The gems' flat lights
+  (the path, the light on the ground, the burst, the flash: `CONFIG.loot.view.tint / bright / cover`) are green
+  too, and now COVER what is behind them instead of adding to it. A lesson: green light ADDED to the red ground is
+  yellow, and anything brighter than white is pulled warm by the Scorched look - a green light here has to cover
+  and stay under white. The greens are the programmer's. Known: the gems' lights no longer bloom; the green is near
+  the plasma bolt's and Roblin's own.
+
 - 2026-12-03, V0.0.0.44 (the designer: "Camera should stop following the player after he goes closer to the edges
   because I do not want to show that there is more after the rocks"; "Waves should actually work"; "Enemies should
   damage us with their attacks"; "I do not want a health bar just the screen getting damaged like a broken crt

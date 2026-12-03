@@ -246,20 +246,20 @@ const S = GAME ? 512 : 1024, pal = new Palette(S); // (the game's picture is hal
     pal.put(x, y, c.map((q) => Math.min(255, q)));
   }
 }
-{ // bottom half: the belly, unrolled (across: round it, from the top; down: front to back). Veined amber with gems glowing through
+{ // bottom half: the belly, unrolled (across: round it, from the top; down: front to back). Veined GREEN with gems glowing through (the designer, 2026-12-03: "their bellies to glow green too" - the concept's amber was lost on the red planet)
   const Hh = S / 2, gems = [[0.25, 0.45, 0.062, 0.3], [0.205, 0.66, 0.036, 1.1], [0.315, 0.27, 0.03, 2], [0.33, 0.62, 0.028, 0.7], [0.19, 0.3, 0.022, 1.7], [0.5, 0.55, 0.03, 0.4]];
   const all = [...gems, ...gems.slice(0, 5).map(([u, v, r, a]) => [1 - u, v + 0.03, r * 0.92, a + 1])];
   const pn = (x, y) => { const N = 8, ix = Math.floor(x), iy = Math.floor(y), fx = x - ix, fy = y - iy, h = (a, b) => h3(((a % N) + N) % N, b, 5); const sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy); return lerp(lerp(h(ix, iy), h(ix + 1, iy), sx), lerp(h(ix, iy + 1), h(ix + 1, iy + 1), sx), sy); };
   for (let y = 0; y < Hh; y++) for (let x = 0; x < S; x++) {
     const u = (x + 0.5) / S, v = (y + 0.5) / Hh, side = Math.sin(u * Math.PI * 2) ** 2 * Math.sin(v * Math.PI) ** 0.7; // brightest on the two flanks
-    let c = mix([120, 62, 26], [214, 142, 54], 0.25 + 0.75 * side);
+    let c = mix([14, 74, 40], [44, 176, 86], 0.25 + 0.75 * side);
     const w = pn(u * 8 + 0.6 * pn(u * 16, v * 9), v * 5), vein = 1 - smooth(0.0, 0.035, Math.abs(w - 0.5)), w2 = pn(u * 16 + 3, v * 11 + 7), vein2 = 1 - smooth(0.0, 0.03, Math.abs(w2 - 0.5));
-    c = mix(c, [96, 40, 22], Math.max(vein * 0.75, vein2 * 0.4));
+    c = mix(c, [8, 46, 28], Math.max(vein * 0.75, vein2 * 0.4));
     for (const [gu, gv, r, rot] of all) {
       const dx = (u - gu) * 1.7, dy = (v - gv) * 1.0, cs = Math.cos(rot), sn = Math.sin(rot), qx = dx * cs + dy * sn, qy = (-dx * sn + dy * cs) * 0.72;
       const d = Math.max(Math.abs(qx), Math.abs(qx) * 0.5 + Math.abs(qy) * 0.866) / r; // a six-sided crystal, longer one way
-      c = mix(c, [255, 206, 84], 0.75 * Math.exp(-Math.max(0, d - 1) * 2.2)); // its light in the tissue round it
-      if (d < 1) c = mix([255, 244, 150], [255, 214, 70], (qx * 0.6 + qy > 0 ? 0.55 : 0) + (Math.abs(qx) > r * 0.45 ? 0.3 : 0)); // its facets
+      c = mix(c, [110, 255, 140], 0.75 * Math.exp(-Math.max(0, d - 1) * 2.2)); // its light in the tissue round it
+      if (d < 1) c = mix([222, 255, 214], [96, 248, 130], (qx * 0.6 + qy > 0 ? 0.55 : 0) + (Math.abs(qx) > r * 0.45 ? 0.3 : 0)); // its facets
     }
     pal.put(x, Hh + y, c);
   }

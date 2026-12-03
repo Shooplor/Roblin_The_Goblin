@@ -1,13 +1,13 @@
 // The gem: what a Gem Gnawer drops when it dies (the designer, 2026-12-03: "a collectible 3D gem ... It
 // should glow and it should be an un-perfect form so you can create 5 variants that will randomly drop").
-// The yellow crystals seen through the Gnawer's belly in its concept (output/enemy-concepts/
-// gem-gnawer-organic-v2.png), out of the belly: raw, broken, never the same twice.
+// The crystals seen through the Gnawer's belly in its concept (output/enemy-concepts/
+// gem-gnawer-organic-v2.png; yellow there, GREEN here: yellow was lost on the red planet), out of the belly: raw, broken, never the same twice.
 //   node tools/build-gem.mjs            a study -> tests/screens/gem/model/
 //   node tools/build-gem.mjs --game     -> assets/models/gem.glb (the five as parts gem_a .. gem_e, each on its own middle)
 // HOW: every variant is one or more crystals, each the hull of a few points (a leaning column of five or
 // six uneven sides, a tip off its middle, a broken foot, a corner knocked off), so every face is flat and
 // every edge sharp, like the Gnawer's shell. THE GLOW is painted, not lit: one strip of colour from deep
-// orange to pale yellow; each corner picks its place on it by how near the crystal's heart it is, and each
+// green to a pale, almost white green; each corner picks its place on it by how near the crystal's heart it is, and each
 // face's middle is brighter than its corners, so a face reads as a window onto the light inside.
 // Seeded: the same five every build. Each stands on y = 0 over its own middle.
 import fs from 'node:fs';
@@ -23,7 +23,8 @@ const SIZE = 1.3; // the numbers below -> metres: the five come to about 0.3-0.4
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 
 // ------------------------------------------------------------------ the strip of light
-const RAMP = [[0, [150, 56, 8]], [0.25, [232, 120, 16]], [0.5, [255, 186, 40]], [0.78, [255, 228, 110]], [1, [255, 250, 210]]];
+// (GREEN - the designer, 2026-12-03: amber "is too the same as with the environment of the planet")
+const RAMP = [[0, [4, 84, 40]], [0.25, [10, 150, 62]], [0.5, [32, 222, 96]], [0.78, [130, 255, 150]], [1, [226, 255, 226]]];
 const ramp = (u) => { for (let k = 1; k < RAMP.length; k++) if (u <= RAMP[k][0]) { const [a, ca] = RAMP[k - 1], [b, cb] = RAMP[k], t = (u - a) / (b - a); return ca.map((x, c) => x + (cb[c] - x) * t); } return RAMP[RAMP.length - 1][1]; };
 const pal = new Palette(256).decal('glow', 0, 0, 256, 32, (u) => ramp(u));
 const lightUv = (b) => pal.decalUv('glow', clamp(b, 0.02, 0.98), 0.5);

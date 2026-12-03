@@ -10,7 +10,7 @@
 //   - THE BELLY BURSTING (the designer, 2026-12-03: "their bellies burst when they die and then from there the gem
 //     pops out"; the belly itself: src/world/gnawerView.js): a flash, a ragged splash, drops of light thrown out.
 // The ribbon, the lights and the splash are flat 2D pictures, three cells of one sheet painted in code,
-// all ONE instanced draw that adds light. Everything is made at boot: nothing in play, no shader in play.
+// all ONE instanced draw of light (it covers more than it adds: added to the red ground, green would turn yellow). Everything is made at boot: nothing in play, no shader in play.
 // Posed in stop-motion with the rest of the game (the T key): where a gem that comes to him is, is not held.
 import * as THREE from 'three';
 import { gemAt } from '../game/loot.js';
@@ -65,13 +65,14 @@ export function buildGems(model, G, high = () => 0) {
   aFx.setUsage(THREE.DynamicDrawUsage); geo.setAttribute('aFx', aFx);
   const sheet = paintSheet();
   const fxMat = new THREE.ShaderMaterial({
-    uniforms: { map: { value: sheet }, tint: { value: new THREE.Color(V.tint) }, bright: { value: V.bright } },
+    uniforms: { map: { value: sheet }, tint: { value: new THREE.Color(V.tint) }, bright: { value: V.bright }, cover: { value: V.cover } },
     vertexShader: `attribute vec3 aFx; varying vec2 vUv; varying vec2 vFx;
       void main() { vUv = vec2((aFx.x + 0.02 + uv.x * 0.96) / 3.0, uv.y); vFx = aFx.yz;
         gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0); }`,
-    fragmentShader: `uniform sampler2D map; uniform vec3 tint; uniform float bright; varying vec2 vUv; varying vec2 vFx;
-      void main() { vec4 t = texture2D(map, vUv); gl_FragColor = vec4(mix(tint, vec3(1.0), t.r * vFx.y) * bright * t.a * vFx.x, 0.0); }`,
-    transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor,
+    fragmentShader: `uniform sampler2D map; uniform vec3 tint; uniform float bright; uniform float cover; varying vec2 vUv; varying vec2 vFx;
+      // (it mostly COVERS what is behind it and only partly adds to it: green light purely added to the red ground is yellow)
+      void main() { vec4 t = texture2D(map, vUv); float a = t.a * vFx.x; gl_FragColor = vec4(mix(tint, vec3(0.55, 1.0, 0.7), t.r * vFx.y * 0.6) * bright * a, a * cover); }`,
+    transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor,
   });
   const fx = new THREE.InstancedMesh(geo, fxMat, FX);
   fx.name = 'gemFx'; fx.frustumCulled = false; fx.renderOrder = 5;
