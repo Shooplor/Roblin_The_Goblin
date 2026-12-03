@@ -89,6 +89,7 @@ export class Hub {
   // profile, or the numbers the XP show is passing through)
   plateOf(v) {
     const need = levelNeed(CONFIG, v.level), xp = Math.floor(v.xp);
+    this.shown = { level: v.level, xp: v.xp, need, points: v.points }; // (what the plate in the picture draws: src/world/plateView.js)
     // (the wacky yellow, 2026-12-03: the level on a yellow square over the name's black strip; the XP a black strip
     // filling with yellow, its words written twice - white on the black, black on the yellow; the points' number on
     // a yellow square at the end of their strip)

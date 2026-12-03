@@ -4,7 +4,7 @@
 export const CONFIG = {
   title: 'Roblin the Goblin', // working name, from the folder (the designer names the game)
   // the version: bumped with every build (0.0.0.N); shown on the start panel and in the pause menu
-  meta: { version: '0.0.0.50' },
+  meta: { version: '0.0.0.51' },
 
   // ---------------------------------------------------------------- the picture
   render: {
@@ -31,7 +31,8 @@ export const CONFIG = {
     //   round what is bright (1 was that mix); weave - how far the frame wanders, in pixels of a picture 720 high.
     // edge: dark - how much darker the very corner (0..1); from - where the darkening begins, of the way from the
     //   middle to the corner (0..1); apart - how far red and blue stand apart at the corner, in pixels of a picture
-    //   720 high (nothing in the middle; it grows with the square of the way out).
+    //   720 high (nothing in the middle; it grows with the square of the way out). 9 until 2026-12-03 (the designer,
+    //   seeing it over the plate: "the cromatic abberation in the edges is too strong").
     // lines: an old CRT screen's lines (the designer, 2026-12-03: "some old CRT scanlines ... but not too strong") -
     //   every: one dark line every so many pixels of a picture 720 high (3: 240 lines); dark: how dark it is (0..1).
     // (0.6 / 0.4 / 3 were the first: "not noticeable at all", the designer, 2026-12-03.)
@@ -41,7 +42,7 @@ export const CONFIG = {
     //   covers the edges (0..1; less in the middle); bar - how dark the bar rolling up it; grey - how much colour
     //   drains; flicker - how much it dims from pose to pose. hit: s a blow's own jolt of all this lasts. dead: once
     //   he is dead the screen is only this broken (his death is to be SEEN; the blood stays).
-    looks: { fps: 12, film: { grain: 0.06, glow: 0.6, weave: 0.5 }, edge: { dark: 0.8, from: 0.25, apart: 9 }, lines: { every: 3, dark: 0.2 },
+    looks: { fps: 12, film: { grain: 0.06, glow: 0.6, weave: 0.5 }, edge: { dark: 0.8, from: 0.25, apart: 4 }, lines: { every: 3, dark: 0.2 },
       harm: { tear: 55, split: 5, snow: 0.3, bar: 0.3, grey: 0.3, flicker: 0.15, hit: 0.3, dead: 0.6 } },
     ps1: { on: false, fogScale: 1.0, fogColor: 0x141416, vertexSnap: 1, affine: true, lines: 320, scanlines: 0.18, aberration: { center: 0.15, edge: 0.45 } },
     hemiSky: 0xf2d9c4, hemiGround: 0x8a4a34, hemiIntensity: 1.1, // soft light from above, and off the floor
@@ -440,6 +441,12 @@ export const CONFIG = {
     // square); tilt - how far the whole sign rocks, keyTilt / bandTilt - the square and the strip by themselves (rad).
     prompt: { tall: 0.105, pop: 0.16, used: 0.22, key: '#f6e52e', ink: '#0b0a08', band: '#070707', words: '#ffffff',
       fps: 12, speed: 0.85, bob: 14, hop: 7, tilt: 0.05, keyTilt: 0.1, bandTilt: 0.025 },
+    // THE PLATE IN THE PICTURE (src/world/plateView.js; the designer, 2026-12-03: under the look like the prompts,
+    // "the wacky animation part should be very, very subtle"). world: drawn in the room (false: the HTML plate);
+    // px: canvas pixels a page unit; at: the hub's column's top left (page units, as .hub-side); fps: its poses a
+    // second; speed: rounds a second of its riding; bob: page units up and down; tilt: rad it rocks; rockPts: the
+    // points' row more while there is one to spend; pop: a level gained - its square grows by `size` for `time` s.
+    plate: { world: true, px: 2, at: [40, 36], fps: 12, speed: 0.35, bob: 1.6, tilt: 0.006, rockPts: 0.012, pop: { size: 0.12, time: 0.5 } },
     // THE COFFEE in his hand in place of the pistol (the designer: "a cup of coffee that is hot with a 2D steam
     // animation"). cup: its size (m) and colours; hold: where his left wrist is held, from his left shoulder - m
     // to his left, up, ahead; elbow: which way the elbow points (left, up, ahead); inHand: where the cup's

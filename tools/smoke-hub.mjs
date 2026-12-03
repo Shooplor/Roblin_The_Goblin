@@ -76,6 +76,9 @@ check((await state()) === 'hub' && (await room()).on && (await room()).roblinIn,
   check(pts.every(([x, y]) => x > -30 && x < 1310 && y > -30 && y < 750), `the hull's ends are in the picture (${pts.map((p) => p.map(Math.round).join(',')).join(' | ')})`); }
 await shot('hub');
 check((await G(() => window.__game.programs)) === programs, 'no shader made by going into the hub');
+// the plate is drawn in the room, under the look (src/world/plateView.js): shown, with the HTML plate's numbers, the HTML one unseen
+{ const pl = await G(() => window.__game.plate);
+  if (CONFIG.hub.plate.world) check(pl && !pl.htmlSeen && (pl.shown || (await G(() => window.__game.teaching))) && (!pl.shown || pl.key.startsWith(pl.html.level + '|')), `the plate is drawn in the picture, the HTML one unseen (${JSON.stringify(pl && { key: pl.key, shown: pl.shown })})`); }
 // a frame of it is quick (with the graphics card; the software renderer is only told)
 { const ms = await G(() => new Promise((res) => { let n = 0, t0 = 0; const f = (t) => { if (!n) t0 = t; if (++n > 60) res((t - t0) / 60); else requestAnimationFrame(f); }; requestAnimationFrame(f); }));
   console.log(`  a frame of the hub: ${ms.toFixed(1)} ms`);
@@ -97,6 +100,8 @@ await shot('hub-again');
 // XP rising over the room
 await page.keyboard.press(CONFIG.splash.xpKey.replace('Key', '').toLowerCase()); await sleep(1500); await shot('hub-xp');
 await sleep(2200);
+if (CONFIG.hub.plate.world) { const pl = await G(() => window.__game.plate), h = pl.html;
+  check(pl.key === `${h.level}|${Math.floor(h.xp)}|${h.need}|${h.points}`, `the plate in the picture shows the XP gained (${pl.key})`); }
 check((await G(() => window.__game.programs)) === programs, 'no shader made by the battle, the way back or the XP');
 
 // ---- a narrow window: the room steps back, still whole

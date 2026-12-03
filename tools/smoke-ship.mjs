@@ -130,7 +130,7 @@ check((await walkTo(-3.0, 1.2)) < 0.4 && (await walkTo(-4.2, -0.9)) < 0.4, 'he w
   await shot('prompt-upgrades');
   await page.keyboard.press('e'); await sleep(250);
   check((await ship()).state === 'upgrades' && (await G(() => window.__game.upgradesOn)) && (await sounds()).includes('use'), 'E: the upgrades are up (and heard)');
-  check((await G(() => window.__game.teaching)) === null && (await page.isVisible('.hub-plate')) && (await G(() => window.__game.profile)).taught?.use, 'E used: the keys are gone for good, his plate is up');
+  check((await G(() => window.__game.teaching)) === null && ((await page.isVisible('.hub-plate')) || (await G(() => window.__game.plate))?.shown) && (await G(() => window.__game.profile)).taught?.use, 'E used: the keys are gone for good, his plate is up');
   await G(() => window.__game.debug.giveXp(400)); await sleep(200);
   await page.keyboard.down('a'); await sleep(300); await page.keyboard.up('a');
   await shot('upgrades');
