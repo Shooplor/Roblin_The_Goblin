@@ -13,6 +13,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import { CONFIG } from '../src/config.js';
+import { GLASS } from '../src/ui/travelGlass.data.js';
 const { chromium } = createRequire(import.meta.url)('playwright');
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -189,11 +190,16 @@ check((await walkTo(2.6, 2.5)) < 0.4 && (await walkTo(0, 0.5)) < 0.4 && (await w
   await sleep(300); await shot('travel-screen');
   // THE TRAVEL SCREEN: on the window's glass, one planet at a time - its pixel picture, its name, what is known, E - Travel
   const PL = CONFIG.hub.travel.planets.list, scr = () => page.evaluate(() => { const q = (c) => document.querySelector('.tscr ' + c), r = document.querySelector('.tscr').getBoundingClientRect();
-    return { on: !document.querySelector('.tscr').hidden, rect: [r.left, r.top, r.width, r.height], name: q('.tname').textContent, lore: q('.tlore').textContent, head: q('.tbh span').textContent, go: q('.tgo .k2').textContent, err: !q('.terr').hidden, plate: getComputedStyle(document.querySelector('.hub-side')).visibility, pips: [...document.querySelectorAll('.tpips i')].findIndex((p) => p.classList.contains('on')), lit: (() => { const c = q('.tball'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) n += d[i] > 0; return n; })() }; });
+    const cut = (document.querySelector('.tscr').style.clipPath.match(/[-\d.]+px [-\d.]+px/g) || []).map((p) => p.split(' ').map(parseFloat)), rim = q('.trim'), rd = rim.getContext('2d').getImageData(0, 0, rim.width, rim.height).data;
+    let blue = 0; for (let i = 0; i < rd.length; i += 64) blue += rd[i + 3] > 0 && rd[i + 2] > rd[i] + 60;
+    return { on: !document.querySelector('.tscr').hidden, rect: [r.left, r.top, r.width, r.height], cut, blue, name: q('.tname').textContent, lore: q('.tlore').textContent, head: q('.tbh span').textContent, go: q('.tgo .k2').textContent, err: !q('.terr').hidden, plate: getComputedStyle(document.querySelector('.hub-side')).visibility, pips: [...document.querySelectorAll('.tpips i')].findIndex((p) => p.classList.contains('on')), lit: (() => { const c = q('.tball'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) n += d[i] > 0; return n; })() }; });
   { const c = await scr(), v = await G(() => [window.innerWidth, window.innerHeight]);
     check(c.on && c.name === PL[0].name && c.lore === PL[0].text && c.head === 'Located' && c.go === 'Travel' && c.pips === 0, 'KARRA I: its name, what is known, Located, E - Travel, the first pip');
     check(c.lit > 1500, `its planet is drawn in pixels (${c.lit} of them)`);
-    check(c.rect[2] > v[0] * 0.45 && c.rect[0] > 0 && c.rect[0] + c.rect[2] < v[0] && c.rect[1] > 0 && c.rect[1] + c.rect[3] < v[1], `it lies on the window (${c.rect.map((x) => x.toFixed(0)).join(', ')})`);
+    // (it fills the glass to its edges: the page cut to the glass traced on the view at the window, a blue edge along it)
+    const xs = c.cut.map((p) => p[0]), ys = c.cut.map((p) => p[1]), bw = Math.max(...xs) - Math.min(...xs), bh = Math.max(...ys) - Math.min(...ys);
+    check(c.cut.length === GLASS.length && bw > v[0] * 0.6 && Math.min(...xs) > 0 && Math.max(...xs) < v[0] && Math.min(...ys) > 0 && bh > v[1] * 0.6, `it is cut to the window's glass (${c.cut.length} points, ${bw.toFixed(0)} x ${bh.toFixed(0)} px)`);
+    check(c.blue > 500, `a thick blue edge runs along the glass (${c.blue})`);
     check(c.plate === 'hidden', "the hub's plate is away while the planets are chosen");
     check(await page.isVisible('#planetPrev') && await page.isVisible('#planetNext') && await page.isVisible('#travelQuit'), 'A, D and the red Q are shown'); }
   // D: the next one - not located; E scans: Error 064, and he says so
@@ -212,6 +218,11 @@ check((await walkTo(2.6, 2.5)) < 0.4 && (await walkTo(0, 0.5)) < 0.4 && (await w
   check((await ship()).planet === 0 && (await scr()).name === PL[0].name, 'A (its button, the key, the arrow): back to the first');
   // the signal drops now and then, and comes back
   check(await until(() => window.__game.ship.screen.mode === 'drop', null, 12000) && await until(() => window.__game.ship.screen.mode === 'on', null, 4000), 'the signal drops, and comes back');
+  // now and then its picture jumps sideways and settles (the glass and its blue edge stay)
+  { const cut0 = await G(() => document.querySelector('.tscr').style.clipPath);
+    check(await until(() => window.__game.ship.screen.mode === 'on' && window.__game.ship.screen.shift !== 0, null, 9000), 'its picture jumps sideways');
+    await shot('travel-jolt');
+    check(await until(() => window.__game.ship.screen.shift === 0, null, 2000) && (await G(() => document.querySelector('.tscr').style.clipPath)) === cut0, 'and settles; the glass stays where it was'); }
   // Esc does not close it (it would drop the designer out of the whole screen); Q does - its signal goes, the camera comes back
   await page.keyboard.press('Escape'); await sleep(200);
   check((await ship()).state === 'planets' && (await state()) === 'hub', 'Esc: it stays');

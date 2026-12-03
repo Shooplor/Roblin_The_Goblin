@@ -4,7 +4,7 @@
 export const CONFIG = {
   title: 'Roblin the Goblin', // working name, from the folder (the designer names the game)
   // the version: bumped with every build (0.0.0.N); shown on the start panel and in the pause menu
-  meta: { version: '0.0.0.57' },
+  meta: { version: '0.0.0.58' },
 
   // ---------------------------------------------------------------- the picture
   render: {
@@ -531,13 +531,23 @@ export const CONFIG = {
     // SINCE V0.0.0.46 THE 3D PLANETS ARE NOT SHOWN: the travel screen is (screen, below); the list is the designer's
     // (the mockup made with the UI session, 2026-12-03): name; text - what is known (null: screen.nothing); at - its
     // coordinates once located (null: "No data"); pix - the travel screen's four colours of it, dark to light.
-    // screen: THE TRAVEL SCREEN on the window (src/ui/travelScreen.js) - inset: how much of the window's sheet it
-    // leaves round it (a share of each side); spin: how fast its planet turns; error: s "Error 064" stands; scan:
+    // screen: THE TRAVEL SCREEN on the window (src/ui/travelScreen.js). SINCE V0.0.0.58 IT FILLS THE GLASS TO ITS
+    // EXACT EDGES (the designer, 2026-12-03, on pictures 330-334: "make that bluish background to touch the edges of
+    // the window, the exact edges"; "from time to time move the screen a bit to the right and left as a glitch and
+    // add a thick bluish stroke on the edges"; "Approved make it in the game"): cut to the glass traced on the view at
+    // the window (src/ui/travelGlass.data.js), laid out on the mockup's picture (1000 x 563 units: the glass's picture
+    // at half; tests/screens/travel-screen/travel-screen-oval-mockup.html) and scaled onto the glass as the camera
+    // sees it. edge: THE BLUE EDGE along the glass - [width, colour] in those units, half of each falling outside the
+    // glass (cut away): glow (and its blur), band, line. jolt: THE PICTURE JUMPS SIDEWAYS now and then (the glass and
+    // its edge stay) - first: s before the first, every: [from, to] s between, size: [from, to] units, back: the
+    // share that jump back past the middle once before they settle; a pose each, 12 a second. depthNudge: px of the
+    // traced picture outside the glass where each point of its edge looks for what it traces (src/main.js).
+    // spin: how fast its planet turns; error: s "Error 064" stands; scan:
     // s after it Roblin says his line; drop: THE SIGNAL DROPS - first: s before the first, every: [from, to] s
     // between, long: the share that are long; seq: the screen's look pose by pose (12 a second) as it opens, closes,
-    // stutters, is lost a while (0 gone .. 1 there); slip: px it slips sideways; signal: [from, to] % shown; say:
-    // where Roblin's subtitle stands while it is up (a share of its height: under its A and D).
-    // The mockup's numbers; inset and scan are the programmer's.
+    // stutters, is lost a while (0 gone .. 1 there); slip: units it slips sideways; signal: [from, to] % shown; say:
+    // where Roblin's subtitle stands while it is up ([x, y] units, its foot: low over the console).
+    // The mockups' numbers; scan, the edge's blues and the jolts' sizes and times are the programmer's.
     // window: the sheet over the glass that shows the light-travel and, once there, the planet - at, half sizes.
     // shake: THE WHOLE PICTURE SHAKES through the light-travel (the designer, 2026-12-03: "the whole screen should shake") -
     // size: how far, as a share of the picture's height; roll: rad; fast: shakes a second. The programmer's numbers.
@@ -553,8 +563,10 @@ export const CONFIG = {
         ],
         colours: [[0xc0542e, 0x6e2a1c, 0xe8a070], [0x4e8a6a, 0x1e4a48, 0xb8e0a8], [0x6a78c8, 0x2a2e6a, 0xd8d8f8], [0xc8b070, 0x6a5430, 0xf4e8c0]] },
       window: { at: [0, 2.85, -6.46], half: [1.93, 1.08] },
-      screen: { inset: 0.04, say: 0.95, spin: 0.64, error: 3.6, scan: 0.35, nothing: 'Nothing located yet. Scan the planet to look for something worth the trip.',
-        drop: { first: 5, every: [3.5, 7.5], long: 0.4 }, slip: 14, signal: [70, 95],
+      screen: { say: [500, 547], spin: 0.64, error: 3.6, scan: 0.35, nothing: 'Nothing located yet. Scan the planet to look for something worth the trip.',
+        drop: { first: 5, every: [3.5, 7.5], long: 0.4 }, slip: 12, signal: [70, 95],
+        edge: { glow: [30, 'rgba(40, 90, 230, 0.28)', 12], band: [15, '#2a5fd8'], line: [5, '#6f9dff'] },
+        jolt: { first: 1.2, every: [1.8, 5], size: [8, 24], back: 0.5 }, depthNudge: 10,
         seq: { open: [0.1, 0.5, 0.2, 0.8, 1], close: [0.7, 0.3, 0.5, 0.1, 0], short: [0.5, 0.8, 0.2, 0.9, 1], long: [0.6, 0.25, 0.7, 0.1, 0, 0, 0, 0.3, 0.05, 0.6, 1] } } },
     // WHAT ROBLIN SAYS (the designer's words, 2026-12-03; the designer records the voices - each line's name here is
     // its sound's name to come). A subtitle: text; time - s it stands; after - s before it comes. coffee: over his

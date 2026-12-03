@@ -352,51 +352,58 @@ body.noUi .hub { visibility: hidden; }
 .hub-sec .ups-back:active { transform: translateY(calc(2 * var(--u))); }
 
 /* ---- THE TRAVEL SCREEN at the cockpit's window (src/ui/travelScreen.js; the designer's mockup with the UI session,
-   2026-12-03): the wacky yellow made digital, projected on the window. Laid out at 652 x 366 and scaled onto the
-   glass (place()); its pops go in steps like the rest of the game's HTML */
-.tscr { position: absolute; left: 0; top: 0; width: 652px; height: 366px; transform-origin: 0 0; border-radius: 22px / 16px; overflow: hidden; pointer-events: auto; font-family: 'Silkscreen', monospace; color: #d8ffe6; }
-.tscr .tin { position: absolute; inset: 0; background: rgba(8, 34, 24, 0.74); }
-.tscr .tgrid { position: absolute; inset: 0; background-image: linear-gradient(#17503a 1px, transparent 1px), linear-gradient(90deg, #17503a 1px, transparent 1px); background-size: 20px 20px; opacity: 0.55; }
+   2026-12-03): the wacky yellow made digital, projected on the window. Since V0.0.0.58 it fills the glass to its exact
+   edges (the mockup tests/screens/travel-screen/travel-screen-oval-mockup.html): the whole page cut to the glass
+   (place()), a thick blue edge along it (.trim), and what is on it laid out in the mockup's units (1000 x 563, the
+   glass's picture at half: .tstage) and scaled onto the glass; its pops go in steps like the rest of the game's HTML */
+.tscr { position: absolute; left: 0; top: 0; pointer-events: auto; font-family: 'Silkscreen', monospace; color: #d8ffe6; }
+.tscr .tfade, .tscr .ttint, .tscr .tin { position: absolute; inset: 0; }
+.tscr .ttint { background: rgba(8, 34, 24, 0.74); }
+.tscr .tstage { position: absolute; left: 0; top: 0; width: 1000px; height: 563px; transform-origin: 0 0; }
+/* (the grid reaches well past the layout: the picture jumps and slips sideways, and a window wider than the room's
+   picture shows more glass at its sides) */
+.tscr .tgrid { position: absolute; inset: -120px -400px; background-image: linear-gradient(#17503a 1px, transparent 1px), linear-gradient(90deg, #17503a 1px, transparent 1px); background-size: 16px 16px; background-position: 5px 2px; opacity: 0.55; }
+.tscr .trim { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; }
 .tscr .tlines { position: absolute; inset: 0; background: repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.3) 0 1px, transparent 1px 3px); pointer-events: none; z-index: 5; }
 .tscr .tstatic { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; opacity: 0; pointer-events: none; z-index: 6; }
 .tscr .px { clip-path: polygon(0 4px, 4px 4px, 4px 0, calc(100% - 4px) 0, calc(100% - 4px) 4px, 100% 4px, 100% calc(100% - 4px), calc(100% - 4px) calc(100% - 4px), calc(100% - 4px) 100%, 4px 100%, 4px calc(100% - 4px), 0 calc(100% - 4px)); }
-.tscr .thead { position: absolute; left: 4%; top: 5%; padding: 5px 12px; font-size: 11px; letter-spacing: 2px; color: #ffd21f; background: #0b0b0b; }
+.tscr .thead { position: absolute; left: 500px; top: 152px; transform: translateX(-50%); padding: 4px 10px; font-size: 9px; letter-spacing: 2px; color: #ffd21f; background: #0b0b0b; white-space: nowrap; }
 .tscr .blink { animation: tBlink 1s steps(1) infinite; }
 @keyframes tBlink { 50% { opacity: 0.2; } }
-.tscr .tsig { position: absolute; right: 4%; bottom: 13%; font-size: 11px; letter-spacing: 1px; color: #3fae7c; }
+.tscr .tsig { position: absolute; left: 500px; top: 468px; transform: translateX(-50%); font-size: 9px; letter-spacing: 1px; color: #3fae7c; white-space: nowrap; }
 .tscr.lost .tsig { color: #ffd21f; }
 .tscr button { font: inherit; border: 0; padding: 0; margin: 0; cursor: pointer; }
-.tscr .tkey { width: 34px; height: 34px; display: flex; align-items: center; justify-content: center; font-family: 'Goblin One', serif; font-size: 15px; background: #ffd21f; color: #1a1a1a; user-select: none; }
+.tscr .tkey { width: 28px; height: 28px; display: flex; align-items: center; justify-content: center; font-family: 'Goblin One', serif; font-size: 13px; background: #ffd21f; color: #1a1a1a; user-select: none; }
 .tscr .tkey i, .tscr .tgo i { display: none; font-style: normal; font-family: sans-serif; }
 .tscr.pad .tkey b, .tscr.pad .tgo b { display: none; }
-.tscr.pad .tkey i, .tscr.pad .tgo i { display: inline; font-size: 15px; line-height: 1; }
-.tscr.pad .tq i, .tscr.pad .tgo i { font-size: 24px; font-weight: 700; }
+.tscr.pad .tkey i, .tscr.pad .tgo i { display: inline; font-size: 13px; line-height: 1; }
+.tscr.pad .tq i, .tscr.pad .tgo i { font-size: 20px; font-weight: 700; }
 .tscr .tkey.off { background: #6b6b60; }
-.tscr .tkey.tq { position: absolute; right: 3.5%; top: 4%; z-index: 2; background: #e0291b; color: #fff; }
+.tscr .tkey.tq { position: absolute; left: 770px; top: 172px; z-index: 2; background: #e0291b; color: #fff; }
 .tscr .tkey:hover, .tscr .tkey:focus-visible { transform: translateY(-2px) scale(1.12); outline: none; filter: brightness(1.15); }
-.tscr .tpl { position: absolute; left: 6%; top: 18%; width: 30%; aspect-ratio: 1; }
-.tscr .tring { position: absolute; inset: -4%; border: 3px dashed #ffd21f; border-radius: 50%; animation: tSpin 8s steps(96) infinite; }
+.tscr .tpl { position: absolute; left: 262px; top: 212px; width: 172px; height: 172px; }
+.tscr .tring { position: absolute; inset: -5px; border: 3px dashed #ffd21f; border-radius: 50%; animation: tSpin 8s steps(96) infinite; }
 @keyframes tSpin { to { transform: rotate(360deg); } }
-.tscr .tball { position: absolute; inset: 6%; width: 88%; height: 88%; image-rendering: pixelated; }
-.tscr .tmark { position: absolute; left: 60%; top: 36%; width: 20px; height: 20px; border: 3px solid #ffd21f; box-sizing: border-box; animation: tBlink 0.5s steps(1) infinite; display: none; }
+.tscr .tball { position: absolute; left: 10px; top: 10px; width: 152px; height: 152px; image-rendering: pixelated; }
+.tscr .tmark { position: absolute; left: 103px; top: 62px; width: 16px; height: 16px; border: 3px solid #ffd21f; box-sizing: border-box; animation: tBlink 0.5s steps(1) infinite; display: none; }
 .tscr .tlead { position: absolute; inset: 0; pointer-events: none; display: none; }
 .tscr .tlead svg { width: 100%; height: 100%; }
-.tscr .tlead polyline { fill: none; stroke: #ffd21f; stroke-width: 2; vector-effect: non-scaling-stroke; }
+.tscr .tlead polyline { fill: none; stroke: #ffd21f; stroke-width: 2; }
 .tscr.found .tmark, .tscr.found .tlead { display: block; }
-.tscr .tright { position: absolute; left: 47%; top: 17%; width: 49%; }
-.tscr .tname { font-family: 'Goblin One', serif; font-size: 22px; line-height: 1.15; color: #ffd21f; }
-.tscr .tbox { margin-top: 8px; border: 3px solid #ffd21f; background: rgba(5, 16, 11, 0.85); padding: 0 0 8px; }
-.tscr .tbh { font-family: 'Goblin One', serif; font-size: 11px; padding: 4px 10px; display: flex; justify-content: space-between; background: #ffd21f; color: #1a1a1a; }
+.tscr .tright { position: absolute; left: 468px; top: 200px; width: 280px; }
+.tscr .tname { font-family: 'Goblin One', serif; font-size: 18px; line-height: 1.1; color: #ffd21f; }
+.tscr .tbox { margin-top: 5px; border: 2px solid #ffd21f; background: rgba(5, 16, 11, 0.85); padding: 0 0 6px; }
+.tscr .tbh { font-family: 'Goblin One', serif; font-size: 9px; padding: 3px 8px; display: flex; justify-content: space-between; background: #ffd21f; color: #1a1a1a; }
 .tscr .tbh .co { font-family: 'Silkscreen', monospace; }
-.tscr .tlore { font-size: 11px; line-height: 1.5; color: #d8ffe6; padding: 6px 10px 0; min-height: 104px; }
+.tscr .tlore { font-size: 9px; line-height: 1.45; color: #d8ffe6; padding: 5px 8px 0; min-height: 80px; }
 .tscr:not(.found) .tname { color: #9a9a8c; }
 .tscr:not(.found) .tlore { color: #8fa89b; }
 .tscr:not(.found) .tbox, .tscr:not(.found) .tring { border-color: #6b6b60; }
 .tscr:not(.found) .tbh { background: #6b6b60; }
-.tscr .tgo { display: inline-flex; align-items: center; margin-top: 8px; transform-origin: left center; background: none; animation: tWob 0.75s steps(1) infinite; }
+.tscr .tgo { display: inline-flex; align-items: center; margin-top: 7px; transform-origin: left center; background: none; animation: tWob 0.75s steps(1) infinite; }
 @keyframes tWob { 0% { transform: rotate(2deg); } 33% { transform: rotate(4deg) translateY(-2px); } 66% { transform: rotate(1deg) translateY(1px); } }
-.tscr .tgo .k1 { width: 36px; height: 36px; display: flex; align-items: center; justify-content: center; font-family: 'Goblin One', serif; font-size: 16px; flex: none; position: relative; z-index: 1; background: #ffd21f; color: #1a1a1a; }
-.tscr .tgo .k2 { margin-left: -6px; padding: 7px 16px; font-family: 'Goblin One', serif; font-size: 14px; background: #0b0b0b; color: #fff; }
+.tscr .tgo .k1 { width: 30px; height: 30px; display: flex; align-items: center; justify-content: center; font-family: 'Goblin One', serif; font-size: 14px; flex: none; position: relative; z-index: 1; background: #ffd21f; color: #1a1a1a; }
+.tscr .tgo .k2 { margin-left: -5px; padding: 6px 13px; font-family: 'Goblin One', serif; font-size: 12px; background: #0b0b0b; color: #fff; }
 .tscr .tgo:hover .k2, .tscr .tgo:focus-visible .k2 { background: #ffd21f; color: #1a1a1a; }
 .tscr .tgo:hover .k1, .tscr .tgo:focus-visible .k1 { background: #0b0b0b; color: #ffd21f; }
 .tscr .tgo:focus-visible { outline: none; }
@@ -404,19 +411,19 @@ body.noUi .hub { visibility: hidden; }
 .tscr .no { animation: tNo 0.33s steps(4); }
 @keyframes tHit { 50% { transform: translateY(3px) scale(0.92); } }
 @keyframes tNo { 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
-.tscr .tnav { position: absolute; left: 6%; width: 30%; bottom: 12%; display: flex; align-items: center; justify-content: center; gap: 12px; }
-.tscr .tpips { display: flex; gap: 6px; align-items: center; }
-.tscr .tpips i { width: 10px; height: 10px; background: #1f5a43; }
-.tscr .tpips i.on { width: 16px; background: #ffd21f; }
-.tscr .terr { position: absolute; left: 50%; top: 46%; transform: translate(-50%, -50%) rotate(-1.5deg); background: #e0291b; padding: 5px; z-index: 3; display: flex; align-items: stretch; animation: tErrB 0.5s steps(1) infinite; }
+.tscr .tnav { position: absolute; left: 262px; width: 172px; top: 398px; display: flex; align-items: center; justify-content: center; gap: 10px; }
+.tscr .tpips { display: flex; gap: 5px; align-items: center; }
+.tscr .tpips i { width: 8px; height: 8px; background: #1f5a43; }
+.tscr .tpips i.on { width: 14px; background: #ffd21f; }
+.tscr .terr { position: absolute; left: 505px; top: 320px; transform: translate(-50%, -50%) rotate(-1.5deg); background: #e0291b; padding: 4px; z-index: 3; display: flex; align-items: stretch; animation: tErrB 0.5s steps(1) infinite; }
 .tscr .terr[hidden] { display: none; }
 .tscr .terr.in { animation: tErr 0.42s steps(1) 1, tErrB 0.5s steps(1) infinite; }
 @keyframes tErr { 0% { transform: translate(-50%, -50%) rotate(-2deg) scale(1.08); } 20% { transform: translate(-48%, -50%) rotate(1.5deg); } 40% { transform: translate(-52%, -49%) rotate(-1deg); } 60%, 100% { transform: translate(-50%, -50%) rotate(-1.5deg); } }
 @keyframes tErrB { 50% { background: #8f1810; } }
-.tscr .terr .ex { font-family: 'Goblin One', serif; background: #0b0b0b; color: #ff4a3a; display: flex; align-items: center; justify-content: center; width: 44px; font-size: 24px; }
-.tscr .terr .ex + div { padding: 6px 16px 7px 12px; color: #fff; }
-.tscr .terr .e1 { font-family: 'Goblin One', serif; font-size: 18px; line-height: 1.2; }
-.tscr .terr .e2 { font-size: 12px; letter-spacing: 1px; margin-top: 2px; color: #ffe3df; }
+.tscr .terr .ex { font-family: 'Goblin One', serif; background: #0b0b0b; color: #ff4a3a; display: flex; align-items: center; justify-content: center; width: 36px; font-size: 20px; }
+.tscr .terr .ex + div { padding: 5px 13px 6px 10px; color: #fff; }
+.tscr .terr .e1 { font-family: 'Goblin One', serif; font-size: 15px; line-height: 1.2; }
+.tscr .terr .e2 { font-size: 10px; letter-spacing: 1px; margin-top: 2px; color: #ffe3df; }
 /* (while the planets are chosen the hub's plate is away: the screen is the whole picture) */
 .hub-side.away { visibility: hidden; }
 

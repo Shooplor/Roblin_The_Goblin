@@ -56,6 +56,7 @@ import { ScreenFx } from './ui/screenFx.js';
 import { WaveBar } from './ui/waveBar.js';
 import { buildScreenBlood } from './fx/screenBlood.js';
 import { TravelScreen } from './ui/travelScreen.js';
+import { GLASS, GLASS_SIZE } from './ui/travelGlass.data.js';
 import { buildShotFx } from './fx/shotFx.js';
 import { buildSlashFx } from './fx/slashFx.js';
 import { buildFight } from './world/fightView.js';
@@ -347,18 +348,40 @@ function goPlanet() {
   if (byPad) { if (shipDo(ship, 'mode', 'story')) sfx.play('warp'); } else showModes();
 }
 const travelScreen = new TravelScreen(hub.root, PLANETS, H.travel.screen, { onPrev: () => turnPlanet(-1), onNext: () => turnPlanet(1), onGo: goPlanet, onQuit: quitPlanets, onHover: () => sfx.play('hover') });
-// where the window's glass is on the page (the travel screen lies on it): its sheet's corners as the room's camera sees them
-const glassCorner = new THREE.Vector3();
-let glassAt = null; // (where it was last put: [x, y, w, h] px)
+// where the window's glass is on the page (the travel screen fills it to its edges): the glass traced on the view at
+// the window (src/ui/travelGlass.data.js), each point put once in the room where what it traces is - the frame, the
+// lamp at the top, a side screen, the console (a ray from the camera at the window, in the traced picture's shape,
+// through a point just outside the glass there: what it meets first sets how deep the point lies; none: the glass's
+// own plane) - then projected as the camera sees it now. So the edge stays on them for any shape of window: a wider
+// one sees the same rays, a narrower one steps the camera back (src/world/hubView.js) and they shift against each other
+const glassPt = new THREE.Vector3();
+let glass3d = null;
+function glassInRoom() {
+  const Z = H.travel.camera, C = H.camera, a = (Z.pitch * Math.PI) / 180, c = hubView.camera.clone();
+  c.aspect = GLASS_SIZE[0] / GLASS_SIZE[1];
+  const d = Z.distance * Math.max(1, C.aspect / c.aspect); // (as hubView places it)
+  c.position.set(Z.target[0], Z.target[1] + Math.sin(a) * d, Z.target[2] + Math.cos(a) * d); c.lookAt(...Z.target);
+  c.clearViewOffset(); c.updateProjectionMatrix(); c.updateMatrixWorld();
+  const ahead = new THREE.Vector3(); c.getWorldDirection(ahead);
+  const sky = hubView.room.getObjectByName('window'), solids = [];
+  hubView.room.traverse((o) => { if (!o.isMesh) return; for (let p = o; p; p = p.parent) if (p === sky) return; solids.push(o); });
+  const ray = new THREE.Raycaster(), N = GLASS.length, nudge = H.travel.screen.depthNudge, plane = H.travel.window.at[2];
+  const rayThrough = (x, y) => new THREE.Vector3((x / GLASS_SIZE[0]) * 2 - 1, 1 - (y / GLASS_SIZE[1]) * 2, 0.5).unproject(c).sub(c.position).normalize();
+  // (the outline goes round clockwise on the picture: outward is to the left of the way it goes)
+  return GLASS.map(([x, y], i) => {
+    const [px, py] = GLASS[(i + N - 1) % N], [nx, ny] = GLASS[(i + 1) % N];
+    let ox = ny - py, oy = -(nx - px); const l = Math.hypot(ox, oy) || 1; ox /= l; oy /= l;
+    const along = rayThrough(x, y), out = rayThrough(x + ox * nudge, y + oy * nudge);
+    ray.set(c.position, out);
+    const hit = ray.intersectObjects(solids, false)[0];
+    const t = hit ? hit.point.clone().sub(c.position).dot(ahead) / along.dot(ahead) : (plane - c.position.z) / along.z;
+    return along.multiplyScalar(t).add(c.position);
+  });
+}
 function glassOnPage() {
-  const G = H.travel.window, K = H.travel.screen.inset, w = window.innerWidth, h = window.innerHeight;
-  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-  for (const sx of [-1, 1]) for (const sy of [-1, 1]) {
-    glassCorner.set(G.at[0] + sx * G.half[0] * (1 - K), G.at[1] + sy * G.half[1] * (1 - K), G.at[2]).project(hubView.camera);
-    const x = ((glassCorner.x + 1) / 2) * w, y = ((1 - glassCorner.y) / 2) * h;
-    x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
-  }
-  return [x0, y0, x1 - x0, y1 - y0];
+  glass3d ??= glassInRoom();
+  const w = window.innerWidth, h = window.innerHeight;
+  return glass3d.map((v) => { glassPt.copy(v).project(hubView.camera); return [((glassPt.x + 1) / 2) * w, ((1 - glassPt.y) / 2) * h]; });
 }
 // The hub: Roblin in his ship, a cup of coffee in his hand; his plate over it
 function goHub() {
@@ -639,7 +662,7 @@ function updateShip(dt) {
   }
   if (ship.state !== 'walk') nearSpot = null;
   // the travel screen: up while the planets are chosen (its signal going as Q closes it), the hub's plate away meanwhile
-  if (ship.state === 'planets') { glassAt = glassOnPage(); travelScreen.place(...glassAt); travelScreen.show(ship.planet, byPad, planetOpen(ship.planet)); }
+  if (ship.state === 'planets') { travelScreen.place(glassOnPage(), window.innerWidth, window.innerHeight); travelScreen.show(ship.planet, byPad, planetOpen(ship.planet)); }
   else if (ship.state !== 'fromWindow') travelScreen.hide();
   travelScreen.update(dt, stopNow() ? P.view.stop.fps : 0);
   hub.side.classList.toggle('away', ship.state === 'planets' || ship.state === 'modes' || travelScreen.on);
@@ -676,7 +699,7 @@ function drawShip(dt) {
   hub.root.style.transform = a ? `translate(${(-sx * hgt).toFixed(1)}px, ${(sy * hgt).toFixed(1)}px)` : '';
   // the subtitle: over his head - or, at the window (he is out of the picture there), low in the middle
   if (subtitle.state.id === 'coffee' || subtitle.state.id === 'stay') { head.set(player.x, hubY + H.lines.over, player.z).project(hubView.camera); subtitle.at(((head.x + 1) / 2) * window.innerWidth, ((1 - head.y) / 2) * hgt); }
-  else if (subtitle.state.id && travelScreen.on && glassAt) subtitle.at(glassAt[0] + glassAt[2] / 2, glassAt[1] + glassAt[3] * H.travel.screen.say); // (in the strip under its A and D)
+  else if (subtitle.state.id && travelScreen.on) subtitle.at(...travelScreen.toPage(...H.travel.screen.say)); // (low over the console)
   else if (subtitle.state.id) subtitle.at(window.innerWidth / 2, hgt * 0.93);
   // ... drawn in the picture, under the look and in poses (src/world/subtitleView.js); over the travel screen (HTML
   // itself) the HTML one stands
@@ -955,6 +978,7 @@ async function boot() {
   stormView.setSize(window.innerWidth, window.innerHeight);
   scene.add(stormView.group);
   if (model('hub')) { hubView = buildHub(model('hub'), H); hubView.setSize(window.innerWidth, window.innerHeight); shipView = buildShip(hubView, H); if (H.plate.world) { plateView = buildPlate(shipView.group, hubView.camera, H.plate); hub.plate.style.visibility = 'hidden'; } if (H.upgradesBox.world) upgradesView = buildUpgradesBox(hub, shipView.group, hubView.camera, H.upgradesBox); }
+  if (hubView) glass3d = glassInRoom(); // (where the travel screen's glass edge lies in the room: found here, behind the loading cover - it takes about 0.15 s)
   if (shipView) subView = buildSubtitle(shipView.group, hubView.camera, H.lines.view); // (what Roblin says, in the picture)
   playerView.update(player, combat, 0, ground.heightAt(player.x, player.z));
   fight.update(enemies, combat, player, 0);

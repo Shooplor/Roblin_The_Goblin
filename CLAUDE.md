@@ -127,7 +127,7 @@ src/
   fx/               the gun's shot (shotFx.js: flash, bolt, trail, where it lands); the cut's crescent of wind (slashFx.js); the holes the enemies break out of (burstFx.js); his blue blood on the screen (screenBlood.js); the teleport's beam (teleportFx.js); particles, decals and the
                     earlier games' combat effects (not wired)
   input/            keyboard, mouse, controller -> abstract actions
-  ui/               the pixel cursor; the travel screen on the cockpit window (travelScreen.js); the splash (one button: ENTER SHIP; its save slots are unreached for now), the autosave's floppy disc (floppy.js), the hub, the settings and pause menu, the
+  ui/               the pixel cursor; the travel screen on the cockpit window (travelScreen.js; the glass it fills: travelGlass.data.js); the splash (one button: ENTER SHIP; its save slots are unreached for now), the autosave's floppy disc (floppy.js), the hub, the settings and pause menu, the
                     screen transition, the whole picture's effects (screenFx.js: the old TV off and on, the eyelids), the wave's bar that empties with the kills (waveBar.js), what Roblin says as subtitles (subtitle.js), the mouse's back button (the make of Gaia's Stand's: the base to restyle)
   audio/            sound (Web Audio API): the synthesised sounds, the wind, the music and which track plays where
 assets/             models, images, sounds, music (assets/music/*.ogg) - lowercase_with_underscores names
@@ -261,6 +261,26 @@ prototypes/<name>/  throwaway experiments, each with a README
   commit and push.
 
 ## Decisions
+
+- 2026-12-03, V0.0.0.58 (the designer, on the travel screen in the game: "fit all of it in this oval space where the
+  window is"; on pictures 328-331: "Make that bluish background to touch the edges of the window, the exact edges"; on
+  332-333: "from time to time move the screen a bit to the right and left as a glitch and add a thick bluish stroke on
+  the edges that you drew"; on GIF 334: "Approved make it in the game"): **THE TRAVEL SCREEN FILLS THE WINDOW'S GLASS
+  TO ITS EXACT EDGES.** The glass was traced by hand on the designer's picture of the view at the window (the game's
+  own picture of it matches to a pixel): the frame, and where the lamp at the top, the two side screens and the
+  console stand in front of it, theirs (`src/ui/travelGlass.data.js`, 76 points on a 2000 x 1125 picture). At load
+  (behind the cover, about 0.15 s) each point is put in the room where what it traces is (a ray from the camera at the
+  window through a point just outside the glass: `glassInRoom` in `src/main.js`), then projected as the camera sees it,
+  so the edge stays on them for any shape of window (checked at 16:9, 21:9, 16:10 and 4:3). The screen is the page
+  cut to that (`place()` in `src/ui/travelScreen.js`), **a thick blue edge** runs along it (glow, band and a bright
+  line, half of each outside the glass), and what is on it is laid out as in the mockup
+  (`tests/screens/travel-screen/travel-screen-oval-mockup.html`: 1000 x 563 units, the traced picture at half) and
+  scaled onto the glass. **Now and then its picture jumps sideways** - 8-24 units for three or four poses, every 1.8-5
+  s - and settles; the glass and the blue edge stay (`CONFIG.hub.travel.screen.edge / jolt`). Roblin's line stands low
+  over the console. **The programmer's, NOT the designer's:** the blues, the jumps' sizes and times, the tracing
+  itself. Known: a new room or a new camera at the window means tracing it again; on a window narrower than 16:10
+  the bottom of the glass beside the console (under the traced picture) is a guess; the screen is still HTML (the
+  look's film is not over it).
 
 - 2026-12-03, V0.0.0.57 (the designer, on the upgrades' box: "This is drawn on top of everything and the stop motion and
   crt and shader effects do not apply on it ... fix it"): **THE UPGRADES' BOX IS DRAWN IN THE SHIP'S PICTURE, UNDER THE
