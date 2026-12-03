@@ -413,6 +413,27 @@ body.noUi .floppy { display: none; }
 @keyframes hintGone { 0% { transform: scale(1); opacity: 1; } 40% { transform: scale(1.15) rotate(-5deg); opacity: 1; } 100% { transform: scale(0) rotate(12deg); opacity: 0; } }
 .hub-plate.in { animation: plateIn 0.4s steps(5) both; transform-origin: 0 0; }
 @keyframes plateIn { 0% { transform: translateX(calc(-60 * var(--u))); opacity: 0; } 100% { transform: none; opacity: 1; } }
+/* THE PLATE IN THE WACKY YELLOW (the designer, 2026-12-03: "Re-do this in our new UI style"): the level on a yellow
+   square of cut paper over the name's black strip, the XP a black strip filling with yellow, the points' number on
+   a yellow square at their strip's end - it rocks only while there is a point to spend. It stands still otherwise
+   (it is always up: a plate that never stops moving pulls the eye off the room). */
+.hub-plate { display: flex; flex-direction: column; align-items: flex-start; width: auto; padding: calc(16 * var(--u)) 0 0 calc(12 * var(--u)); text-shadow: none; font-family: 'Goblin One', 'Black Ops One', Georgia, serif; }
+.hub-plate .who { display: flex; align-items: center; transform: rotate(-2deg); transform-origin: 0 50%; }
+.hub-plate .lv { position: relative; z-index: 1; display: grid; place-items: center; align-content: center; gap: calc(4 * var(--u)); width: calc(124 * var(--u)); height: calc(124 * var(--u)); margin: 0; background: #f6e52e; color: #0b0a08; font-size: calc(19 * var(--u)); letter-spacing: 0.05em; line-height: 1; clip-path: polygon(3% 6%, 97% 1%, 100% 95%, 5% 99%); transform: rotate(-6deg); }
+.hub-plate .lv span { display: block; }
+.hub-plate .lv b { display: block; font-weight: 400; font-size: calc(70 * var(--u)); line-height: 0.95; color: #0b0a08; }
+.hub-plate .nm { position: relative; margin-left: calc(-18 * var(--u)); padding: calc(15 * var(--u)) calc(44 * var(--u)) calc(17 * var(--u)) calc(46 * var(--u)); background: #070707; color: #fff; font-family: inherit; font-size: calc(60 * var(--u)); letter-spacing: 0.05em; text-shadow: none; clip-path: polygon(0 3%, 100% 9%, 99% 90%, 1% 100%); }
+.hub-plate .xp { width: calc(540 * var(--u)); height: calc(52 * var(--u)); margin: calc(12 * var(--u)) 0 0 calc(8 * var(--u)); box-sizing: border-box; background: #2b2922; border: calc(7 * var(--u)) solid #070707; box-shadow: none; clip-path: polygon(0 7%, 100% 0, 99% 100%, 1% 91%); transform: rotate(1.2deg); }
+.hub-plate .xp span { z-index: 0; color: #fff; font-size: calc(21 * var(--u)); letter-spacing: 0.06em; text-shadow: none; white-space: nowrap; }
+.hub-plate .xp i { z-index: 1; overflow: hidden; font-style: normal; background: #f6e52e; border-right: 0; clip-path: polygon(0 0, 100% 0, calc(100% - 7 * var(--u)) 100%, 0 100%); }
+.hub-plate .xp i span { inset: 0 auto 0 0; width: calc(526 * var(--u)); color: #0b0a08; }
+.hub-plate .pts, .hub-plate .pts.on { display: flex; align-items: center; margin: calc(16 * var(--u)) 0 0 calc(8 * var(--u)); color: #fff; font-size: calc(25 * var(--u)); letter-spacing: 0.05em; line-height: 1; animation: none; transform: rotate(-1.5deg); transform-origin: 0 50%; }
+.hub-plate .pts .wd { display: flex; align-items: center; padding: calc(12 * var(--u)) calc(40 * var(--u)) calc(14 * var(--u)) calc(24 * var(--u)); background: #070707; white-space: nowrap; clip-path: polygon(0 4%, 100% 10%, 99% 88%, 1% 100%); }
+.hub-plate .pts .sp-ic { vertical-align: 0; }
+.hub-plate .pts b { position: relative; z-index: 1; display: grid; place-items: center; box-sizing: border-box; min-width: calc(64 * var(--u)); height: calc(64 * var(--u)); margin-left: calc(-20 * var(--u)); padding: 0 calc(10 * var(--u)); background: #f6e52e; color: #0b0a08; font-weight: 400; font-size: calc(38 * var(--u)); clip-path: polygon(4% 0, 100% 4%, 95% 97%, 0 100%); transform: rotate(5deg); }
+.hub-plate .pts.on b { animation: wkRock 1.7s infinite; }
+.hub-plate .lv.up b, .hub-plate .pts.up b { animation: wPop 0.6s steps(7); }
+@keyframes wPop { 0% { transform: scale(2.4) rotate(-8deg); } 100% { transform: scale(1); } }
 .subt { --u: min(calc(100vw / 2000), calc(100vh / 1125)); position: absolute; left: 50%; top: 50%; z-index: 9; pointer-events: none; transform: translate(-50%, -100%); }
 .subt[hidden] { display: none; }
 .subt b { display: block; padding: calc(13 * var(--u)) calc(32 * var(--u)) calc(15 * var(--u)); background: #070707; color: #fff; font: 400 calc(32 * var(--u)) / 1 'Goblin One', 'Black Ops One', Georgia, serif; letter-spacing: 0.05em; white-space: nowrap; clip-path: polygon(0 4%, 100% 10%, 99% 88%, 1% 100%); animation: wbRock 2.3s infinite; }

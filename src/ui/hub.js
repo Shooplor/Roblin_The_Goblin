@@ -88,9 +88,13 @@ export class Hub {
   // profile, or the numbers the XP show is passing through)
   plateOf(v) {
     const need = levelNeed(CONFIG, v.level), xp = Math.floor(v.xp);
-    this.plate.innerHTML = `<div class="nm">ROBLIN</div><div class="lv">LEVEL <b>${v.level}</b></div>`
-      + `<div class="xp"><i style="width:${Math.min(100, (v.xp / need) * 100).toFixed(1)}%"></i><span>${xp} / ${need} XP</span></div>`
-      + `<div class="pts${v.points ? ' on' : ''}"><i class="sp-ic"></i>SKILL POINTS <b>${v.points}</b></div>`;
+    // (the wacky yellow, 2026-12-03: the level on a yellow square over the name's black strip; the XP a black strip
+    // filling with yellow, its words written twice - white on the black, black on the yellow; the points' number on
+    // a yellow square at the end of their strip)
+    const words = `${xp} / ${need} XP`;
+    this.plate.innerHTML = `<div class="who"><div class="lv"><span>LEVEL</span> <b>${v.level}</b></div><div class="nm">ROBLIN</div></div>`
+      + `<div class="xp"><span>${words}</span><i style="width:${Math.min(100, (v.xp / need) * 100).toFixed(1)}%"><span aria-hidden="true">${words}</span></i></div>`
+      + `<div class="pts${v.points ? ' on' : ''}"><span class="wd"><i class="sp-ic"></i>SKILL POINTS</span> <b>${v.points}</b></div>`;
   }
   // XP gained: the XP bar fills from where it was (from: { level, xp, points }) to the profile's now, a
   // level at a time - the rising sound with each fill, the level-up's flash and sound at each level, its
