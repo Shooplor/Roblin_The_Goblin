@@ -254,7 +254,7 @@ prototypes/<name>/  throwaway experiments, each with a README
   crooked behind it (`.sp-btn.eb` in `src/styles.css`); the E square and the black strip are gone. **A click enters;
   E does not** (the controller's X still does). The old screen over it, the idle rocking and the growing in three
   poses under the cursor are as in V0.0.0.49 below. The shape, the black sheet behind and the sizes are the
-  programmer's. GIF 335, picture 336 (`tests/screens/enter-button2/`).
+  programmer's. GIF 337, picture 338 (`tests/screens/enter-button2/`).
 
 - 2026-12-03, V0.0.0.49 (REPLACED in part by V0.0.0.50 above: no E, one yellow sheet; the designer, on the splash: "check why this button has not still been made in our ui style
   ... make it please, also apply the crt, the chromatic abberation, slight stop motion movement of the button when it
