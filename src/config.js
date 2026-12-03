@@ -191,6 +191,45 @@ export const CONFIG = {
   // takes to fill then; ghost: s a lost piece stands white before it is gone. won: what stands on it when the
   // Story's last wave is over (A STAND-IN word: the designer's to write).
   wave: { pop: 1.4, fill: 0.5, ghost: 0.17, won: 'SURVIVED' },
+  // THE UPGRADE CARDS AFTER A WAVE (the designer, 2026-12-03: "the upgrade cards that will come on the screen after
+  // every wave ... these cards should come out of some box"; "Yes, placeholders"; src/game/draft.js, src/world/
+  // draftView.js). A crate opens, three cards fly out of it into a row, one is chosen; what it gives lasts for this
+  // run. THE CARDS ARE PLACEHOLDERS, the concept's three (output/card-concepts): the designer's to write and to
+  // design - and every number here is the programmer's.
+  // after: s from a wave's last death to the crate. offer: the cards shown, left to right (the same three every time).
+  // cards: cat - its category (the badge's word, sign and colour: view.cats); title, text (its lines), tag; art - its
+  // picture (models.card.textures); mods - what it gives: gun (+ share of the gun's damage), guard (the share taken
+  // off every blow on him). SCRAP DASH GIVES NOTHING YET: the dash needs its own design.
+  // time: come - s the crate takes to arrive; release - its 'release' clip (the crate opens, the cards rise and fan
+  // out); picked - s the chosen card has for itself; away - s everything takes to go.
+  draft: {
+    after: 1.0,
+    offer: ['hot_shot', 'chitin_guard', 'scrap_dash'],
+    cards: {
+      hot_shot: { cat: 'weapon', title: 'HOT SHOT', text: ['+20% weapon damage'], tag: 'PASSIVE', art: 'hot_shot', mods: { gun: 0.2 } },
+      chitin_guard: { cat: 'defense', title: 'CHITIN GUARD', text: ['Take 15% less damage'], tag: 'PASSIVE', art: 'chitin_guard', mods: { guard: 0.15 } },
+      scrap_dash: { cat: 'ability', title: 'SCRAP DASH', text: ['Dash through enemies', 'Cooldown: 6s'], tag: 'ACTIVE', art: 'scrap_dash', mods: {} },
+    },
+    time: { come: 0.3, release: 1.75, picked: 0.95, away: 0.3 },
+    // HOW IT IS DRAWN (a scene of its own over the battle's picture, under the look). dim: how dark the battle goes
+    // behind it. fov: its camera's lens. crate / row: what the camera looks at while the crate opens / once the cards
+    // are in their row - at: the point, tall: m of the scene the picture is high there, wide: m that must fit across
+    // (a narrow window steps back), pitch: rad it looks down. move: [from, to] s of the opening over which it goes
+    // from the one to the other. from: m under its place the crate comes from. bob: an idle card's riding [m, rad, a
+    // round's s]. back: how fast a card left by the cursor settles (times the speed it lifted). fall: m/s2 the cards
+    // not chosen fall on with. cats: a category's colour. lights: sky, ground, their strength; key: colour, strength,
+    // from; rim: the same, from behind. print: the px of a card's printed face (its picture is painted by the game).
+    view: {
+      dim: 0.74, fov: 26,
+      crate: { at: [0, 1.5, 0], tall: 5.2, wide: 4.6, pitch: 0.3 },
+      row: { at: [0, 2.62, 0.5], tall: 4.3, wide: 4.5, pitch: 0.16 },
+      move: [0.75, 1.75], from: 3.2,
+      bob: [0.022, 0.012, 2.4], back: 2, fall: 9,
+      cats: { weapon: '#d98a1e', defense: '#1f9c96', ability: '#6f8a34' },
+      lights: { sky: 0xffe2c0, ground: 0x30201c, hemi: 1.25, key: [0xfff0dc, 2.3, [-3, 6, 7]], rim: [0xff8a3a, 1.2, [4, 3, -5]] },
+      print: [500, 700],
+    },
+  },
   // HOW A RUN ENDS (src/main.js). dead: s from his death to the picture going off (his 'death' clip is 2 s) -
   // the camera goes in on him meanwhile (camera.death); won: s from the Story's last wave to the picture going
   // off; back: s the ship's picture takes to come on. Then the ship, and the XP earned (progress.xp).
@@ -359,6 +398,10 @@ export const CONFIG = {
     gnawer: { glb: 'assets/models/gnawer.glb', texture: 'assets/models/gnawer_texture.png' },
     // the gems the Gnawers drop (tools/build-gem.mjs --game): five shapes, parts gem_a .. gem_e
     gem: { glb: 'assets/models/gem.glb', texture: 'assets/models/gem_texture.png' },
+    // the upgrade card and the crate it comes out of (tools/build-card.mjs --game, tools/build-crate.mjs --game). The
+    // card's textures: each card's illustration (4:3, CONFIG.draft.cards[id].art) - A CARD'S ART IS REPLACED HERE
+    card: { glb: 'assets/models/card.glb', texture: 'assets/models/card_texture.jpg', textures: { hot_shot: 'assets/cards/hot_shot.jpg', chitin_guard: 'assets/cards/chitin_guard.jpg', scrap_dash: 'assets/cards/scrap_dash.jpg' } },
+    crate: { glb: 'assets/models/crate.glb', texture: 'assets/models/crate_texture.jpg' },
     // the hub's room (tools/build-hub.mjs --game): its sheet of colours and painted pictures, and beside it the cloth's
     // weave, the metal's grain, how rough the metal is, and what glows
     // Roblin's ship from outside, seen on the splash only (tools/build-ship.mjs --game)
