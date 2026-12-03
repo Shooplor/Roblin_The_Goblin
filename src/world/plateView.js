@@ -15,14 +15,16 @@ const FONT = '"Goblin One", "Black Ops One", Georgia, serif';
 const GOB = new Path2D('M16 2.5C12.5 2.5 9.8 4.6 9 7.8L0.5 3.5L7.4 14C8.4 17.6 11.6 20.6 14.4 23.2L16 25L17.6 23.2C20.4 20.6 23.6 17.6 24.6 14L31.5 3.5L23 7.8C22.2 4.6 19.5 2.5 16 2.5ZM10 11.2L14.8 13L14.2 15.6C12.2 15.6 10.4 14 10 11.2ZM22 11.2L17.2 13L17.8 15.6C19.8 15.6 21.6 14 22 11.2Z');
 const YEL = '#f6e52e', INK = '#0b0a08', BLK = '#070707', XPBG = '#2b2922';
 
-// The three rows, in the page's units (--u: 2000 x 1125), as src/styles.css lays them out: x, y - the row's
+// The three rows, in the page's units (--u: 2000 x 1125), first as src/styles.css lays them out, then (the designer,
+// 2026-12-03: 'make the xp bar in the drawn area so that it does not overlap with the level 1 rectangle') the XP strip
+// beside the level's square, under the name, and the points under them: x, y - the row's
 // middle from the hub's column's top left; w, h - its canvas (with room round it for the turn: what is drawn begins
 // M units in from its left edge, and must end M short of its right one - the points' square was cut in half at 420).
-const M = 20;
+const M = 20, XW = 440, XH = 46, XB = 6; // (the XP strip: long, tall, its black edge)
 const ROWS = {
   who: { x: 12 - M + 400, y: 16 + 62, w: 800, h: 170 },
-  xp: { x: 12 + 8 + 270, y: 16 + 124 + 12 + 26, w: 600, h: 90 },
-  pts: { x: 12 + 8 - M + 300, y: 16 + 124 + 12 + 52 + 16 + 32, w: 600, h: 100 },
+  xp: { x: 12 + 134 + XW / 2, y: 16 + 112, w: XW + 2 * M, h: 90 },
+  pts: { x: 12 + 8 - M + 300, y: 16 + 124 + 26 + 32, w: 600, h: 100 },
 };
 
 // a quad cut by hand: pts as shares of (w, h) round (x, y)
@@ -42,7 +44,7 @@ export function buildPlate(group, cam, P) {
     const tex = new THREE.CanvasTexture(cv);
     tex.colorSpace = THREE.SRGBColorSpace; tex.minFilter = THREE.LinearMipmapLinearFilter; tex.generateMipmaps = true; tex.anisotropy = 4;
     const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false, toneMapped: false, fog: false, sizeAttenuation: false }));
-    sp.name = 'plate_' + id; sp.renderOrder = 30; sp.frustumCulled = false; sp.scale.setScalar(NONE);
+    sp.name = 'plate_' + id; sp.renderOrder = id === 'xp' ? 31 : 30; // (the XP strip over the name's strip's lower edge) sp.frustumCulled = false; sp.scale.setScalar(NONE);
     group.add(sp);
     rows[id] = { R, cv, c: cv.getContext('2d'), tex, sp };
   }
@@ -65,16 +67,16 @@ export function buildPlate(group, cam, P) {
       c.restore(); }
     // the XP: a black-edged strip filling with yellow, its words white on the black, black on the yellow; +1.2deg
     { const { c, cv, R } = rows.xp; c.setTransform(S, 0, 0, S, 0, 0); c.clearRect(0, 0, cv.width, cv.height);
-      c.translate(R.w / 2, R.h / 2); c.rotate(1.2 * Math.PI / 180); c.translate(-270, -26);
+      c.translate(R.w / 2, R.h / 2); c.rotate(1.2 * Math.PI / 180); c.translate(-XW / 2, -XH / 2);
       const shape = [[0, 0.07], [1, 0], [0.99, 1], [0.01, 0.91]];
-      cut(c, 0, 0, 540, 52, shape, BLK);
-      cut(c, 7, 7, 526, 38, shape, XPBG);
+      cut(c, 0, 0, XW, XH, shape, BLK);
+      cut(c, XB, XB, XW - 2 * XB, XH - 2 * XB, shape, XPBG);
       const words = `${Math.floor(v.xp)} / ${v.need} XP`, k = Math.min(1, Math.max(0, v.xp / v.need));
       c.font = '400 21px ' + FONT; spaced(c, '1.3px'); c.textAlign = 'center'; c.textBaseline = 'middle';
-      c.fillStyle = '#fff'; c.fillText(words, 270, 27);
+      c.fillStyle = '#fff'; c.fillText(words, XW / 2, XH / 2 + 1);
       if (k > 0) {
-        c.save(); c.beginPath(); c.moveTo(7, 7); c.lineTo(7 + 526 * k, 7); c.lineTo(7 + 526 * k - 7, 45); c.lineTo(7, 45); c.closePath(); c.clip();
-        c.fillStyle = YEL; c.fillRect(7, 7, 526, 38); c.fillStyle = INK; c.fillText(words, 270, 27); c.restore();
+        const L = XW - 2 * XB; c.save(); c.beginPath(); c.moveTo(XB, XB); c.lineTo(XB + L * k, XB); c.lineTo(XB + L * k - 7, XH - XB); c.lineTo(XB, XH - XB); c.closePath(); c.clip();
+        c.fillStyle = YEL; c.fillRect(XB, XB, L, XH - 2 * XB); c.fillStyle = INK; c.fillText(words, XW / 2, XH / 2 + 1); c.restore();
       } }
     // the skill points: the goblin's head and the words on a black strip, the number on a yellow square; -1.5deg
     { const { c, cv, R } = rows.pts; c.setTransform(S, 0, 0, S, 0, 0); c.clearRect(0, 0, cv.width, cv.height);

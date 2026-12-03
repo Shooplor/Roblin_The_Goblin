@@ -265,7 +265,7 @@ prototypes/<name>/  throwaway experiments, each with a README
   smooth). GIF 339 (`tests/screens/flyin2/`). Known: the battle's camera, the ship's zoom to the window and the
   light-travel's shake are still smooth.
 
-- 2026-12-03, V0.0.0.51 (the designer, on the hub's plate: "the other things ... like to interact with settings or with
+- 2026-12-03, V0.0.0.51, and V0.0.0.54 (the designer, on the hub's plate: "the other things ... like to interact with settings or with
   upgrades, they are below the shaders ... So I need you to do the same for this one. But the animation, the wacky
   animation part should be very, very subtle"; on pictures 292-297 of `tests/screens/plateworld/`: "the 0 field is cut
   in half, the cromatic abberation in the edges is too strong", then "Yes, build it"): **THE HUB'S PLATE IS DRAWN IN THE
@@ -279,6 +279,10 @@ prototypes/<name>/  throwaway experiments, each with a README
   game** (the splash's ENTER SHIP too). Every number is the programmer's. Test: `tools/smoke-hub.mjs`. Known: the plate's
   slide-in after the first time's keys is not copied (it simply appears); the corner's darkening makes it dimmer and
   warmer than the HTML plate was.
+  **V0.0.0.54 (the designer, on a picture with the place drawn in red: "make the xp bar in the drawn area so that it
+  does not overlap with the level 1 rectangle"):** the XP strip is beside the level's square, under the name (440 x 46
+  page units, was 540 x 52 under the square), and the skill points come up under them (picture 340). Only the plate in
+  the picture moved: the HTML plate's CSS (seen only with `plate.world: false`) keeps the old order.
 
 - 2026-12-03, V0.0.0.50 (the designer, on GIF 333: "This is not an E prompt, it is a button, the whole shape should
   be wacky and yellow saying enter ship and it should not be activated on E but with a click"): **ENTER SHIP IS ONE
