@@ -2,7 +2,7 @@
 // played with real keys, the mouse and a faked controller, the way a player goes:
 //   he walks (never runs) with a cup of coffee and its steam, the walls and things stop him, the steps lift him;
 //   each spot shows its prompt in the room and works on E: the repair table (the upgrades), the hammock (the
-//   eyelids close, dark, open), the chair (the camera to the window, four planets - one to pick -, the modes,
+//   eyelids close, dark, open), the chair (the camera to the window, the planets one at a time - A / D, one to pick -, the modes,
 //   the light-travel, the door's green light), the door (only once she has travelled: the old TV off, on over
 //   the planet, the beam brings him, "WAVE 1");
 //   Esc in the ship pauses (no "Return to hub" there); a controller's Square is E; no shader is made anywhere.
@@ -149,6 +149,9 @@ check((await walkTo(-3.0, 1.2)) < 0.4 && (await walkTo(2.6, 2.5)) < 0.4 && (awai
  }
 
 // ---- the chair: E - TRAVEL
+// (his shadows go with him: drawn every frame while he walks, not 12 times a second - they flickered on him)
+{ const d0 = (await G(() => window.__game.room)).shadowDraws, t0 = Date.now(); await walkTo(2.6, 2.5); const per = ((await G(() => window.__game.room)).shadowDraws - d0) / ((Date.now() - t0) / 1000);
+  check(per > CONFIG.hub.shadow.fps * 1.8, `while he walks the lamps' shadows are drawn every frame (${per.toFixed(0)} a second)`); }
 check((await walkTo(2.6, 2.5)) < 0.4 && (await walkTo(0, 0.5)) < 0.4 && (await walkTo(0, -3.75, 0.2)) < 0.45, 'he walks up the steps to his chair');
 { const s = await ship();
   check(s.y > 0.4, `the steps lifted him to the cockpit's deck (${s.y.toFixed(2)} m)`);
@@ -156,13 +159,28 @@ check((await walkTo(2.6, 2.5)) < 0.4 && (await walkTo(0, 0.5)) < 0.4 && (await w
   await shot('prompt-travel');
   await page.keyboard.press('e'); await sleep(300);
   check((await ship()).state === 'toWindow', 'E: the camera goes in to the window');
-  check(await until(() => window.__game.ship.state === 'planets' && window.__game.ship.view.planets.every((k) => k === 1)), 'four planets stand before the window');
-  await sleep(300); await shot('planets');
-  // a greyed-out one: under the cursor nothing lights, a click does nothing
-  const locked = await G(() => window.__game.planetOnPage(2));
-  await page.mouse.move(locked[0], locked[1], { steps: 3 }); await sleep(150);
-  await page.mouse.click(locked[0], locked[1]); await sleep(250);
-  check((await ship()).state === 'planets' && (await sounds()).slice(-3).includes('deny'), 'a grey planet cannot be picked (it says no)');
+  check(await until(() => window.__game.ship.state === 'planets' && window.__game.ship.view.planets.every((k) => k === 1)), 'the planets are before the window');
+  await sleep(300); await shot('planet-1');
+  // one at a time: the first one on the left, its name and words on the right, A and D under it
+  const PL = CONFIG.hub.travel.planets.list, card = () => page.evaluate(() => ({ on: !document.querySelector('.planets').hidden, name: document.querySelector('.pcard .nm').textContent, text: document.querySelector('.pcard .tx').textContent, go: !document.getElementById('planetGo').hidden, lock: !document.querySelector('.plock').hidden, nm: document.querySelector('.pcard .nm').getBoundingClientRect(), tx: document.querySelector('.pcard .tx').getBoundingClientRect(), nmFont: parseFloat(getComputedStyle(document.querySelector('.pcard .nm')).fontSize), txFont: parseFloat(getComputedStyle(document.querySelector('.pcard .tx')).fontSize) }));
+  { const c = await card(), p0 = await G(() => window.__game.planetOnPage(0)), p1 = await G(() => window.__game.planetOnPage(1));
+    check(c.on && c.name === PL[0].name && c.text === PL[0].text && c.go && !c.lock, 'its name and its words are up, and E - TRAVEL');
+    check(c.nmFont > c.txFont * 1.5, `the name in larger letters than the words (${c.nmFont.toFixed(0)} against ${c.txFont.toFixed(0)} px)`);
+    check(p0[0] + p0[2] < c.nm.left && p0[2] > 90, `the planet is on the left and large (${p0[2].toFixed(0)} px), the words on the right`);
+    check(p1[2] < 2, 'only one planet is seen');
+    check(await page.isVisible('#planetPrev') && await page.isVisible('#planetNext'), 'A and D are shown'); }
+  // D: the next one - grey, locked; E on it says no
+  await page.keyboard.press('d'); await sleep(450);
+  { const c = await card(), s = await ship();
+    check(s.planet === 1 && s.view.sel === 1 && c.name === PL[1].name && c.text === PL[1].text && !c.go && c.lock, 'D: the next planet, its own name and words - locked');
+    await shot('planet-2-locked');
+    await page.keyboard.press('e'); await sleep(250);
+    check((await ship()).state === 'planets' && (await sounds()).slice(-3).includes('deny'), 'E on a locked one: it says no'); }
+  await page.keyboard.press('d'); await sleep(120); await page.keyboard.press('d'); await sleep(120); await page.keyboard.press('d'); await sleep(400);
+  check((await ship()).planet === PL.length - 1, 'D no further than the last');
+  await shot('planet-last');
+  await page.click('#planetPrev'); await sleep(150); await page.keyboard.press('a'); await sleep(150); await page.keyboard.press('ArrowLeft'); await sleep(150); await page.keyboard.press('a'); await sleep(450);
+  check((await ship()).planet === 0 && (await ship()).view.sel === 0 && (await card()).name === PL[0].name, 'A (its button, the key, the arrow): back to the first');
   // the red one
   const mars = await G(() => window.__game.planetOnPage(0));
   await page.mouse.move(mars[0], mars[1], { steps: 3 }); await sleep(250);
@@ -173,8 +191,11 @@ check((await walkTo(2.6, 2.5)) < 0.4 && (await walkTo(0, 0.5)) < 0.4 && (await w
   await shot('modes');
   await page.click('#modeBack'); await sleep(250);
   check((await ship()).state === 'planets' && !(await page.isVisible('#btnStart')), 'their BACK: the planets again');
-  await page.mouse.move(mars[0] + 3, mars[1], { steps: 2 }); await sleep(150);
-  await page.mouse.click(mars[0], mars[1]); await sleep(300);
+  check((await card()).on, 'its name and words are up again');
+  await page.keyboard.press('e'); await sleep(300);
+  check((await ship()).state === 'modes' && !(await card()).on, 'E travels too; the words are put away');
+  await page.click('#modeBack'); await sleep(250);
+  await page.click('#planetGo'); await sleep(300);
   await page.click('#btnStart'); await sleep(200);
   check((await ship()).state === 'fromWindow' && (await ship()).warp >= 0 && (await sounds()).includes('warp'), 'Story picked: the camera goes back, she is off (heard)');
   check(await until(() => window.__game.ship.state === 'walk'), 'and he can walk again while she flies');
@@ -250,7 +271,13 @@ await G(() => window.__game.debug.shipPut(-4.2, -0.2));
   await G(() => window.__game.debug.shipPut(0, -3.7)); await sleep(150);
   await button(2);
   check(await until(() => window.__game.ship.state === 'planets'), 'Square at the chair: the planets');
-  await sleep(200); await button(0);
+  await sleep(200); await button(15); await sleep(350);
+  check((await ship()).planet === 1 && await page.evaluate(() => document.querySelector('.planets').classList.contains('pad')), 'the right arrow: the next planet; the keys shown are its own');
+  await shot('planet-pad');
+  await button(2); check((await ship()).state === 'planets', 'Square on a locked one: no');
+  await button(14); await sleep(350);
+  check((await ship()).planet === 0, 'the left arrow: back');
+  await button(0);
   check((await ship()).mode === 'story' && (await ship()).warp >= 0 && ['modes', 'fromWindow', 'walk'].includes((await ship()).state) && !(await page.isVisible('#btnStart')), 'X: the red planet, the Story - off she goes');
   check(await until(() => window.__game.ship.arrived, null, 9000), 'she arrives');
   await G(() => window.__game.debug.shipPut(-2.5, 3.3)); await sleep(200);

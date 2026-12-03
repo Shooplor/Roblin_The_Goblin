@@ -80,7 +80,7 @@ export function buildHub(m, H) {
   const under = floor ? ray.intersectObject(floor, true)[0] : null;
   const floorY = under ? under.point.y : 0;
 
-  let w = 1, h = 1, slid = false, since = 1, zoom = 0;
+  let w = 1, h = 1, slid = false, since = 1, zoom = 0, draws = 0;
   // the camera looks at the room as in the concept; a window narrower than the concept's picture steps back, so
   // the room's whole width stays in it. shift: the picture slid sideways (a part of the window's width), so
   // the room stands clear of the upgrades' column
@@ -100,14 +100,17 @@ export function buildHub(m, H) {
     scene, camera, group, room, lamps, floorY,
     part: (name) => room.getObjectByName(name),
     get slid() { return slid; },
+    get shadowDraws() { return draws; }, // (how often the lamps' shadows were drawn again: the tests')
     setSize(nw, nh) { w = nw; h = nh; place(); },
     // the camera gone in to the window by k (0 the room's own view .. 1 at the window)
     zoom(k) { if (k === zoom) return; zoom = k; place(); },
-    // every frame the room is shown: dt s on
-    update(dt) {
+    // every frame the room is shown: dt s on; moved: he is somewhere else than in the last frame. He walks
+    // smoothly (only his pose is held), so while he walks the shadows are drawn every frame: with old ones he
+    // stood half in the shadow of where he had just been, and it flickered on him (the designer, 2026-12-03)
+    update(dt, moved = false) {
       since += dt;
-      if (since < 1 / H.shadow.fps) return;
-      since = 0;
+      if (!moved && since < 1 / H.shadow.fps) return;
+      since = 0; draws++;
       for (const p of lamps) if (p.castShadow) p.shadow.needsUpdate = true;
     },
   };

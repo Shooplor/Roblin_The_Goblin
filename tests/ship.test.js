@@ -71,6 +71,24 @@ test('ship_chair_cameraIn_planet_mode_cameraBack_lightTravel_arrival', () => {
   assert.equal(S.state, 'walk'); assert.equal(S.zoom, 0); assert.ok(S.arrived);
 });
 
+test('ship_planets_oneAtATime_turnedWithAandD_onlyAnOpenOneCanBePicked', () => {
+  const S = createShip();
+  shipDo(S, 'use', 'chair');
+  assert.equal(shipDo(S, 'turn', [1, 4]), false, 'not before the camera is there');
+  run(S, T.in + 0.05);
+  assert.equal(S.planet, 0);
+  assert.equal(shipDo(S, 'turn', [-1, 4]), false, 'no further than the first');
+  assert.ok(shipDo(S, 'turn', [1, 4])); assert.equal(S.planet, 1);
+  assert.equal(shipDo(S, 'planet', false), false, 'one that cannot be travelled to is not picked');
+  assert.equal(S.state, 'planets');
+  shipDo(S, 'turn', [1, 4]); shipDo(S, 'turn', [1, 4]);
+  assert.equal(S.planet, 3);
+  assert.equal(shipDo(S, 'turn', [1, 4]), false, 'no further than the last');
+  shipDo(S, 'back'); run(S, T.out + 0.05);
+  shipDo(S, 'use', 'chair');
+  assert.equal(S.planet, 0, 'the chair again: the first planet again');
+});
+
 test('ship_planets_backWithNothingPicked_theCameraGoesBack_andSheHasNotTravelled', () => {
   const S = createShip();
   shipDo(S, 'use', 'chair'); run(S, T.in + 0.05);

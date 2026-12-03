@@ -111,7 +111,7 @@ export function buildShip(hub, H) {
     });
     const m = new THREE.Mesh(ballGeo, mat);
     m.name = 'planet' + i; m.frustumCulled = false; m.rotation.z = 0.25 - i * 0.15;
-    m.position.set(TP.at[0] + (i - (TP.colours.length - 1) / 2) * TP.gap, TP.at[1], TP.at[2]);
+    m.position.set(TP.show[0] + i * TP.slide, TP.show[1], TP.show[2]);
     m.scale.setScalar(NONE);
     group.add(m);
     planets.push({ m, mat, k: 0, hot: 0, shake: 0 });
@@ -121,7 +121,7 @@ export function buildShip(hub, H) {
   ring.name = 'planetRing'; ring.frustumCulled = false; ring.scale.setScalar(NONE);
   ring.position.copy(planets[0].m.position);
   group.add(ring);
-  let turn = 0;
+  let turn = 0, selK = 0; // (selK: which planet is shown, sliding from one to the next)
 
   // ---------------------------------------------------------------- the window's sheet: light-travel, then the planet
   const TW = H.travel.window;
@@ -175,7 +175,7 @@ export function buildShip(hub, H) {
   const toPage = (w, h) => [((v.x + 1) / 2) * w, ((1 - v.y) / 2) * h];
   return {
     group, prompt, steam, sheet, signal, planets: planets.map((p) => p.m),
-    get state() { return { prompt: pShown, promptK: pK, signal: lit, warp: sheetMat.uniforms.warp.value, there: sheetMat.uniforms.there.value, planets: planets.map((p) => p.k), hot: planets.findIndex((p) => p.hot > 0.5), steam: steam.scale.x > 0.01 }; },
+    get state() { return { prompt: pShown, promptK: pK, signal: lit, warp: sheetMat.uniforms.warp.value, there: sheetMat.uniforms.there.value, planets: planets.map((p) => p.k), sel: selK, hot: planets.findIndex((p) => p.hot > 0.5), steam: steam.scale.x > 0.01 }; },
     // the prompt was used (E): it flashes
     used() { pUsed = H.prompt.used; },
     // a greyed-out planet was clicked: it shakes its head
@@ -185,11 +185,11 @@ export function buildShip(hub, H) {
       const p = planets[i].m;
       v.copy(p.position).project(cam); const [x, y] = toPage(w, h);
       right.setFromMatrixColumn(cam.matrixWorld, 0);
-      v.copy(p.position).addScaledVector(right, TP.radius).project(cam); const [x2] = toPage(w, h);
+      v.copy(p.position).addScaledVector(right, p.scale.x).project(cam); const [x2] = toPage(w, h);
       return [x, y, Math.abs(x2 - x)];
     },
     // S: what the room is doing { near (spot id or null), pad (a controller is used), picking (the planets are
-    // up), hot (the planet under the cursor, or -1), warp (0..1 how strong the light-travel is), there (0..1 the
+    // up), sel (which planet is shown), hot (the planet under the cursor, or -1), warp (0..1 how strong the light-travel is), there (0..1 the
     // planet shown), arrived (the door's light flashes), cupAt (a Vector3: the cup's mouth, or null), time (s,
     // the room's clock), stop (in stop-motion: the clock the pictures go by is stepped) }; dt: seconds
     update(S, dt) {
@@ -213,18 +213,22 @@ export function buildShip(hub, H) {
       else steam.scale.setScalar(NONE);
       // the planets: they come up as the camera reaches the window; the one under the cursor grows
       turn = (turn + dt * TP.spin) % 1;
+      const sel = S.sel ?? 0, step = dt / TP.turn;
+      selK = S.picking ? (Math.abs(sel - selK) <= step ? sel : selK + Math.sign(sel - selK) * step) : sel;
       planets.forEach((p, i) => {
         p.k = Math.min(1, Math.max(0, p.k + (S.picking ? dt : -dt) / 0.25));
         p.hot += ((S.hot === i ? 1 : 0) - p.hot) * Math.min(1, dt * 14);
         p.shake = Math.max(0, p.shake - dt);
-        const k = ss(0, 1, p.k) * (1 + (i === 0 ? (TP.hover - 1) * p.hot : 0.04 * p.hot));
+        // (one at a time: the shown one stands at its place, the others are off to its sides, shrunk to nothing)
+        const d = i - selK, k = ss(0, 1, p.k) * Math.max(0, 1 - Math.abs(d) * 1.15) * (1 + (TP.hover - 1) * p.hot);
+        p.m.position.x = TP.show[0] + d * TP.slide;
         p.m.scale.setScalar(Math.max(NONE, TP.radius * k));
         p.m.rotation.y = Math.sin(p.shake * 40) * p.shake * 1.4; // (a locked one shakes its head)
         p.mat.uniforms.turn.value = turn + i * 0.37;
         p.mat.uniforms.lit.value = i === 0 ? 1.15 + 0.5 * p.hot : 0.8;
       });
-      const rk = ss(0, 1, planets[0].k) * TP.radius * (1.32 + 0.05 * Math.sin(S.time * 5) + 0.1 * planets[0].hot);
-      ring.scale.setScalar(Math.max(NONE, rk)); ring.quaternion.copy(cam.quaternion);
+      const rk = planets[0].m.scale.x * (1.2 + 0.03 * Math.sin(S.time * 5));
+      ring.scale.setScalar(Math.max(NONE, rk)); ring.position.copy(planets[0].m.position); ring.quaternion.copy(cam.quaternion);
       // the window
       sheetMat.uniforms.time.value = S.time; sheetMat.uniforms.warp.value = S.warp; sheetMat.uniforms.there.value = S.there;
       // the door's light: on and off, on and off

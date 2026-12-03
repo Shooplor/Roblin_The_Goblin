@@ -329,3 +329,39 @@ body.noUi .hub { visibility: hidden; }
 .hub-sec .ups-back { margin-top: calc(14 * var(--u)); height: calc(47 * var(--u)); padding: 0 calc(34 * var(--u)); font-size: calc(30 * var(--u)); letter-spacing: 0.16em; color: var(--cream); background: #000; border: 2px solid #cfcfcf; transition: transform 0.08s steps(2); }
 .hub-sec .ups-back:hover, .hub-sec .ups-back:focus-visible { transform: translateY(calc(-3 * var(--u))); border-color: var(--amber); color: var(--amber); outline: none; }
 .hub-sec .ups-back:active { transform: translateY(calc(2 * var(--u))); }
+
+/* ---- the planet shown at the window (src/ui/planetCard.js; the designer, 2026-12-03): its name in the header's
+   letters and a few sentences on the right; under the planet, on the left, A and D to the last and the next */
+.planets { position: absolute; inset: 0; pointer-events: none; }
+.pcard { position: absolute; left: 54%; top: 50%; width: calc(700 * var(--u)); transform: translateY(-50%); box-sizing: border-box; padding: calc(30 * var(--u)) calc(36 * var(--u)) calc(34 * var(--u)); background: rgba(12, 12, 14, 0.8); border: 2px solid #6a6a6a; border-left: calc(8 * var(--u)) solid var(--amber); box-shadow: 0 calc(10 * var(--u)) 0 rgba(0, 0, 0, 0.45); pointer-events: auto; }
+.pcard.locked { border-left-color: #6a6a6a; }
+.pcard.in { animation: pcardIn 0.22s steps(5) both; }
+@keyframes pcardIn { from { opacity: 0; transform: translate(calc(40 * var(--u)), -50%); } to { opacity: 1; transform: translate(0, -50%); } }
+.pcard .nm { margin: 0; font-family: 'Black Ops One', var(--font-ui); font-weight: 400; font-size: calc(76 * var(--u)); letter-spacing: 0.03em; line-height: 0.95; color: var(--cream); text-shadow: 0 calc(4 * var(--u)) 0 rgba(0, 0, 0, 0.8); }
+.pcard.locked .nm { color: #8d8a80; }
+.pcard .tx { margin: calc(18 * var(--u)) 0 0; font-size: calc(34 * var(--u)); letter-spacing: 0.04em; line-height: 1.12; color: #c9c4b6; }
+.pcard.locked .tx { color: #8d8a80; }
+.planets .key { display: inline-grid; place-items: center; width: calc(52 * var(--u)); height: calc(52 * var(--u)); color: #14110c; background: var(--amber); font-size: calc(44 * var(--u)); line-height: 1; }
+.planets .key b { font-weight: 400; }
+.planets .key .g { display: none; }
+.planets.pad .key b { display: none; }
+.planets.pad .key .g { display: block; }
+.planets .key .g.left { border: calc(13 * var(--u)) solid transparent; border-right-color: #14110c; border-left-width: 0; }
+.planets .key .g.right { border: calc(13 * var(--u)) solid transparent; border-left-color: #14110c; border-right-width: 0; }
+.planets .key .g.square { width: calc(20 * var(--u)); height: calc(20 * var(--u)); border: calc(5 * var(--u)) solid #14110c; }
+.pgo { margin-top: calc(26 * var(--u)); display: flex; align-items: center; gap: calc(16 * var(--u)); padding: calc(8 * var(--u)) calc(26 * var(--u)) calc(8 * var(--u)) calc(8 * var(--u)); font-size: calc(40 * var(--u)); letter-spacing: 0.14em; color: var(--amber); background: #000; border: 2px solid var(--amber); transition: transform 0.08s steps(2); }
+.pgo:hover, .pgo:focus-visible { transform: translateY(calc(-4 * var(--u))); background: var(--amber); color: #0b0b0c; outline: none; }
+.pgo:hover .key, .pgo:focus-visible .key { background: #0b0b0c; color: var(--amber); }
+.pgo:active { transform: translateY(calc(2 * var(--u))); }
+.plock { margin-top: calc(26 * var(--u)); display: inline-block; padding: calc(8 * var(--u)) calc(22 * var(--u)); font-size: calc(36 * var(--u)); letter-spacing: 0.18em; color: #8d8a80; border: 2px solid #555; }
+.pnav { position: absolute; left: 38.2%; top: 80%; transform: translateX(-50%); display: flex; align-items: center; gap: calc(34 * var(--u)); pointer-events: auto; }
+.pnav.in { animation: pnavIn 0.22s steps(5) both; }
+@keyframes pnavIn { from { opacity: 0; } to { opacity: 1; } }
+.pnav .cnt { min-width: calc(110 * var(--u)); text-align: center; font-size: calc(34 * var(--u)); letter-spacing: 0.12em; color: var(--cream); text-shadow: 0 calc(3 * var(--u)) 0 #000; }
+.pkey { padding: calc(6 * var(--u)); background: rgba(12, 11, 9, 0.86); border: 2px solid var(--amber); transition: transform 0.08s steps(2); }
+.pkey:hover, .pkey:focus-visible { transform: translateY(calc(-4 * var(--u))); outline: none; background: #2a1d0b; }
+.pkey:active, .pkey.hit, .pgo.hit { animation: pkeyHit 0.14s steps(3); }
+.pkey.off { opacity: 0.35; }
+.pkey.no, .pgo.no { animation: pkeyNo 0.2s steps(4); }
+@keyframes pkeyHit { 0% { transform: translateY(calc(4 * var(--u))) scale(0.92); filter: brightness(1.6); } 100% { transform: none; } }
+@keyframes pkeyNo { 0%, 100% { transform: none; } 25% { transform: translateX(calc(-6 * var(--u))); } 75% { transform: translateX(calc(6 * var(--u))); } }

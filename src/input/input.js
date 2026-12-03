@@ -24,7 +24,9 @@ export const BINDINGS = {
   // picked with the mouse, or X / Square (the designer, 2026-12-03: Square is the controller's E)
   use: ['KeyE', 'Pad2'],
   back: ['Escape', 'Pad1'],
-  pick: ['Mouse0', 'Pad0', 'Pad2'],
+  pick: ['Mouse0', 'Pad0', 'Pad2', 'Enter'],
+  // the planets, one at a time: the last / the next (the designer, 2026-12-03: "A and D prompts"; the controller's arrows)
+  prev: ['KeyA', 'ArrowLeft', 'Pad14'], next: ['KeyD', 'ArrowRight', 'Pad15'],
   toggleUi: ['KeyU'], // the UI off and on (for pictures)
   stopMotion: ['KeyT'], // Roblin's model in stop-motion or smooth (CONFIG.player.view.stop)
 

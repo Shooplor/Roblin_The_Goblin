@@ -10,6 +10,7 @@
 //   sleep      -> walk                   (by itself: the eyelids close, it is dark, they open)
 //   toWindow   -> planets                (by itself: the camera has gone in to the window)
 //   planets    -> modes (the planet picked) / fromWindow (Esc: nothing picked)
+//                 (one planet is shown at a time: S.planet, turned to the next and the last with A / D)
 //   modes      -> planets (Back) / fromWindow (a mode picked: the light-travel begins)
 //   fromWindow -> walk                   (by itself: the camera is back)
 //   tvOff      -> (the battle: src/main.js starts it when the screen is dark; the room is left)
@@ -32,7 +33,7 @@ export const SHIP_WAYS = {
 };
 
 export function createShip() {
-  return { state: 'walk', t: 0, warp: -1, arrived: false, mode: null, zoom: 0, swapped: false };
+  return { state: 'walk', t: 0, warp: -1, arrived: false, mode: null, zoom: 0, swapped: false, planet: 0 };
 }
 
 function go(S, to) {
@@ -42,15 +43,16 @@ function go(S, to) {
 }
 
 // The player did something. what: 'use' (E, with the spot he is near: 'chair' | 'hammock' | 'bench' | 'door'),
-// 'back' (Esc, a Back button), 'planet' (the planet that can be travelled to was picked), 'mode' (with the
-// mode). Returns true when it changed anything (false: not possible now - the caller plays the deny sound).
+// 'back' (Esc, a Back button), 'turn' (A / D at the planets, with [which way: -1 | 1, how many planets there
+// are]: the next or the last one is shown; no further than the ends), 'planet' (the planet shown was picked -
+// with false: it cannot be travelled to), 'mode' (with the mode). Returns true when it changed anything (false: not possible now - the caller plays the deny sound).
 export function shipDo(S, what, arg = null) {
   if (what === 'use') {
     if (S.state === 'upgrades') return go(S, 'walk'); // (E again puts the upgrades away)
     if (S.state !== 'walk') return false;
     if (arg === 'bench') return go(S, 'upgrades');
     if (arg === 'hammock') return go(S, 'sleep');
-    if (arg === 'chair') return spotOpen(S, 'chair') && go(S, 'toWindow');
+    if (arg === 'chair') return spotOpen(S, 'chair') && go(S, 'toWindow') && ((S.planet = 0), true);
     if (arg === 'door') return S.arrived && go(S, 'tvOff') && ((S.swapped = false), true);
     return false;
   }
@@ -60,7 +62,13 @@ export function shipDo(S, what, arg = null) {
     if (S.state === 'modes') return go(S, 'planets');
     return false;
   }
-  if (what === 'planet') return S.state === 'planets' && go(S, 'modes');
+  if (what === 'turn') {
+    const to = S.planet + arg[0];
+    if (S.state !== 'planets' || to < 0 || to >= arg[1]) return false;
+    S.planet = to;
+    return true;
+  }
+  if (what === 'planet') return S.state === 'planets' && arg !== false && go(S, 'modes');
   if (what === 'mode') {
     if (S.state !== 'modes' || !go(S, 'fromWindow')) return false;
     S.mode = arg; S.warp = 0; S.arrived = false; // (off she goes: the window shows the light-travel)

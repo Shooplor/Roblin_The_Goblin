@@ -43,6 +43,7 @@ import { grainTexture } from './world/props.js';
 import { buildBurstFx } from './fx/burstFx.js';
 import { buildTeleportFx } from './fx/teleportFx.js';
 import { ScreenFx } from './ui/screenFx.js';
+import { PlanetCard } from './ui/planetCard.js';
 import { buildShotFx } from './fx/shotFx.js';
 import { buildSlashFx } from './fx/slashFx.js';
 import { buildFight } from './world/fightView.js';
@@ -157,6 +158,8 @@ let hubView = null; // (the hub's room, a scene of its own: src/world/hubView.js
 let shipView = null, burstFx = null, teleportFx = null; // built in boot()
 let ship = createShip(), shipClock = 0, nearSpot = null, byPad = false, hotPlanet = -1, hubY = 0;
 let pausedFrom = 'playing'; // (the pause menu was opened in the fight, or in the ship: 'hub')
+const roomAt = [NaN, NaN]; // (where he stood in the ship in the last frame: its shadows follow him)
+let stickFlick = 0; // (the left stick pushed left / right at the planets: one push, one planet)
 // the ARRIVAL that opens a battle begun at the ship's door: { t: s since the picture began to come back, struck:
 // the beam has come down } - until it is over he cannot be moved and no enemy comes. null: none (or over)
 let intro = null, beamT = -1; // (beamT: s since the beam struck, -1: no beam)
@@ -280,6 +283,23 @@ const hub = new Hub({
   onUpgradesBack: () => shipDo(ship, 'back'),
   onBuySkill: (id) => { if (!buySkill(CONFIG, profile, id)) { sfx.play('deny'); return false; } writeProfile(); sfx.play('success'); return true; },
 });
+// The planets at the window, one at a time (src/ui/planetCard.js: the shown one's name and words, A / D, E):
+// turned to the last or the next; the shown one picked - if a course can be set for it
+const PLANETS = H.travel.planets.list;
+function turnPlanet(dir) {
+  const ok = ship.state === 'planets' && shipDo(ship, 'turn', [dir, PLANETS.length]);
+  sfx.play(ok ? 'ui' : 'deny'); planetCard.press(dir < 0 ? 'prev' : 'next', !ok);
+}
+function goPlanet() {
+  if (ship.state !== 'planets') return;
+  const open = PLANETS[ship.planet].open;
+  planetCard.press('go', !open);
+  if (!shipDo(ship, 'planet', open)) { shipView.deny(ship.planet); sfx.play('deny'); return; }
+  sfx.play('success');
+  // (a controller cannot work the modes' windows: its travel is the Story's)
+  if (byPad) { if (shipDo(ship, 'mode', 'story')) sfx.play('warp'); } else showModes();
+}
+const planetCard = new PlanetCard(hub.root, PLANETS, { onPrev: () => turnPlanet(-1), onNext: () => turnPlanet(1), onGo: goPlanet, onHover: () => sfx.play('hover') });
 // The hub: Roblin in his ship, a cup of coffee in his hand; his plate over it
 function goHub() {
   newRun();
@@ -378,7 +398,7 @@ flow.onChange((to) => {
   sfx.music(overShip ? CONFIG.audio.music.where.hub : CONFIG.audio.music.where[to] || null, to === 'paused' ? CONFIG.audio.music.paused : 1);
   $('start').hidden = to !== 'ready';
   if (to === 'ready') { splash.show('menu'); screenFx.tv(0); screenFx.lids(0); canvas.style.cursor = ''; }
-  if (to !== 'hub' && !overShip) hub.hide();
+  if (to !== 'hub' && !overShip) { hub.hide(); planetCard.hide(); }
   menus.showPause(to === 'paused', overShip);
   $('hud').hidden = !(to === 'playing' || (to === 'paused' && !overShip));
 });
@@ -422,17 +442,16 @@ function updateShip(dt) {
     movePlayer(player, 0, 0, null, dt, PH, ROOM, HAXES); // (he comes to a stand)
     if (was === 'upgrades' && (input.was('use') || input.was('back'))) { shipDo(ship, 'back'); sfx.play('ui'); }
     else if (was === 'planets') {
-      // the planets before the window: the one under the cursor (the mouse), or the first (the controller)
-      const w = window.innerWidth, h = window.innerHeight;
-      hotPlanet = -1;
-      if (byPad) hotPlanet = 0;
-      else if (input.cursor.inside) for (let i = 0; i < H.travel.planets.colours.length; i++) { const [px, py, r] = shipView.planetOnPage(i, w, h); if (Math.hypot(input.cursor.px - px, input.cursor.py - py) <= r * 1.15) hotPlanet = i; }
+      // one planet at a time before the window: A / D (the arrows, a flick of the left stick) to the last and the
+      // next; E / Square / X / Enter, or a click on the planet itself, travels to it
+      const w = window.innerWidth, h = window.innerHeight, ax = input.pads[0]?.axes[0] || 0, flick = Math.abs(ax) > 0.6 ? Math.sign(ax) : 0;
+      const [px, py, r] = shipView.planetOnPage(ship.planet, w, h);
+      hotPlanet = !byPad && input.cursor.inside && Math.hypot(input.cursor.px - px, input.cursor.py - py) <= r * 1.1 ? ship.planet : -1;
+      const dir = (input.was('next') ? 1 : 0) - (input.was('prev') ? 1 : 0) || (flick !== stickFlick ? flick : 0);
+      stickFlick = flick;
       if (input.was('back')) { shipDo(ship, 'back'); sfx.play('travel'); }
-      else if (input.was('pick') && hotPlanet === 0) {
-        shipDo(ship, 'planet'); sfx.play('success');
-        // (a controller cannot work the modes' windows: its travel is the Story's)
-        if (byPad) { if (shipDo(ship, 'mode', 'story')) sfx.play('warp'); } else showModes();
-      } else if (input.was('pick') && hotPlanet > 0) { shipView.deny(hotPlanet); sfx.play('deny'); }
+      else if (dir) turnPlanet(dir);
+      else if (input.was('use') || input.pressed.has('Pad0') || input.pressed.has('Enter') || (input.pressed.has('Mouse0') && hotPlanet >= 0)) goPlanet();
     }
     // ('modes': the splash's windows are up and take the clicks and Esc themselves - onMode / onModeBack)
   }
@@ -442,7 +461,8 @@ function updateShip(dt) {
   }
   if (ship.state !== 'planets') hotPlanet = -1;
   if (ship.state !== 'walk') nearSpot = null;
-  canvas.style.cursor = hotPlanet === 0 ? 'var(--cursor-hand, pointer)' : '';
+  canvas.style.cursor = hotPlanet >= 0 ? 'var(--cursor-hand, pointer)' : '';
+  if (ship.state === 'planets') planetCard.show(ship.planet, byPad); else planetCard.hide();
   hub.upgrades(ship.state === 'upgrades');
   hubView.zoom(ship.zoom);
   screenFx.lids(ship.state === 'sleep' ? lidsAt(ship.t, H.sleep) : 0);
@@ -453,12 +473,12 @@ function updateShip(dt) {
   hubY += (shipHeight(player.x, player.z, H.walk.steps) - hubY) * Math.min(1, dt * H.walk.climb);
 }
 // what the room's added parts are told each frame (src/world/shipView.js)
-const roomNow = { near: null, pad: false, picking: false, hot: -1, warp: 0, there: 0, arrived: false, cupAt: null, time: 0 };
+const roomNow = { near: null, pad: false, picking: false, sel: 0, hot: -1, warp: 0, there: 0, arrived: false, cupAt: null, time: 0 };
 function drawShip(dt) {
   const T = H.travel, sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
   const going = ship.warp >= 0 && !ship.arrived;
   roomNow.near = flow.state === 'hub' ? nearSpot : null; roomNow.pad = byPad;
-  roomNow.picking = ship.state === 'planets' || ship.state === 'modes'; roomNow.hot = hotPlanet;
+  roomNow.picking = ship.state === 'planets' || ship.state === 'modes'; roomNow.hot = hotPlanet; roomNow.sel = ship.planet;
   // the light-travel comes up, rushes, and thins out as the planet comes into the window
   roomNow.warp = going ? sm(0, 0.5, ship.warp) * (1 - sm(T.warp - 0.7, T.warp, ship.warp)) : 0;
   roomNow.there = ship.arrived ? 1 : going ? sm(T.warp - 0.7, T.warp, ship.warp) : 0;
@@ -565,7 +585,7 @@ function update(dt) {
   const vdt = flow.state === 'playing' || flow.state === 'hub' ? dt : 0;
   drawArrival(vdt);
   playerView?.update(player, roomOn ? null : combat, vdt, roomOn ? hubY : ground.heightAt(player.x, player.z));
-  if (roomOn) { hubView.update(dt); drawShip(vdt); }
+  if (roomOn) { hubView.update(dt, player.x !== roomAt[0] || player.z !== roomAt[1]); roomAt[0] = player.x; roomAt[1] = player.z; drawShip(vdt); }
   fight?.update(enemies, combat, player, vdt);
   if (slashT >= 0) slashT += vdt; // (the crescent goes by the time since the swing began: it outlives the swing)
   slashFx?.set(slashT >= 0 ? slashT / M.time : -1, player.x, ground.heightAt(player.x, player.z), player.z, player.yaw);
@@ -725,7 +745,7 @@ if (DEBUG) {
     get holes() { return enemies.holes.map((h) => ({ ...h })); }, get bursts() { return burstFx.state; },
     planetOnPage(i) { return shipView.planetOnPage(i, window.innerWidth, window.innerHeight); }, get slidPicture() { return slid || (roomOn && hubView.slid); },
     // the hub's room: is it what is drawn, its parts and lamps by name, where its floor is under him
-    get room() { return hubView && { on: roomOn, roblinIn: playerView.group.parent === hubView.scene, parts: (() => { const n = []; hubView.room.traverse((o) => { if (o.name) n.push(o.name); }); return n; })(), lamps: hubView.lamps.map((l) => ({ name: l.name, shadow: l.castShadow, intensity: l.intensity })), floorY: hubView.floorY }; },
+    get room() { return hubView && { on: roomOn, roblinIn: playerView.group.parent === hubView.scene, parts: (() => { const n = []; hubView.room.traverse((o) => { if (o.name) n.push(o.name); }); return n; })(), lamps: hubView.lamps.map((l) => ({ name: l.name, shadow: l.castShadow, intensity: l.intensity })), floorY: hubView.floorY, shadowDraws: hubView.shadowDraws }; },
     get hubScene() { return hubView?.scene; }, get hubCamera() { return hubView?.camera; },
     get screen() { return screenState ? { ...screenState } : null; },
     camera, renderer, THREE, composer, // (the flicker test reads the scene's faces with these: tools/lib/find-fights.mjs)

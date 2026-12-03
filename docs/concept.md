@@ -76,7 +76,11 @@ E with the environment."
 - The hub's NEW BATTLE and BACK buttons are gone (the designer's answer): the chair and the door are the way in,
   Esc -> Quit to menu the way out.
 
-Open on it: the planets' names and looks; what sleeping does; whether the ship stays where she flew to when he comes
+Since V0.0.0.31 the planets are shown **one at a time**: the planet turning on the left, its **name and a few
+sentences** on the right, A / D to the others. The names and sentences in the game are stand-ins
+(`CONFIG.hub.travel.planets.list`): **the designer writes each planet's lore.**
+
+Open on it: the planets' names, lore and looks; what sleeping does; whether the ship stays where she flew to when he comes
 back from a battle; which thing in the room stands for which upgrade; the bugs themselves.
 
 ## Open (ask, propose, then build)

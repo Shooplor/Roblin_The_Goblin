@@ -4,7 +4,7 @@
 export const CONFIG = {
   title: 'Roblin the Goblin', // working name, from the folder (the designer names the game)
   // the version: bumped with every build (0.0.0.N); shown on the start panel and in the pause menu
-  meta: { version: '0.0.0.30' },
+  meta: { version: '0.0.0.31' },
 
   // ---------------------------------------------------------------- the picture
   render: {
@@ -273,7 +273,7 @@ export const CONFIG = {
   // metal: how metallic the metal is drawn (there is nothing in here to mirror). exposure, bloom: the picture's
   // brightness and the spill round what glows, while the room is shown (the battle's: render.exposure, .bloom).
   // shadow: from five of the lamps - size: their pictures' side (pixels), radius: how soft, fps: how often they
-  // are drawn again (the room stands still, and he moves in poses).
+  // are drawn again while he stands (the room stands still, and he moves in poses); while he walks, every frame.
   hub: {
     camera: { fov: 26, near: 1, far: 120, pitch: 33.2, distance: 27, target: [0.4, 1.0, -0.4], aspect: 1.7, shift: 0.11, drop: 0.012 },
     stand: [0.6, 1.5], face: 0.3,
@@ -336,14 +336,25 @@ export const CONFIG = {
       hold: [-0.02, -0.34, 0.33], elbow: [0.5, -0.5, -0.7], inHand: [-0.1, -0.02, 0.02],
       steam: { wide: 0.3, tall: 0.5, lift: 0.04, fps: 8, frames: 8, alpha: 0.5, tint: 0xa8a29a } },
     // TRAVEL (the chair): the camera goes in to the window in `in` s and back in `out` s; warp: s the
-    // light-travel lasts in the window. camera: where it looks from at the window (as hub.camera). planets: four
-    // in a row before the glass - only the first can be picked (the designer: "only our Mars-like planet ... 3 more
-    // planets that are greyed out"); at: [x, y, z] the row's middle, gap: m between two, radius, spin: turns a
-    // second, hover: how much bigger under the cursor, colours: [land, dark, pale] each; grey: how dull the three are.
+    // light-travel lasts in the window. camera: where it looks from at the window (as hub.camera) - close, the
+    // window filling the picture. planets: ONE AT A TIME (the designer, 2026-12-03: "we can see one planet at a time
+    // and the screen should show A and D prompts to select other planets ... the planet on the left as a 3D model
+    // rotating and on the right the name of the planet with a larger header font and a few sentences with a body
+    // text"): show - [x, y, z] where the chosen one turns, on the left; radius; slide - m between two as one goes
+    // and the next comes; turn - s that takes; spin: turns a second; hover: how much bigger under the cursor;
+    // colours: [land, dark, pale] each; grey: how dull the ones that cannot be travelled to are. list: each
+    // planet's name, its few sentences and whether it can be travelled to (only the first: "only our Mars-like
+    // planet ... 3 more planets that are greyed out"). THE NAMES AND TEXTS ARE STAND-INS: the designer writes them.
     // window: the sheet over the glass that shows the light-travel and, once there, the planet - at, half sizes.
     travel: { in: 0.9, out: 0.9, warp: 3.6,
-      camera: { target: [0, 2.8, -6.5], distance: 9.5, pitch: 5 },
-      planets: { at: [0, 3.0, -6.1], gap: 0.6, radius: 0.25, spin: 0.05, hover: 1.18, grey: 0.82,
+      camera: { target: [0, 3.02, -6.46], distance: 5.4, pitch: 2 },
+      planets: { show: [-0.52, 3.0, -6.1], radius: 0.47, slide: 2.4, turn: 0.22, spin: 0.06, hover: 1.07, grey: 0.82,
+        list: [
+          { name: 'THE RED PLANET', open: true, text: 'A desolate red world. Rocks and the debris of old battles lie all round. Something lives under the ground, and it comes up in waves.' },
+          { name: 'UNCHARTED', open: false, text: 'No course is plotted to this world yet.' },
+          { name: 'UNCHARTED', open: false, text: 'No course is plotted to this world yet.' },
+          { name: 'UNCHARTED', open: false, text: 'No course is plotted to this world yet.' },
+        ],
         colours: [[0xc0542e, 0x6e2a1c, 0xe8a070], [0x4e8a6a, 0x1e4a48, 0xb8e0a8], [0x6a78c8, 0x2a2e6a, 0xd8d8f8], [0xc8b070, 0x6a5430, 0xf4e8c0]] },
       window: { at: [0, 2.85, -6.46], half: [1.93, 1.08] } },
     // SLEEP (the hammock): the eyelids take `close` s to shut, it stays dark `dark` s, they open in `open` s;

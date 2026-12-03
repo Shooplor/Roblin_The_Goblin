@@ -247,6 +247,29 @@ prototypes/<name>/  throwaway experiments, each with a README
 
 ## Decisions
 
+- 2026-12-03, V0.0.0.31 (the designer, on the four planets in a row: "This screen can be further zoomed in and we can
+  see one planet at a time and the screen should show A and D prompts to select other planets. This would allow us
+  to add some lore written in for each planet. Like show the planet on the left as a 3D model rotating and on the
+  right the name of the planet with a larger header font and a few sentences with a body text"): **the planets are
+  shown ONE AT A TIME.** The camera goes closer to the window (`CONFIG.hub.travel.camera`); the shown planet turns
+  on the left, large (`travel.planets.show / radius`; the others slide off and shrink to nothing: `shipView.js`);
+  on the right its **name in the header's letters (Black Ops One) and a few sentences** (`src/ui/planetCard.js`,
+  `.pcard` in `src/styles.css`), with **E - TRAVEL** or **LOCKED** under them; under the planet **A and D** and
+  "1 / 4" (a controller: its arrows and a square). A / D, the arrow keys, the controller's arrows or a flick of the
+  left stick turn to the last and the next (no further than the ends: the key shakes); E / Enter / Square / X, a
+  click on the planet or on the button travels; on a locked one it shakes and says no. Every key shown is a button
+  for the mouse too. Which planet is shown is a rule (`S.planet`, `'turn'` in `src/game/ship.js`); the chair
+  always begins at the first. **The names and texts are STAND-INS** (`travel.planets.list`: "THE RED PLANET" with
+  words from the concept, three "UNCHARTED"): **the designer writes them** - change them there, one entry a
+  planet. The layout, sizes and numbers are the programmer's. Known: the locked planets are very dark; a controller
+  still cannot choose the mode; the card is HTML, so the look's film and scanlines are not over it.
+  **The same build (the designer: "some shadow flickering on the main character when I was walking through the
+  ship"):** the room's lamps drew their shadows again only 12 times a second (right while he only stood); walking,
+  he stood half in the shadow of where he had just been. **While he walks they are drawn every frame**
+  (`hubView.update(dt, moved)`), 12 a second while he stands. A lesson: a held (stop-motion) redraw is only right
+  for what is itself held - his place is not. Not seen by the designer yet; if it still flickers, the next
+  suspects are the shadows' bias and his held pose against his smooth place.
+
 - 2026-12-03, V0.0.0.30 (the designer: "When we start the game we should be able to move our goblin through his ship and
   interact on E with the environment ... instead of holding a GUN he can hold a cup of coffee that is hot with a 2D
   steam animation"; the four answers of that day: the hub's buttons removed, Square is the controller's E, holes
