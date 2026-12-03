@@ -50,7 +50,7 @@ export function buildSplash(m, SP, renderer) {
     mt.needsUpdate = true;
   });
 
-  // ---- HER LIGHTS (SP.lights): what glows, the cockpit lit from inside, the lamp over the window, the engines' fire.
+  // ---- HER LIGHTS (SP.lights): what glows, the cockpit lit from inside, the lamp over the window, (no fire in the engines).
   // All made now; nothing is added later.
   const G = SP.lights;
   // her lamps, screens and lit slots (the builder's 'plain' material: its glowing colours) shine by themselves
@@ -59,40 +59,19 @@ export function buildSplash(m, SP, renderer) {
   ship.traverse((o) => { if (o.isMesh && o.material.name === 'plain') o.material = shine; });
   const point = (P) => { const p = new THREE.PointLight(P.colour, P.intensity, P.reach, 2); p.position.set(...P.at); ship.add(p); return p; };
   point(G.cockpit); point(G.nose);
-  // the engines: a disc of fire in each one's hollow, a plume trailing behind it (flat pictures, added to the
-  // light that is there: they bloom), and one light between them on her stern
-  const E = G.engines, fires = [];
-  const grad = (stops, w, h, radial) => {
-    const c = document.createElement('canvas'); c.width = w; c.height = h;
-    const x = c.getContext('2d'), g = radial ? x.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2) : x.createLinearGradient(0, 0, 0, h);
-    for (const [at, col] of stops) g.addColorStop(at, col);
-    x.fillStyle = g; x.fillRect(0, 0, w, h);
-    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
-  };
-  const hex = (n, a) => { const c = new THREE.Color(n); return `rgba(${Math.round(c.r * 255)},${Math.round(c.g * 255)},${Math.round(c.b * 255)},${a})`; };
-  const discTex = grad([[0, hex(E.core, 1)], [0.35, hex(E.colour, 1)], [0.8, hex(E.colour, 0.55)], [1, hex(E.colour, 0)]], 128, 128, true);
-  const plumeTex = grad([[0, hex(E.core, 0.9)], [0.1, hex(E.colour, 0.8)], [0.5, hex(E.colour, 0.4)], [1, hex(E.colour, 0)]], 8, 128, false);
-  const fireMat = (map) => new THREE.MeshBasicMaterial({ map, color: new THREE.Color().setScalar(E.bright), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
-  const discMat = fireMat(discTex), plumeMat = fireMat(plumeTex);
-  // (the plume: an open cone, wide at the nozzle and closing behind; its picture runs along its length)
-  const haloTex = grad([[0, hex(E.colour, 0.5)], [0.25, hex(E.colour, 0.22)], [0.6, hex(E.colour, 0.06)], [1, hex(E.colour, 0)]], 128, 128, true); // (soft: no edge to it)
-  const haloMat = new THREE.SpriteMaterial({ map: haloTex, color: new THREE.Color().setScalar(E.bright * 0.5), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
-  const plumeGeo = new THREE.CylinderGeometry(E.radius * 0.82, E.radius * 0.18, E.plume, 20, 1, true);
-  plumeGeo.rotateX(Math.PI / 2); plumeGeo.translate(0, 0, -E.plume / 2);
-  const discGeo = new THREE.CircleGeometry(E.radius, 28);
-  for (const at of E.at) {
-    const g = new THREE.Group(); g.position.set(...at);
-    const d = new THREE.Mesh(discGeo, discMat); d.rotation.y = Math.PI; // (it faces astern)
-    const pl = new THREE.Mesh(plumeGeo, plumeMat);
-    d.frustumCulled = pl.frustumCulled = false; d.renderOrder = pl.renderOrder = 5;
-    // (and a soft halo round the nozzle, always facing the viewer: the fire's glow is seen past the barrel from ahead too)
-    const halo = new THREE.Sprite(haloMat); halo.scale.setScalar(E.halo); halo.position.z = -0.8; halo.renderOrder = 5;
-    g.add(d, pl, halo); ship.add(g); fires.push(g);
-  }
-  const stern = new THREE.PointLight(E.light[0], E.light[1], E.light[2], 2);
-  stern.position.set(0, E.at[0][1], E.at[0][2] - 1.5); ship.add(stern);
-  // (the fire wavers in poses, E.flickerFps of them a second: a cheap dice by the pose's number)
-  const dice = (n) => { const x = Math.sin(n * 127.1) * 43758.5453; return x - Math.floor(x); };
+  // (NO fire in her engines - the designer, 2026-12-03: "the ship is not traveling anywhere it is just floating in space")
+
+  // ---- a shooting star now and then, far behind her (SP.space.shoot): one thin streak, made now and shrunk to
+  // nothing between its flights. When and where it goes is a dice by its number (the same every time).
+  const SH = SP.space.shoot, dice = (n) => { const x = Math.sin(n * 127.1 + 3.7) * 43758.5453; return x - Math.floor(x); };
+  const sc = document.createElement('canvas'); sc.width = 128; sc.height = 8;
+  { const x = sc.getContext('2d'), g = x.createLinearGradient(0, 0, 128, 0); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.85, 'rgba(210,225,255,0.7)'); g.addColorStop(1, 'rgba(255,255,255,1)'); x.fillStyle = g; x.fillRect(0, 2, 128, 4); }
+  const streakTex = new THREE.CanvasTexture(sc); streakTex.colorSpace = THREE.SRGBColorSpace;
+  const streak = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).translate(-0.5, 0, 0), new THREE.MeshBasicMaterial({ map: streakTex, color: new THREE.Color().setScalar(SH.bright), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+  streak.frustumCulled = false; streak.scale.setScalar(0.0001); streak.position.set(0, 0, SH.depth);
+  scene.add(streak);
+  const flights = []; // (when each begins: its number n begins at flights[n])
+  const flightAt = (t) => { while (!flights.length || flights[flights.length - 1] <= t) flights.push((flights[flights.length - 1] ?? SH.first) + SH.every[0] + (SH.every[1] - SH.every[0]) * dice(flights.length * 7.3)); let n = flights.length - 2; while (n > 0 && flights[n] > t) n--; return n; };
 
   // `float` moves, `pose` is how she lies in the picture, the model hangs in it by its middle
   const float = new THREE.Group(), pose = new THREE.Group();
@@ -106,7 +85,7 @@ export function buildSplash(m, SP, renderer) {
   const where = () => { float.updateWorldMatrix(true, true); ship.localToWorld(into.set(...Z.into)); ship.localToWorld(at.set(...Z.at)); };
   where();
   const dist = P0.distanceTo(into);
-  const state = { e: 0, left: dist, lights: 3, fires: fires.length, glow: G.glow };
+  const state = { e: 0, left: dist, lights: 2, glow: G.glow, shooting: -1, drift: 0 };
 
   return {
     scene, camera, ship, dist, state,
@@ -121,10 +100,17 @@ export function buildSplash(m, SP, renderer) {
       camera.lookAt(look);
       camera.updateMatrixWorld();
       space.update(t);
-      const pose = Math.floor(t * E.flickerFps), k = 1 - E.flicker * dice(pose);
-      fires.forEach((g, i) => { const q = 1 - E.flicker * dice(pose + 31 * (i + 1)); g.scale.set(1, 1, 0.8 + 0.2 * q * k + 0.2 * q); });
-      discMat.color.setScalar(E.bright * k); plumeMat.color.setScalar(E.bright * k); haloMat.color.setScalar(E.bright * 0.5 * k); stern.intensity = E.light[1] * k;
-      state.e = f.e; state.left = (1 - f.e) * dist;
+      // the shooting star: flight n, u of its way; from a point high in the picture, down and across
+      const n = flightAt(t), u = (t - flights[n]) / SH.time;
+      if (n >= 0 && u >= 0 && u < 1) {
+        const x0 = (dice(n + 0.2) * 2 - 1) * SH.spread[0], y0 = SH.spread[1] * (0.35 + 0.6 * dice(n + 0.4)), a = (dice(n + 0.6) < 0.5 ? Math.PI : 0) + (dice(n + 0.8) - 0.5) * 0.5 - 0.45 * (dice(n + 0.6) < 0.5 ? -1 : 1);
+        const go = SH.travel * u, fade = Math.sin(Math.PI * u);
+        streak.position.set(x0 + Math.cos(a) * go, y0 + Math.sin(a) * go, SH.depth);
+        streak.rotation.z = a; streak.scale.set(SH.length * (0.3 + 0.7 * fade), SH.width, 1);
+        streak.material.color.setScalar(SH.bright * fade);
+        state.shooting = n;
+      } else { streak.scale.setScalar(0.0001); state.shooting = -1; }
+      state.drift = space.drift; state.e = f.e; state.left = (1 - f.e) * dist;
     },
   };
 }

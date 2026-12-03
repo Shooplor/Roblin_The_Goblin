@@ -247,6 +247,17 @@ prototypes/<name>/  throwaway experiments, each with a README
 
 ## Decisions
 
+- 2026-12-03, V0.0.0.34 (the designer, on V0.0.0.33: "Turn off those engine fires, the ship is not traveling anywhere it
+  is just floating in space, otherwise after that yea do the stars"): **no fire in the splash ship's engines** (the
+  discs, plumes, halos and the stern's light are removed; her lamps, screens and the lit cockpit stay), and **the
+  stars travel** (`src/world/spaceView.js`, `CONFIG.splash.space.drift`): the whole sky turns slowly round one axis,
+  the clouds and each of the three sizes of star at its own speed (the big near ones fastest, about 15 pixels a
+  second on a 720-high picture), so they slide past each other as she drifts. **A shooting star now and then**
+  (`space.shoot`: one streak made at boot in `src/world/splashView.js`, every 7-16 s, the same order every time) -
+  the programmer's addition, not asked for. Every number is the programmer's. `node tools/render-splash-gif.mjs
+  <number> <name>` films the game's own splash on the film clock. Next in the designer's order: blurred wreckage
+  (destroyed satellites) passing in the foreground.
+
 - 2026-12-03, V0.0.0.33 (the designer's order for the splash: "then some lights"; "yea go ahead"): **the ship on the splash
   has her lights** (`src/world/splashView.js`, `CONFIG.splash.lights`; all in her own model's measures, all made at
   boot): her lamps, screens and lit slots shine by themselves and bloom (the builder's 'plain' material - its

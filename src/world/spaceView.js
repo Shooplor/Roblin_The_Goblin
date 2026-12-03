@@ -1,8 +1,10 @@
 // Space, as drawn behind Roblin's ship on the splash (the designer, 2026-12-03: "the background of space and the
 // ship floating there"): a sky that is everywhere round the camera - deep blue-violet, a band of nebula clouds
 // with dark lanes, still stars of three sizes - and, if asked for, the red planet low in the picture.
-// All of it is painted on the graphics card (no picture files); nothing here moves yet but a faint twinkle
-// (the travelling stars and the passing wreckage are their own steps).
+// All of it is painted on the graphics card (no picture files). THE STARS TRAVEL (the designer, 2026-12-03: "some
+// stars traveling in the background, so that we can make the splash screen alive"): the whole sky turns slowly
+// round one axis, each of the three sizes of star at its own speed - the big near ones fastest, the clouds
+// slowest - so they slide past each other as if the ship were drifting. (The passing wreckage is its own step.)
 // A STUDY for now: used by tools/splash-study.html. Its numbers come in as S (see SPACE there); they go to
 // CONFIG.splash.space when it goes into the game.
 import * as THREE from 'three';
@@ -18,7 +20,8 @@ const NOISE = /* glsl */ `
 `;
 
 // S: { deep, high (the sky's two colours), nebulaA, nebulaB, dust (the clouds' colours), band [x, y, z] (the
-//      nebula's band lies across this direction), nebula (how strong), stars (how bright), twinkle,
+//      nebula's band lies across this direction), nebula (how strong), stars (how bright), twinkle, drift: { axis [x, y, z], nebula, stars [small, smaller,
+//      big] (rad a second each turns round the axis) } - none: all stands still,
 //      planet: null | { at [x, y, z], radius, dark, mid, light (its ground), air (its rim), spin } , sun [x, y, z] }
 export function buildSpace(S) {
   const sky = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 16), new THREE.ShaderMaterial({
@@ -27,12 +30,14 @@ export function buildSpace(S) {
       uTime: { value: 0 }, uDeep: { value: new THREE.Color(S.deep) }, uHigh: { value: new THREE.Color(S.high) },
       uNebA: { value: new THREE.Color(S.nebulaA) }, uNebB: { value: new THREE.Color(S.nebulaB) }, uDust: { value: new THREE.Color(S.dust) },
       uBand: { value: new THREE.Vector3(...S.band).normalize() }, uNebula: { value: S.nebula }, uStars: { value: S.stars }, uTwinkle: { value: S.twinkle },
+      uAxis: { value: new THREE.Vector3(...(S.drift?.axis || [0, 1, 0])).normalize() }, uTurn: { value: new THREE.Vector4(0, 0, 0, 0) }, // (uTurn: how far the clouds and the three sizes of star have turned, rad)
     },
     // (the sky goes with the camera: only the way one looks counts)
     vertexShader: /* glsl */ `varying vec3 vDir; void main() { vDir = position; vec4 p = projectionMatrix * vec4(mat3(viewMatrix) * position, 1.0); gl_Position = p.xyww; }`,
     fragmentShader: /* glsl */ `
       varying vec3 vDir;
-      uniform float uTime, uNebula, uStars, uTwinkle; uniform vec3 uDeep, uHigh, uNebA, uNebB, uDust, uBand;
+      uniform float uTime, uNebula, uStars, uTwinkle; uniform vec3 uDeep, uHigh, uNebA, uNebB, uDust, uBand, uAxis; uniform vec4 uTurn;
+      vec3 turn(vec3 v, float a) { float c = cos(a), s = sin(a); return v * c + cross(uAxis, v) * s + uAxis * dot(uAxis, v) * (1.0 - c); }
       ${NOISE}
       // one star in every cell of a grid laid through the sky, n cells to the sky's radius; most cells stay dark
       vec3 stars(vec3 d, float n, float seed) {
@@ -44,8 +49,8 @@ export function buildSpace(S) {
         return s * mix(vec3(0.75, 0.85, 1.0), vec3(1.0, 0.82, 0.62), hash(c + seed + 51.0));
       }
       void main() {
-        vec3 d = normalize(vDir);
-        vec3 col = mix(uDeep, uHigh, smoothstep(-0.7, 0.8, d.y));
+        vec3 d0 = normalize(vDir), d = turn(d0, uTurn.x);
+        vec3 col = mix(uDeep, uHigh, smoothstep(-0.7, 0.8, d0.y));
         float band = exp(-pow(dot(d, uBand) * 2.2, 2.0));
         vec3 q = d * 2.2; q += 0.6 * vec3(fbm(q + 3.0), fbm(q + 11.0), fbm(q + 19.0));
         float n1 = fbm(q * 1.3), n2 = fbm(q * 2.1 + 5.0);
@@ -53,7 +58,7 @@ export function buildSpace(S) {
         col += uNebB * smoothstep(0.46, 0.85, n2) * band * uNebula * 0.8;
         col += uDust * smoothstep(0.5, 0.9, fbm(q * 0.8 + 9.0)) * (1.0 - band) * 0.3 * uNebula;
         col *= 1.0 - 0.55 * smoothstep(0.5, 0.78, fbm(q * 3.1 + 2.0)) * band; // the dark lanes
-        vec3 s = stars(d, 120.0, 1.0) + 0.7 * stars(d, 210.0, 7.0) + 1.3 * stars(d, 52.0, 13.0);
+        vec3 s = stars(turn(d0, uTurn.y), 120.0, 1.0) + 0.7 * stars(turn(d0, uTurn.z), 210.0, 7.0) + 1.3 * stars(turn(d0, uTurn.w), 52.0, 13.0);
         col += s * uStars * (1.0 + 1.5 * band);
         gl_FragColor = vec4(col, 1.0);
         #include <tonemapping_fragment>
@@ -89,10 +94,12 @@ export function buildSpace(S) {
     planet.position.set(...P.at); planet.rotation.set(0.3, 0, 0.2); planet.renderOrder = -9;
   }
 
+  const D = S.drift, turned = sky.material.uniforms.uTurn.value;
   return {
     sky, planet,
+    get drift() { return turned.w; }, // (the tests: how far the big stars have travelled, rad)
     // t: seconds (the stars' twinkle, the planet's slow turn)
-    update(t) { sky.material.uniforms.uTime.value = t; if (planet) planet.rotation.y = t * S.planet.spin; },
+    update(t) { sky.material.uniforms.uTime.value = t; if (D) turned.set(D.nebula * t, D.stars[0] * t, D.stars[1] * t, D.stars[2] * t); if (planet) planet.rotation.y = t * S.planet.spin; },
     dispose() { sky.geometry.dispose(); sky.material.dispose(); if (planet) { planet.geometry.dispose(); planet.material.dispose(); } },
   };
 }

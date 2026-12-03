@@ -72,6 +72,9 @@ await sleep(400);
 await shot('splash');
 // she floats: she is not where she was
 { const y0 = await G(() => window.__game.splashScene.getObjectByName('ship').position.y); await sleep(700); const y1 = await G(() => window.__game.splashScene.getObjectByName('ship').position.y); check(y0 !== y1, 'she floats'); }
+// the stars travel: the sky has turned on; and a shooting star comes by within its longest wait
+{ const d0 = (await sp()).view.drift; await sleep(500); const d1 = (await sp()).view.drift; check(d1 > d0 && d1 < 0.2, 'the stars travel, slowly (' + ((d1 - d0) / 0.5).toFixed(4) + ' rad a second for the big ones)');
+  check(CONFIG.splash.lights.engines === undefined && !(await G(() => window.__game.splashScene.getObjectByName('ship').getObjectsByProperty('isSprite', true).length)), 'no fire in her engines: she floats, she is not travelling'); }
 
 // ---- ENTER SHIP, as the designer sees it
 await G(() => { window.__fly = true; });
