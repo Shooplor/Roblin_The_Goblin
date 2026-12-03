@@ -54,9 +54,11 @@ const FLOAT = { rise: 0.3, riseEvery: 9, roll: 0.022, rollEvery: 13, nod: 0.014,
 // inside the cockpit ... a quick fade in, fade out transition effect that brings us to the interior"): time (s) the
 // camera takes from where it stands to inside the cockpit, power (how late it rushes: 1 at once, 2 slow at first; it
 // always slows as it comes in through the window, so the cockpit is seen for a moment), menuOut (s the title and
-// button take to go), darkLead (s before it arrives that the picture begins to go black), dark (s that takes), hold
+// button take to go), darkFrom / darkBy (m still to fly at which the picture begins to go black and is black: the
+// designer, 2026-12-03, "when we are at the window a fade to black" - the window fills the picture at about 14 m and
+// the pane is 3 m from the end, so nothing of the cockpit's inside is flown through in the light), hold
 // (s it stays black), open (s the interior takes to come out of the black); into / at: where in the SHIP'S model the camera ends and looks
-const ZOOM = { time: 1.3, power: 1.7, menuOut: 0.18, darkLead: 0.06, dark: 0.3, hold: 0.06, open: 0.35, into: [0.95, 5.35, 4.3], at: [1.2, 5.15, 3.6] };
+const ZOOM = { time: 1.3, power: 1.7, menuOut: 0.18, darkFrom: 15, darkBy: 4.5, hold: 0.1, open: 0.35, into: [0.95, 5.35, 4.3], at: [1.2, 5.15, 3.6] };
 // (the flight ends beside the pilot's chair, on the way to a screen on the back wall: straight on it ends inside the chair's headrest)
 const MID = [0, 4.6, -1]; // the ship's middle in its own model (it was built standing on the ground)
 
@@ -94,12 +96,13 @@ const sm = (x) => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x);
 // z: seconds since ENTER SHIP was pressed (null: not pressed)
 function fly(z) {
   if (z == null) { camera.position.copy(P0); camera.lookAt(L0); mock.style.opacity = 1; dark.style.opacity = 0; inside.style.opacity = 0; return; }
-  const u = Math.min(1, z / ZOOM.time), e = sm(u ** ZOOM.power), d0 = ZOOM.time - ZOOM.darkLead, d1 = d0 + ZOOM.dark, o0 = d1 + ZOOM.hold;
+  const u = Math.min(1, z / ZOOM.time), e = sm(u ** ZOOM.power), o0 = ZOOM.time + ZOOM.hold;
   ship.updateWorldMatrix(true, false); ship.localToWorld(into.set(...ZOOM.into)); ship.localToWorld(at.set(...ZOOM.at));
   camera.position.lerpVectors(P0, into, e); look.lerpVectors(L0, at, sm(u * 2.5)); camera.lookAt(look);
   mock.style.opacity = 1 - Math.min(1, z / ZOOM.menuOut);
-  dark.style.opacity = z < o0 ? sm((z - d0) / ZOOM.dark) : 1 - sm((z - o0) / ZOOM.open);
-  inside.style.opacity = z >= d1 ? 1 : 0;
+  const left = (1 - e) * P0.distanceTo(into);
+  dark.style.opacity = z < o0 ? sm((ZOOM.darkFrom - left) / (ZOOM.darkFrom - ZOOM.darkBy)) : 1 - sm((z - o0) / ZOOM.open);
+  inside.style.opacity = z >= ZOOM.time ? 1 : 0;
 }
 function draw(t, z = cfg.zoom ?? null) {
   float.position.y = base.y + FLOAT.rise * Math.sin((t / FLOAT.riseEvery) * TAU);

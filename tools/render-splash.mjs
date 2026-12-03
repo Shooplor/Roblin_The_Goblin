@@ -32,7 +32,6 @@ const far = { ship: { yaw: -0.5, pitch: 0.03 }, cam: { pos: [0, 5, 120], look: [
 const STILLS = [
   [229, 'the splash: the ship far off, one button', { ...far }],
   [231, 'the fly-in, on the way', { ...far, zoom: 0.8 }],
-  [232, 'the fly-in, coming through the window', { ...far, zoom: 1.22 }],
   [222, 'the ship in space', { ...three }],
   [223, 'with the red planet below', { ...three, planet: true }],
   [224, 'the ship to the right, a MOCK of the menu over it', { ...right, title: true }],
@@ -40,8 +39,8 @@ const STILLS = [
   [226, 'nose on: where the fly-in would begin', { ...nose, planet: true }],
 ];
 const FLY = [ // [number, name, view, how many times slower]
-  [233, 'ENTER SHIP: the fly-in and the fade', { ...far }, 1],
-  [234, 'the same, 4 times slower', { ...far }, 4],
+  [235, 'ENTER SHIP: fly-in, black at the window, the interior', { ...far }, 1],
+  [236, 'the same, 4 times slower', { ...far }, 4],
 ];
 const GIFS = [
   [227, 'floating', { ...three }, 20],
@@ -81,7 +80,7 @@ if (gifs) for (const [num, name, view, slow] of FLY) {
   if (only && !only.includes(num)) continue;
   const page = await open({ w: 800, h: 450, label: `${num} ${name}`, t: 0, ...view });
   const dir = path.join(outDir, 'frames' + num); fs.mkdirSync(dir, { recursive: true });
-  const FPS = 25, before = slow > 1 ? 0.4 : 1.2, len = 1.3 + 0.24 + 0.06 + 0.35 + 0.9, n = Math.round((before + len * slow) * FPS);
+  const FPS = 25, before = slow > 1 ? 0.4 : 1.2, len = 1.3 + 0.1 + 0.35 + 0.9, n = Math.round((before + len * slow) * FPS);
   for (let k = 0; k < n; k++) { const t = k / FPS, z = t < before ? null : (t - before) / slow; await page.evaluate(([a, b]) => window.__setTime(a, b), [3 + Math.min(t, before) + (z || 0), z]); await page.screenshot({ path: path.join(dir, String(k).padStart(4, '0') + '.png') }); }
   await page.close();
   const out = path.join(outDir, `splash_${num}_fly.gif`);
