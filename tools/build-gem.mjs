@@ -1,6 +1,6 @@
 // The gem: what a Gem Gnawer drops when it dies (the designer, 2026-12-03: "a collectible 3D gem ... It
 // should glow and it should be an un-perfect form so you can create 5 variants that will randomly drop").
-// The crystals seen through the Gnawer's belly in its concept (output/enemy-concepts/
+// The crystals seen through the Gnawer's belly in its concept (art-reference/enemy-concepts/
 // gem-gnawer-organic-v2.png; yellow there, GREEN here: yellow was lost on the red planet), out of the belly: raw, broken, never the same twice.
 //   node tools/build-gem.mjs            a study -> tests/screens/gem/model/
 //   node tools/build-gem.mjs --game     -> assets/models/gem.glb (the five as parts gem_a .. gem_e, each on its own middle)

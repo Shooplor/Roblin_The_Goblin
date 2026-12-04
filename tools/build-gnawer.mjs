@@ -1,4 +1,4 @@
-// The Gem Gnawer: the first enemy (the designer's concept output/enemy-concepts/gem-gnawer-organic-v2.png,
+// The Gem Gnawer: the first enemy (the designer's concept art-reference/enemy-concepts/gem-gnawer-organic-v2.png,
 // 2026-12-03: "much much lighter than our main character ... a bit more sharper edges so that we really
 // distinguish the smoothness of our character compared to these aliens ... a nice rig").
 // A burrowing bug: grown chitin plates over a glowing gem belly, two hooked digging limbs, six legs.

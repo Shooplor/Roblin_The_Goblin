@@ -10,7 +10,8 @@
     "serve": "node tools/serve.mjs",
     "build:artifact": "node tools/build-artifact.mjs",
     "smoke": "node tools/smoke.mjs",
-    "renders": "node tools/render-model.mjs"
+    "renders": "node tools/render-model.mjs",
+    "sync": "node tools/sync-check.mjs"
   },
   "devDependencies": {
     "esbuild": "0.27.7",

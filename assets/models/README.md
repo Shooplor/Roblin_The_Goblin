@@ -77,7 +77,7 @@ standing on the ground: x to her left, y up, her nose to +z; her middle is about
 
 ## gnawer.glb - the Gem Gnawer, the first enemy (`tools/build-gnawer.mjs --game`; in the game since V0.0.0.41)
 
-The designer's concept: `output/enemy-concepts/gem-gnawer-organic-v2.png`. A bug of **rigid, flat-faced parts**
+The designer's concept: `art-reference/enemy-concepts/gem-gnawer-organic-v2.png`. A bug of **rigid, flat-faced parts**
 (sharp edges, against Roblin's smoothness): **2,272 triangles, 40 parts on 41 joints**, one picture
 (`gnawer_texture.png`, 512 px: a speckle tile for the shell, the belly's own painting in its lower half). Colour
 is per corner. Faces +Z, left is +X, stands on y = 0; about 1.4 m from hooks to tail and 0.5 m high as built
@@ -112,7 +112,7 @@ about its middle (`src/world/gemView.js`). The study's pictures: `node tools/bui
 
 ## card.glb - the upgrade card (`tools/build-card.mjs --game`; in the game since V0.0.0.55)
 
-The designer's direction: `output/card-concepts/art-direction-and-prompts-v1.txt`. ONE model for every card: 1 wide,
+The designer's direction: `art-reference/card-concepts/art-direction-and-prompts-v1.txt`. ONE model for every card: 1 wide,
 1.4 high, its middle at the origin, its front to +z. Root `card`; under it `card_back`, `card_frame`, `card_print`,
 `card_art`, `card_badge`, `card_tag`, `card_glow` (the amber edge, shown in focus), `card_check` (the tick, its joint
 at the bottom's middle). Materials: `card` (the painted steel, back and tape: `card_texture.jpg`), `print` (ONE
@@ -124,7 +124,7 @@ picture: `assets/cards/<name>.jpg`), `glow`. Clips: `deal` 0.6 s (not used by th
 
 ## crate.glb - the scrap crate the cards come out of (`tools/build-crate.mjs --game`; in the game since V0.0.0.55)
 
-The designer's concept: `output/card-concepts/scrap-card-crate-v2-emblem.png`. 2.2 wide, 1.6 deep, 1.75 high (in
+The designer's concept: `art-reference/card-concepts/scrap-card-crate-v2-emblem.png`. 2.2 wide, 1.6 deep, 1.75 high (in
 card widths), standing on y = 0, its front to +z. Root `crate`; `crate_body`, `crate_lid` (its joint is the hinge),
 `crate_light` (on the lid, material `glow`), `crate_latch`, and three empty joints `slot_0`, `slot_1`, `slot_2` - **a
 card is hung on each** (the game: `src/world/draftView.js`). Materials `crate` (`crate_texture.jpg`), `glow`. One

@@ -107,7 +107,7 @@ back from a battle; which thing in the room stands for which upgrade; the bugs t
 ## Upgrade cards after a wave (in the game since V0.0.0.55: PLACEHOLDERS)
 
 After every wave that is followed by another a scrap crate opens and three cards fly out; one is taken and lasts
-for this run (the rules: `src/game/draft.js`; the art direction: `output/card-concepts/`). What is in the game is
+for this run (the rules: `src/game/draft.js`; the art direction: `art-reference/card-concepts/`). What is in the game is
 the concept picture's three, the same every wave: HOT SHOT (+20% gun damage), CHITIN GUARD (15% less damage),
 SCRAP DASH (nothing yet). **Open, the designer's:** the real list of cards and what each does; how the three
 offered are drawn (rarity? no repeats?); the dash; whether the fight should stand still; a way to skip or

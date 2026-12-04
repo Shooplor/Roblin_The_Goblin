@@ -1,0 +1,22 @@
+ROBLIN / SCRAP CARD CRATE
+Generated with built-in image_gen.
+
+3D handoff:
+Separate body, lid, latch and cards. Rear lid pivot along the hinge barrels. Front latch rotates clear before lid opens.
+Animate: latch release, lid opening backward, three cards rising above the rim, then fanning out into the choice layout.
+Keep card flight paths clear of the open lid. Use restrained amber particles.
+Use actual final card mesh to size compartment and lid clearance. The generated CARD / SCALE inset is illustrative and not dimensionally accurate; do not trace its size literally. Increase body depth/height as required so cards fit fully when closed.
+Use open three-quarter image for interior arrangement, closed image for materials and silhouette. Reconcile small inconsistencies across generated views during blockout.
+Broad bevels, worn blue-gray steel, charcoal padding, muted yellow hazard stripes, amber latch indicator. Wear is painted texture; do not model every scratch.
+
+PROMPT
+Create a polished 2D PROP ART-DIRECTION / 3D MODELING REFERENCE SHEET for ROBLIN'S CARD CRATE. Match the preceding Roblin upgrade card sheets and spaceship concepts: worn blue-gray metal, rust-brown seams, rounded low-poly bevels, scuffed yellow hazard paint, restrained amber utility lights, charcoal interiors, painterly broad simplified shading. An original small shipboard metal storage crate that holds the game's physical upgrade cards and opens to let three cards burst upward after a wave.
+This is a compact squat rectangular equipment crate, wider than tall, NOT a large treasure chest, NOT a sci-fi refrigerator. Rounded reinforced corners, stout low-poly shell, one hinged shallow lid, two small rear hinges, one large simple centered front latch, shallow recessed carrying handles on the left/right, sturdy feet or base pads. Clear modelable structure, limited surface detail. One patched steel plate on front, small faded yellow hazard strip, tiny amber latch indicator. No spikes, skulls, ornate fantasy trim, excessive wires or dense greebles. Same shipboard character as Roblin's salvaged spaceship. Subtle asymmetry only in repairs and wear, base geometry regular.
+Inside: dark padded compartment with simple short dividers for storing a small deck of upright rounded METAL UPGRADE CARDS. Cards have worn blue-gray frames, charcoal faces, cream goblin-head emblem on back, small yellow hazard stripe; consistent with the preceding approved card design. Establish believable scale: crate exterior roughly two card widths wide and slightly taller than an upright card; lid interior has clearance. Cards in rack fit comfortably through full opening, with room above to fly freely. For burst animation rear-hinged lid opens BACKWARD about 110 degrees and remains behind the exit path. Front latch rotates down clear. Lid does not obstruct vertical card travel. Whole asset remains a simple single crate, not a dispenser machine.
+Landscape technical art-direction sheet on pale warm gray background, clean generous layout:
+Upper left large THREE-QUARTER / CLOSED beauty view showing front and right side.
+Upper middle matching THREE-QUARTER / OPEN view of same crate, lid swung back, padded interior and several stored cards visible, all consistent hinges and latch.
+Upper right smaller animation key pose labeled CARD RELEASE, same open crate with exactly THREE upgrade cards bursting vertically out and fanning apart above it, minimal warm amber particles and short motion strokes. Cards recognizable but no dense readable card descriptions required. Show full cards and lid.
+Lower row orthographic FRONT, SIDE, BACK, TOP (CLOSED) all consistent same crate dimensions and construction. Back clearly shows hinges, side makes lid seam and depth readable, no perspective in orthographic views. A small isolated CARD / SCALE reference beside front elevation showing a card at matching scale for comparison. Small hinge detail if space permits, simple exterior only.
+Title "ROBLIN / SCRAP CARD CRATE", subtitle "SHIPBOARD STORAGE / 3D PROP CONCEPT". Minimal concise callouts "REAR HINGES", "FOLD-DOWN LATCH", "PADDED CARD RACK". Keep typography readable, no numeric dimension annotations. All views accurately depict one consistent design. Rounded edges and chunky low-poly forms, hand-painted 2D concept art, no photorealism. This is modeling and animation reference, not a UI screen.
+

@@ -1,5 +1,5 @@
 // Roblin's ship from outside (the designer's concept, 2026-12-03:
-// output/environment-concepts/roblin-ship-exterior-v1.png, "Home among the scrap / ship exterior"): a fat,
+// art-reference/environment-concepts/roblin-ship-exterior-v1.png, "Home among the scrap / ship exterior"): a fat,
 // blunt hull of thick plates, a wide cockpit window in its nose, two engines and the boarding door with its
 // ramp at the back, four legs, pipes, a pod and strapped cargo on its sides. It is seen only on the splash:
 // the camera will fly in through the cockpit's window, so the window is real glass with the cockpit behind it.

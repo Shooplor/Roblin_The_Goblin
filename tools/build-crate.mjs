@@ -1,5 +1,5 @@
 // The scrap card crate: the box the upgrade cards come out of after a wave (the designer, 2026-12-03, with
-// output/card-concepts/scrap-card-crate-v2-emblem.png and its notes: "these cards should come out of some box
+// art-reference/card-concepts/scrap-card-crate-v2-emblem.png and its notes: "these cards should come out of some box
 // which is 3D modeled in the same setting").
 //   node tools/build-crate.mjs            a study -> tests/screens/crate/model/
 //   node tools/build-crate.mjs --game     -> assets/models/crate.glb + crate_texture.png

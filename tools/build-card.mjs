@@ -1,5 +1,5 @@
 // The upgrade card: what comes up after a wave, three to choose from (the designer, 2026-12-03, with
-// output/card-concepts/art-direction-and-prompts-v1.txt and its two pictures: "make 3D models for the cards that
+// art-reference/card-concepts/art-direction-and-prompts-v1.txt and its two pictures: "make 3D models for the cards that
 // will be easily replaceable in terms of art ... the 3D model of the card remains the same").
 //   node tools/build-card.mjs            a study -> tests/screens/card/model/ (the model, three stand-in cards' pictures)
 //   node tools/build-card.mjs --game     -> assets/models/card.glb + card_texture.png
@@ -173,7 +173,7 @@ if (!GAME) {
     <div class="hole" style="top:${px(ART.y1)}px;height:${px(ART.y0) - px(ART.y1)}px"></div>
     <div class="text" style="top:${px(ART.y0)}px;height:${px(TAG.c[1] + TAG.h / 2) - px(ART.y0)}px"><span>${c.text}</span></div>
     <div class="tab" style="${bx(TAG)};${cutPath(TAG)};background:linear-gradient(${c.col},color-mix(in srgb,${c.col},#000 22%));font-size:44px;color:#221a16;text-shadow:none">${c.tag}</div></div>`;
-  const concept = fs.readFileSync(path.join(root, 'output', 'card-concepts', 'upgrade-selection-v1.png')).toString('base64');
+  const concept = fs.readFileSync(path.join(root, 'art-reference', 'card-concepts', 'upgrade-selection-v1.png')).toString('base64');
   const html = `<link href="https://fonts.googleapis.com/css2?family=Black+Ops+One&display=swap" rel="stylesheet"><style>
     body { margin: 0; background: #000; } .print { position: relative; width: ${PRINT_PX[0]}px; height: ${PRINT_PX[1]}px; overflow: hidden; background: linear-gradient(#2e2a29, #262221); font-family: 'Black Ops One', Impact, sans-serif; color: #f0e4c8; }
     .print > div { position: absolute; left: 0; width: 100%; display: flex; align-items: center; justify-content: center; text-align: center; }

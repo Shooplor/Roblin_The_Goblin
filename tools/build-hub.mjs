@@ -1,5 +1,5 @@
 // The hub: Roblin's home in the wreck (the designer's concept, 2026-12-02:
-// output/environment-concepts/roblin-ship-interior-v1.png, "Home among the scrap"): one room - a
+// art-reference/environment-concepts/roblin-ship-interior-v1.png, "Home among the scrap"): one room - a
 // workbench on the left, the cockpit at the back, the engine in its alcove, a hammock and a locker on
 // the right, a camp stove, the door and the crates at the front.
 // PHASE 3: PAINTED DETAIL AND WEAR (the shapes and the colours were approved 2026-12-02). Pictures painted in

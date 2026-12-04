@@ -266,7 +266,19 @@ prototypes/<name>/  throwaway experiments, each with a README
   page, not only locally.
 - The routine: commit locally -> bump the version -> run the tests -> build -> test the build ->
   publish -> send the link ("Version N is ready: <link>", what changed, what was / wasn't tested) ->
-  commit and push.
+  write the version into the line below -> commit and push.
+- **Last published:** V0.0.0.61 (2026-12-03 17:20, from `main`). Update this line in the same commit as
+  every publish: `npm run sync` compares the game against it.
+- **NOTHING IS FIXED UNTIL IT IS IN THE ARTIFACT** (the designer, 2026-12-04: "many times i felt i said
+  something to be fixed and it probably got fixed but it never reached the final artifact where i can
+  actually see the fix"). Many sessions work in this folder, so:
+  1. **One place: `main` on GitHub.** Work done in a side worktree or branch is merged into `main`, pushed,
+     and the worktree and branch removed in the same turn. No stashes left behind.
+  2. **Every build is made from `main` with everything in it** (pull first), never from a side branch.
+  3. **Before telling the designer anything is done, run `npm run sync`** (`tools/sync-check.mjs`): it lists
+     what is not committed, not pushed, not merged, stashed, or changed in the game since the last publish.
+     A change that is not published yet is reported as **"done here, NOT in the artifact yet"** - never as
+     "fixed".
 
 ## Decisions
 
@@ -394,7 +406,7 @@ prototypes/<name>/  throwaway experiments, each with a README
   work lamp is behind them; the card's box's words are wrapped by the painting, so a long text may break differently
   from the HTML's; a controller still cannot buy upgrades. Pictures 341, 342, GIF 343 (`tests/screens/upsworld/`).
 
-- 2026-12-03, V0.0.0.55 (published in the V0.0.0.56 build; the designer, with `output/card-concepts/art-direction-and-prompts-v1.txt`: "the upgrade cards
+- 2026-12-03, V0.0.0.55 (published in the V0.0.0.56 build; the designer, with `art-reference/card-concepts/art-direction-and-prompts-v1.txt`: "the upgrade cards
   that will come on the screen after every wave ... the art that will go inside the card, it should be very easy for
   us to replace it, but the 3D model of the card remains the same"; "in the game these cards should come out of some
   box which is 3D modeled in the same setting"; the card's shape and clips and the crate's shape and opening approved
@@ -636,7 +648,7 @@ prototypes/<name>/  throwaway experiments, each with a README
   pictures stay at 8 a second (its sheet is 8 pictures a round). Which of these to hold was the programmer's
   judgement.
 
-- 2026-12-03, V0.0.0.41 (the designer, with the concept `output/enemy-concepts/gem-gnawer-organic-v2.png`: "much much
+- 2026-12-03, V0.0.0.41 (the designer, with the concept `art-reference/enemy-concepts/gem-gnawer-organic-v2.png`: "much much
   lighter than our main character ... a bit more sharper edges so that we really distinguish the smoothness of our
   character compared to these aliens"; the shape and the four clips approved as studies; then "Approved, optimize",
   after "baked as one object also since we can have TONS of these on screen at one time"): **THE GEM GNAWER IS THE
@@ -797,7 +809,7 @@ prototypes/<name>/  throwaway experiments, each with a README
   is behind her); 3.2 times brighter the teal screens washed out to white. Next in the designer's order: stars
   travelling in the background, then blurred wreckage passing in the foreground.
 
-- 2026-12-03, V0.0.0.32 (the designer, with the ship's concept `output/environment-concepts/roblin-ship-exterior-v1.png`
+- 2026-12-03, V0.0.0.32 (the designer, with the ship's concept `art-reference/environment-concepts/roblin-ship-exterior-v1.png`
   and step by step on its studies: "this ship will be viewed only on the splash screen, and there will be a button
   like enter ship, and then the camera will rapidly zoom in ... through the cockpit"; "The space in the background
   should be a bit darker. The music can barely be heard because it is coming at a distance ... the ship at a
@@ -933,7 +945,7 @@ prototypes/<name>/  throwaway experiments, each with a README
   coming in with the waves or the number of enemies) - the placeholder's parts are made apart from each other in
   the script, so it could be.
 
-- 2026-12-02, V0.0.0.24 (the designer, with the concept `output/environment-concepts/roblin-ship-interior-v1.png`: "I need
+- 2026-12-02, V0.0.0.24 (the designer, with the concept `art-reference/environment-concepts/roblin-ship-interior-v1.png`: "I need
   this environment built for our hub screen where we will upgrade the skills of Roblin"; approved in phases - shapes,
   colours, painted detail and wear, lights, "why no shadows?" - then "Yes, into the hub"): **the hub's screen shows
   Roblin's home in the wreck**, with him standing in it, in place of the map. The room is one model
