@@ -5,3 +5,5 @@ build/
 *.log
 .env
 tests/screens/
+.opengame/
+.opengame/

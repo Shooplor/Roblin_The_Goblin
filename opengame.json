@@ -1,0 +1,16 @@
+{
+  "$schema": "https://opengame.io/schema/opengame.json",
+  "title": "Roblin the Goblin",
+  "tagline": "auto",
+  "description": "auto",
+  "genre": "auto",
+  "kind": "game",
+  "build": {
+    "command": "node tools/build-artifact.mjs dist/opengame/index.html --full",
+    "output": "dist/opengame"
+  },
+  "controls": "auto",
+  "players": {
+    "mode": "single"
+  }
+}
