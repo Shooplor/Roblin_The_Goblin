@@ -5,6 +5,8 @@
 //   - a key lying on the line between its neighbours (within `tol`) is dropped - the motion between
 //     the keys left is the same to a fraction of a millimetre / a twentieth of a degree;
 //   - normals stored in 4 bytes instead of 12 (KHR_mesh_quantization, which three's loader reads);
+//   - painted colours and skin weights in a byte each (2026-12-04: Roblin's, the ship's and the hub's colours
+//     were 2 MB of the build);
 //   - the times of tracks that are the same are stored once; the JSON written without padding.
 import * as THREE from 'three';
 
@@ -94,6 +96,25 @@ export function slimGlb(buf, opts = {}) {
         for (let v = 0; v < cnt; v++) for (let c = 0; c < 3; c++) q[v * 4 + c] = Math.max(-127, Math.min(127, Math.round(f[v * 3 + c] * 127)));
         accessors.push({ bufferView: addView(q, 34962, 4), componentType: 5120, normalized: true, count: cnt, type: 'VEC3' });
         meshAcc.set(i, accessors.length - 1); p.attributes[k] = accessors.length - 1; quantized = true;
+      } else if (k === 'COLOR_0' && opts.colors !== false && json.accessors[i].componentType === 5126) {
+        // (painted colours in a byte each, as a screen shows them: core glTF, no extension - 2026-12-04, the build
+        // at 15.4 of 16 MB; 3 colours padded to 4 bytes, a vertex attribute's stride must be a multiple of 4)
+        if (meshAcc.has(i)) { p.attributes[k] = meshAcc.get(i); continue; }
+        const f = read(g, i), s = SIZE[json.accessors[i].type], cnt = f.length / s, q = new Uint8Array(cnt * 4);
+        for (let v = 0; v < cnt; v++) for (let c = 0; c < s; c++) q[v * 4 + c] = Math.round(Math.max(0, Math.min(1, f[v * s + c])) * 255);
+        accessors.push({ bufferView: addView(q, 34962, s === 3 ? 4 : undefined), componentType: 5121, normalized: true, count: cnt, type: json.accessors[i].type });
+        meshAcc.set(i, accessors.length - 1); p.attributes[k] = accessors.length - 1;
+      } else if (k === 'WEIGHTS_0' && opts.weights !== false && json.accessors[i].componentType === 5126) {
+        // (skin weights in a byte each, still adding up to exactly 1: core glTF)
+        if (meshAcc.has(i)) { p.attributes[k] = meshAcc.get(i); continue; }
+        const f = read(g, i), cnt = f.length / 4, q = new Uint8Array(cnt * 4);
+        for (let v = 0; v < cnt; v++) {
+          let sum = 0, big = 0;
+          for (let c = 0; c < 4; c++) { q[v * 4 + c] = Math.round(Math.max(0, f[v * 4 + c]) * 255); sum += q[v * 4 + c]; if (q[v * 4 + c] > q[v * 4 + big]) big = c; }
+          q[v * 4 + big] += 255 - sum; // (the rounding's rest onto the heaviest joint)
+        }
+        accessors.push({ bufferView: addView(q, 34962), componentType: 5121, normalized: true, count: cnt, type: 'VEC4' });
+        meshAcc.set(i, accessors.length - 1); p.attributes[k] = accessors.length - 1;
       } else p.attributes[k] = copyAcc(i, 34962);
     }
     if (p.indices != null) {

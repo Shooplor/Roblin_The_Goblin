@@ -267,7 +267,7 @@ prototypes/<name>/  throwaway experiments, each with a README
 - The routine: commit locally -> bump the version -> run the tests -> build -> test the build ->
   publish -> send the link ("Version N is ready: <link>", what changed, what was / wasn't tested) ->
   write the version into the line below -> commit and push.
-- **Last published:** V0.0.0.61 (2026-12-03 17:20, from `main`). Update this line in the same commit as
+- **Last published:** V0.0.0.62 (2026-12-04 09:53, from `main`). Update this line in the same commit as
   every publish: `npm run sync` compares the game against it.
 - **NOTHING IS FIXED UNTIL IT IS IN THE ARTIFACT** (the designer, 2026-12-04: "many times i felt i said
   something to be fixed and it probably got fixed but it never reached the final artifact where i can
@@ -281,6 +281,8 @@ prototypes/<name>/  throwaway experiments, each with a README
      "fixed".
 
 ## Decisions
+
+- 2026-12-04, V0.0.0.62 (the designer: "we are quite close to reaching our 16mb limit, can you check how we can optimize further"; "Yes, build it"): **THE BUILD IS 11.9 MB (was 15.4), LOOKING THE SAME.** Only the copy in the build changed (`tools/lib/slim-glb.mjs`, `tools/build-artifact.mjs`; the files in `assets/` are as their builders write them): the models' painted colours and skin weights in a byte each (were 4; the colours alone were 2 MB of the build), the models' PNG pictures as lossy WebP (quality 88, as the portraits), and files that are the same byte for byte (the hub's and the ship's metal, cloth, roughness) stored once. Compared with the game from source: pictures 359-361 (`tests/screens/slim/`; the hub's room 54 dB apart, i.e. the same). Left for when it is needed (asked, not built): meshopt compression of the models (a new tool, about 1-2 MB more), the hub's music at 48 kbit/s (about 0.4 MB), a lighter ship and a lighter Roblin (studies for the designer).
 
 - 2026-12-03, V0.0.0.61 (the designer's batch of that day, item by item):
   (1) **The blood on the screen is see-through and drawn as thrown splats** ("not transparent at all ... how these

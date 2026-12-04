@@ -74,14 +74,21 @@ for (const dir of ['textures', 'icons']) {
 // (the models slimmed on the way in - the same shapes and moves, about a third smaller: tools/lib/slim-glb.mjs,
 // checked by tools/slim-check.mjs; the files in assets stay as their builders write them)
 // (and gzipped - 5.8 -> 1.6 MB, the same bytes once unpacked: bytesOf in src/render/models.js, V0.0.0.75)
-for (const f of usedModels) art[f] = /\.glb$/i.test(f)
-  ? `data:application/gzip;base64,${zlib.gzipSync(slimGlb(fs.readFileSync(path.join(root, f))).glb, { level: 9 }).toString('base64')}`
-  : `data:${typeOf(f)};base64,${fs.readFileSync(path.join(root, f)).toString('base64')}`;
+// (the models' PNG pictures go in as lossy WebP too - 2026-12-04, the build at 15.4 of 16 MB; JPEGs as they are)
+for (const f of usedModels) {
+  if (/\.glb$/i.test(f)) { art[f] = `data:application/gzip;base64,${zlib.gzipSync(slimGlb(fs.readFileSync(path.join(root, f))).glb, { level: 9 }).toString('base64')}`; continue; }
+  const pic = /\.png$/i.test(f) && webpOf(path.join(root, f), WEBP.portrait);
+  art[f] = pic ? `data:image/webp;base64,${pic.toString('base64')}` : `data:${typeOf(f)};base64,${fs.readFileSync(path.join(root, f)).toString('base64')}`;
+}
 // the music
 for (const { file: f } of Object.values(CONFIG.audio?.music?.tracks || {}).flatMap((tr) => (tr.layers ? Object.values(tr.layers) : [tr]))) {
   if (f && fs.existsSync(path.join(root, f))) art[f] = `data:audio/${/.ogg$/i.test(f) ? 'ogg' : 'mpeg'};base64,` + fs.readFileSync(path.join(root, f)).toString('base64');
 }
-const script = `<script>window.__ART__ = ${JSON.stringify(art)};</script>\n<script type="module">\n${js}\n</script>`;
+// (files that are the same byte for byte - the hub's and the ship's metal, cloth and roughness - stored once and
+// pointed to: 2026-12-04)
+const first = new Map(), same = {};
+for (const [k, v] of Object.entries(art)) { if (first.has(v)) { same[k] = first.get(v); delete art[k]; } else first.set(v, k); }
+const script = `<script>window.__ART__ = ${JSON.stringify(art)};for (const [k, v] of Object.entries(${JSON.stringify(same)})) window.__ART__[k] = window.__ART__[v];</script>\n<script type="module">\n${js}\n</script>`;
 
 const page = full
   ? `<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">\n${head}\n</head>\n<body>\n${body}\n${script}\n</body>\n</html>\n`
